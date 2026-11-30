@@ -50,7 +50,7 @@ function createNativeSourceOperationAuthority(callback){
 }
 function classify(e){
   if(S.isFailure(e))return 'READ_CORE_CAPABILITY_UNAVAILABLE';
-  if(C.isFailure(e))return e.code==='SECTION_TYPED_SHAPE'?'READ_CORE_INVALID':e.code;
+  if(C.isFailure(e))return e.code==='SECTION_TYPED_SHAPE'?'READ_CORE_INVALID':e.code==='LOADER_VERSION_UNSUPPORTED'?'READ_UNSUPPORTED_VERSION':e.code;
   const known=new Set(['READ_INPUT_INVALID','READ_CORE_INVALID','READ_CORE_CAPABILITY_UNAVAILABLE','READ_UNSUPPORTED_CRITICAL','READ_INTERPRETATION_INCOMPLETE','READ_STATIC_POLICY_INVALID',...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
   return known.has(e?.reason)?e.reason:'READ_CORE_CAPABILITY_UNAVAILABLE';
 }
@@ -74,6 +74,7 @@ async function execute(input,token,authority,operation,editsInput,optionsInput,o
     current('admission');stage='capture';capture=await openSourceRouteCapture(input);current('admission');
     const manifest=C.strict.parseJson(capture.manifestBytes);
     if(manifest.representation_profile==='kdna.protected.logical-payload/0.1.0-candidate')fail('SOURCE_CAPABILITY_UNAVAILABLE','admission');
+    C.assertLoaderCompatible(manifest);
     C.validate('Manifest06Candidate',manifest);
     C.need(capture.rows.every(r=>r.method===0||r.method===8),'READ_CORE_CAPABILITY_UNAVAILABLE');
     const inventory=capture.rows.map(r=>({name:r.name,decoded_bytes:r.size,compressed_bytes:r.compressed,local_header_offset:r.local,data_offset:r.start,compression_method:r.method})).sort((a,b)=>C.utf8(a.name,b.name));

@@ -1,8 +1,8 @@
 'use strict';
 // Candidate-only lossless stored metadata codec. This does not validate semantic closure or mint admission.
 const C=require('./section-common.js');
-function fail(code){C.need(false,code);}
-function shape(name,value){try{C.validate(name,value);}catch(e){if(C.isFailure(e)||e.reason==='READ_INPUT_INVALID')fail('METADATA_'+name+'_SHAPE');throw e;}}
+function fail(code,diagnostic=null){C.need(false,code,diagnostic);}
+function shape(name,value){try{C.validate(name,value);}catch(e){if(C.isFailure(e)||e.reason==='READ_INPUT_INVALID')fail('METADATA_'+name+'_SHAPE',e.diagnostic??null);throw e;}}
 function encode(decoded){
  shape('RepresentationMetadata06',decoded);
  const out=structuredClone(decoded),index=new Map(decoded.node_order.map((id,i)=>[id,i]));

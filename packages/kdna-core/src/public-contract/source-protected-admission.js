@@ -27,6 +27,7 @@ async function admitSource(bytes, manifestBytes, inputOptions, inputProvider, ca
     const entries = parseContainer(bytes, (raw, maxOutputLength) => inflateRawSync(raw, { maxOutputLength }), metadata);
     C.need(Buffer.from(entries['kdna.json']).equals(Buffer.from(manifestBytes)), 'READ_CORE_INVALID');
     const manifest = C.strict.parseJson(entries['kdna.json']);
+    C.assertLoaderCompatible(manifest);
     C.validate('ProtectedManifest06Candidate', manifest);
     const profile = P.declaration(manifest, copied.credential, provider);
     const digests = {

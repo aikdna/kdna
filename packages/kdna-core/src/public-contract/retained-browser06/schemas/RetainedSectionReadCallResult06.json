@@ -8047,6 +8047,83 @@
             "$ref": "#/$defs/IRTargetDescriptor"
           },
           "minItems": 0
+        },
+        "catalog_overview": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/NonEmptyText"
+            },
+            "display_name": {
+              "$ref": "#/$defs/NonEmptyText"
+            },
+            "version": {
+              "$ref": "#/$defs/VersionLabel"
+            },
+            "highest_question": {
+              "$ref": "#/$defs/NonEmptyText"
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 0,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/NonEmptyText"
+                  },
+                  "number": {
+                    "$ref": "#/$defs/NonEmptyText"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/NonEmptyText"
+                  },
+                  "range": {
+                    "$ref": "#/$defs/NonEmptyText"
+                  },
+                  "judgment_ids": {
+                    "type": "array",
+                    "minItems": 0,
+                    "items": {
+                      "$ref": "#/$defs/Identifier"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "judgment_ids"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "deferred_counts": {
+              "type": "object",
+              "properties": {
+                "total": {
+                  "$ref": "#/$defs/UInt"
+                },
+                "examples": {
+                  "$ref": "#/$defs/UInt"
+                },
+                "revisions": {
+                  "$ref": "#/$defs/UInt"
+                }
+              },
+              "required": [
+                "total",
+                "examples",
+                "revisions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "title",
+            "display_name",
+            "version",
+            "deferred_counts"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

@@ -158,6 +158,7 @@ function createOpening(resolve, classify) {
       capture = await openSourceRouteCapture(input);
       current('admission');
       const manifest = C.strict.parseJson(capture.manifestBytes);
+      C.assertLoaderCompatible(manifest);
       C.validate('ProtectedManifest06Candidate', manifest);
       capture = { ...capture, identity: frozen({ ...capture.identity, input_profile: 'protected_logical_payload06' }) };
       C.need(capture.rows.every(r => r.method === 0 || r.method === 8), 'READ_CORE_CAPABILITY_UNAVAILABLE');

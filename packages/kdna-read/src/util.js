@@ -41,4 +41,62 @@ function transport(cause,cor,admission=false){return result('transport_failure',
 function diagnostic(code,stage){if(!stage){if(['READ_INPUT_INVALID','READ_SNAPSHOT_UNATTESTED','READ_CORE_CAPABILITY_UNAVAILABLE'].includes(code))stage='input';else if(/UNSUPPORTED_VERSION|MIXED_VERSION/.test(code))stage='version';else if(/CORE_INVALID|INTERPRETATION|STATIC_POLICY|COMPONENT_|METHOD_PRESENCE|R2_|UNSUPPORTED_CRITICAL/.test(code))stage='core';else if(/ASSET_(?:VERSION_)?MISMATCH|SELECTION_/.test(code)&&!code.startsWith('READ_HANDLE'))stage='selection';else if(/HANDLE_(?:UNTRUSTED|VERSION_MISMATCH|STALE|ASSET_MISMATCH|SCOPE_MISMATCH)/.test(code))stage='handle';else if(['READ_PROJECTION_INVALID','READ_UNRESOLVED_EXTERNAL'].includes(code))stage='projection';else if(code==='READ_BUDGET_INSUFFICIENT')stage='budget';else stage='host';}return {code,stage,severity:'error',subject:null,field:null};}
 const anchorFor=request=>request.selection===null?{kind:'asset'}:{kind:'judgment',selection:request.selection};
 const assessment=()=>({state:'not_evaluated',kind:null,assessor_id:null,evidence_ref:null});
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES};
+function decodeSemanticValue(node,depth=0){
+ if(depth>32||node===null||node===undefined)return null;
+ if(typeof node!=='object')return node;
+ if(Array.isArray(node))return node.map(item=>decodeSemanticValue(item,depth+1));
+ if(node.kind==='text'||node.kind==='number'||node.kind==='boolean')return node.value;
+ if(node.kind==='null')return null;
+ if(node.kind==='list'&&Array.isArray(node.items))return node.items.map(item=>decodeSemanticValue(item,depth+1));
+ if(node.kind==='record'&&Array.isArray(node.fields)){
+  const out={};
+  for(const field of node.fields)if(field&&typeof field.name==='string')out[field.name]=decodeSemanticValue(field.value,depth+1);
+  return out;
+ }
+ return node;
+}
+function nonEmptyText(v){return typeof v==='string'&&v.length>0&&scalar(v);}
+function extractReadingSections(extensions){
+ if(!Array.isArray(extensions))return null;
+ const ext=extensions.find(e=>e&&typeof e==='object'&&(e.definition==='kdna.reading-sections/1'||e.id==='extension:reading-sections'||e.id==='kdna.reading-sections/1'));
+ if(!ext)return null;
+ const decoded=decodeSemanticValue(ext.value);
+ const raw=Array.isArray(decoded?.sections)?decoded.sections:Array.isArray(decoded)?decoded:null;
+ if(!raw)return null;
+ const sections=[];
+ for(const item of raw){
+  if(!item||typeof item!=='object'||!nonEmptyText(item.title))continue;
+  const rawIds=Array.isArray(item.judgment_ids)?item.judgment_ids:Array.isArray(item.judgments)?item.judgments:null;
+  if(!rawIds)continue;
+  const judgment_ids=rawIds.filter(id=>identifier(id));
+  const entry={title:item.title,judgment_ids};
+  if(nonEmptyText(item.id))entry.id=item.id;
+  if(nonEmptyText(item.number))entry.number=item.number;
+  if(nonEmptyText(item.range))entry.range=item.range;
+  sections.push(entry);
+ }
+ return sections.length?sections:null;
+}
+function buildCatalogOverview({asset,asset_index,declarations}={}){
+ const assetDecl=Array.isArray(declarations)?declarations.find(n=>n&&n.role==='asset_declaration'&&n.value&&typeof n.value==='object'):null;
+ const assetEntry=Array.isArray(asset_index)?asset_index.find(d=>d?.target?.kind==='asset'):null;
+ const title=nonEmptyText(assetDecl?.value?.title)?assetDecl.value.title:nonEmptyText(assetEntry?.display_name)?assetEntry.display_name:nonEmptyText(asset?.asset_id)?asset.asset_id:null;
+ const version=nonEmptyText(assetDecl?.value?.version)?assetDecl.value.version:nonEmptyText(asset?.asset_version)?asset.asset_version:null;
+ if(!title||!version)return null;
+ const hqRaw=assetDecl?.value?.declarations?.highest_question;
+ const highest_question=nonEmptyText(hqRaw)?hqRaw:hqRaw&&typeof hqRaw==='object'&&hqRaw.state==='provided'&&nonEmptyText(hqRaw.value)?hqRaw.value:null;
+ const sections=extractReadingSections(assetDecl?.value?.extensions);
+ let examples=0,revisions=0;
+ if(Array.isArray(asset_index)){
+  for(const row of asset_index){
+   if(row?.target?.kind==='example')examples++;
+   else if(row?.target?.kind==='revision')revisions++;
+  }
+ }
+ const out={title,display_name:title,version};
+ if(highest_question)out.highest_question=highest_question;
+ if(sections)out.sections=sections;
+ out.deferred_counts={total:examples+revisions,examples,revisions};
+ return out;
+}
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview};

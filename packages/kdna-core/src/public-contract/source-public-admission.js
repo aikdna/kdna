@@ -19,6 +19,7 @@ function admitPublicBytes(bytes,signaturePolicy,captureId,requestDigest,manifest
   const entries=parseSectionContainer(bytes,(b,maxOutputLength)=>inflateRawSync(b,{maxOutputLength}),metadata);
   if(manifestBytes)C.need(Buffer.from(entries['kdna.json']).equals(Buffer.from(manifestBytes)),'SECTION_CAPTURE_CHANGED');
   const manifest=C.strict.parseJson(entries['kdna.json']);
+  C.assertLoaderCompatible(manifest);
   C.validate('Manifest06Candidate',manifest);
   C.need(!manifest.payload.encrypted&&!manifest.encryption&&!manifest.entitlement,'PROTECTION_BINDING_UNIMPLEMENTED');
   const restored=restoreWholeFrames(entries,manifest);

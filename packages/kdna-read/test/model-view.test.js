@@ -54,7 +54,8 @@ test('the body view keeps every author field and removes only the index and the 
       assert.equal(body.view,'body');
       assert.equal(body.status,'ready');
       const carried=BODY_KEYS.filter(k=>Object.hasOwn(result.envelope.content,k));
-      assert.deepEqual(Object.keys(body.content).sort(),[...carried].sort());
+      const actualKeys=Object.keys(body.content).filter(k=>k!=='deferred_summary').sort();
+      assert.deepEqual(actualKeys,[...carried].sort());
       for(const key of carried){
         // The 0.2.0 exact_selection body closes relationship entries into
         // references and folds non-selected members; those two keys are pinned
@@ -62,6 +63,9 @@ test('the body view keeps every author field and removes only the index and the 
         if(mode==='exact_selection'&&(key==='closure'||key==='references'))continue;
         assert.deepEqual(body.content[key],result.envelope.content[key],`${contract}/${name}/${mode}/${key}`);
       }
+      const reducedTargets=new Set((body.content.closure??[]).filter(e=>e.state==='reduced').map(e=>JSON.stringify(e.target)));
+      const hasDeferred=(result.envelope.content.asset_index??[]).some(d=>d.body_delivery==='deferred'&&!reducedTargets.has(JSON.stringify(d.target)));
+      assert.equal(Object.hasOwn(body.content,'deferred_summary'),hasDeferred,`${contract}/${name}/${mode}/deferred_summary`);
       for(const key of AUDIT_KEYS)assert.equal(Object.hasOwn(body.content,key),false,`${contract}/${name}/${mode}/${key}`);
       const surfaced=['content','status','asset','snapshot_id','request_id'];
       for(const key of (contract==='retained'?RETAINED_ENVELOPE_KEYS:PIPELINE_ENVELOPE_KEYS))
@@ -109,14 +113,17 @@ test('a catalog answer is a body too, and the full view is one call away',async(
   const body=projectModelView(catalogOnly,{mode:'catalog'});
   assert.equal(body.view,'body');
   assert.equal(body.status,'catalog_only');
-  assert.deepEqual(Object.keys(body.content),['catalog']);
+  assert.deepEqual(Object.keys(body.content).sort(),['catalog','catalog_overview']);
+  assert.equal(body.content.catalog_overview.title,body.content.catalog_overview.display_name);
+  assert.equal(body.content.catalog_overview.version,catalogOnly.envelope.asset.asset_version);
+  assert.equal(typeof body.content.catalog_overview.deferred_counts.examples,'number');
   assert.deepEqual(body.fingerprint.omitted.content,['asset_index']);
   assert.deepEqual(body.content.catalog,result.envelope.content.catalog);
   // The same narrowing holds for the exact pipeline, whose catalog answer carries
   // the same two keys.
   const pipelineCatalog=thaw(result);
   pipelineCatalog.envelope.content={catalog:thaw(result.envelope.content.catalog),asset_index:thaw(result.envelope.content.asset_index)};
-  assert.deepEqual(Object.keys(projectModelView(pipelineCatalog,{mode:'catalog'}).content),['catalog']);
+  assert.deepEqual(Object.keys(projectModelView(pipelineCatalog,{mode:'catalog'}).content).sort(),['catalog','catalog_overview']);
   const full=projectModelView(result,{view:'full'});
   assert.equal(full,result,'the full view must not copy, reshape or drop anything');
   assert.ok(Array.isArray(full.envelope.content.asset_index));
@@ -204,7 +211,16 @@ test('an exact_selection body reduces non-selected members and names their recov
     for(const entry of reduced){
       assert.equal(entry.body_delivery,'deferred');
       assert.equal(typeof entry.handle_id,'string');
-      assert.deepEqual(Object.keys(entry.value).sort(),['core_expression','focus','id','markers']);
+      const fullEntry=v0.closure.find(e=>e.id===entry.id);
+      const expectedKeys=['core_expression','focus','id','markers'];
+      for(const constraint of ['scope','boundaries','exceptions','misuse'])
+        if(Object.hasOwn(fullEntry.value,constraint))expectedKeys.push(constraint);
+      assert.deepEqual(Object.keys(entry.value).sort(),expectedKeys.sort());
+      for(const constraint of ['scope','boundaries','exceptions','misuse'])
+        if(Object.hasOwn(fullEntry.value,constraint))
+          assert.deepEqual(entry.value[constraint],fullEntry.value[constraint],`closure ${entry.target.id} preserves ${constraint}`);
+      for(const foldedField of ['method','result_contract','result','formation_rule','reason_refs','material_refs'])
+        assert.equal(Object.hasOwn(entry.value,foldedField),false,`closure ${entry.target.id} folds ${foldedField}`);
       assert.deepEqual(Object.keys(entry.value.markers).sort(),['answer_kind','boundaries','exceptions','form','method_term','undecided']);
       const descriptor=v0.asset_index.find(d=>sameTarget(d.target,entry.target));
       assert.ok(descriptor&&descriptor.body_delivery==='deferred'&&descriptor.handle_id===entry.handle_id,'the reduced entry names the issued handle');
@@ -405,4 +421,230 @@ test('real 0.6 retained-sections-browser exact_selection issues reducibleMember 
     assert.deepEqual(bExpRes.envelope.content.closure,nExpRes.envelope.content.closure);
     assert.deepEqual(bExpRes.envelope.content.references,nExpRes.envelope.content.references);
   }
+});
+test('reduced closure peers (qualify, conflict, support) preserve scope, boundaries, exceptions, and misuse in --view body',async()=>{
+  const {result}=await readMembers({edit:asset=>{
+    asset.payload.relationships.push(
+      {id:'rel-qualify-qb',kind:{term:'qualify'},direction:'directed',
+       participants:[{judgment_ref:'qB',role:{term:'qualifier'}},{judgment_ref:'qA',role:{term:'qualified'}}],
+       operator:{term:'qualifies'},effect:{term:'limits_interpretation'},
+       statement:'Synthetic qualify relation: qB constrains qA.'},
+      {id:'rel-conflict-qc',kind:{term:'conflict'},direction:'undirected',
+       participants:[{judgment_ref:'qA',role:{term:'side_a'}},{judgment_ref:'qC',role:{term:'side_b'}}],
+       operator:{term:'conflicts_with'},effect:{term:'preserves_disagreement'},
+       statement:'Synthetic conflict relation: qA conflicts with qC.'});
+    asset.payload.conditions.push(
+      {id:'cond-emergency',owner_ref:{kind:'judgment',id:'qB'},expression:{kind:'interpreted',statement:'Only when a documented safety threshold is breached.'}},
+      {id:'cond-audit',owner_ref:{kind:'judgment',id:'qC'},expression:{kind:'interpreted',statement:'Only after independent sign-off is logged.'}});
+    const qb=asset.payload.judgments.find(j=>j.id==='qB');
+    qb.scope={statement:'Applies during live operational changes with stakeholder commitments.'};
+    qb.boundaries={state:'provided',value:[{id:'b-qb-safety',effect:'limit',statement:'Must obtain stakeholder consent before altering committed safety outcomes.',declared_by:qb.subject.actor_ids[0],applies_to:{kind:'judgments',judgment_refs:['qB']},exception_refs:['ex-qb-emergency']}]};
+    qb.exceptions={state:'provided',value:[{id:'ex-qb-emergency',statement:'May execute emergency stop-loss override with rollback log.',boundary_ref:'b-qb-safety',applies_to:{kind:'judgments',judgment_refs:['qB']},when:{kind:'condition',id:'cond-emergency'},effect:{kind:'waive'}}]};
+    qb.misuse={state:'provided',value:[{id:'m-qb-silent',statement:'Do not apply silently to bypass accountability sign-off.'}]};
+    const qc=asset.payload.judgments.find(j=>j.id==='qC');
+    qc.scope={statement:'Applies to irreversible deployment rollouts.'};
+    qc.boundaries={state:'provided',value:[{id:'b-qc-freeze',effect:'exclude',statement:'Out of scope when rollback telemetry is missing.',declared_by:qc.subject.actor_ids[0],applies_to:{kind:'judgments',judgment_refs:['qC']},exception_refs:['ex-qc-audit']}]};
+    qc.exceptions={state:'provided',value:[{id:'ex-qc-audit',statement:'Permitted with logged sign-off.',boundary_ref:'b-qc-freeze',applies_to:{kind:'judgments',judgment_refs:['qC']},when:{kind:'condition',id:'cond-audit'},effect:{kind:'waive'}}]};
+    qc.misuse={state:'provided',value:[{id:'m-qc-rush',statement:'Never treat speed as permission to skip telemetry checks.'}]};
+  }});
+  for(const input of [result,asRetained(result,{mode:'exact_selection'})]){
+    const body=projectModelView(input,{mode:'exact_selection'});
+    for(const peerId of ['qB','qC']){
+      const rawEntry=input.envelope.content.closure.find(e=>e.role==='judgment'&&e.target.id===peerId);
+      const reducedEntry=body.content.closure.find(e=>e.role==='judgment'&&e.target.id===peerId);
+      assert.equal(reducedEntry.state,'reduced');
+      assert.equal(reducedEntry.body_delivery,'deferred');
+      assert.equal(typeof reducedEntry.handle_id,'string');
+      assert.deepEqual(reducedEntry.value.scope,rawEntry.value.scope,`${peerId} preserves scope`);
+      assert.deepEqual(reducedEntry.value.boundaries,rawEntry.value.boundaries,`${peerId} preserves boundaries`);
+      assert.deepEqual(reducedEntry.value.exceptions,rawEntry.value.exceptions,`${peerId} preserves exceptions`);
+      assert.deepEqual(reducedEntry.value.misuse,rawEntry.value.misuse,`${peerId} preserves misuse`);
+      assert.equal(reducedEntry.value.markers.boundaries,'provided');
+      assert.equal(reducedEntry.value.markers.exceptions,'provided');
+      for(const foldedField of ['method','result_contract','result','reason_refs','material_refs','ports','inputs','content_uses'])
+        assert.equal(Object.hasOwn(reducedEntry.value,foldedField),false,`${peerId} still folds ${foldedField}`);
+    }
+  }
+});
+test('exact_selection --view body surfaces lean deferred_summary for expandable examples without inflating to full view',async()=>{
+  const {asset,admitted,host,result}=await readMembers({edit:asset=>{
+    addMemberGraph(asset);
+    asset.payload.examples[0].adopted_judgments=[{kind:'local',judgment_id:'qA'}];
+    asset.payload.examples.push({
+      ...structuredClone(asset.payload.examples[0]),
+      id:'e1',
+      title:'Second deferred example for qA',
+      results:[{...structuredClone(asset.payload.examples[0].results[0]),id:'er1'}],
+    });
+  }});
+  const body=projectModelView(result,{mode:'exact_selection'});
+  const full=projectModelView(result,{view:'full',mode:'exact_selection'});
+  assert.ok(body.content.deferred_summary,'deferred_summary is emitted when deferred examples exist');
+  assert.equal(body.content.deferred_summary.counts_by_kind.example,2);
+  assert.ok(body.content.deferred_summary.total>=2);
+  // Reduced closure members (qB, qC) are already surfaced in content.closure with their own handles.
+  assert.equal(body.content.deferred_summary.counts_by_kind.judgment,undefined);
+  const exampleItems=body.content.deferred_summary.items.filter(item=>item.kind==='example');
+  assert.equal(exampleItems.length,2);
+  for(const item of exampleItems){
+    assert.equal(typeof item.id,'string');
+    assert.equal(typeof item.display_name,'string');
+    assert.equal(typeof item.handle_id,'string');
+    const handle=result.envelope.content.expansion_handles.find(h=>h.handle_id===item.handle_id);
+    assert.ok(handle,'deferred_summary item handle_id matches issued expansion handle');
+    const expandReq={...F.candidate(tuple,asset,'whole_asset','x',8000000),mode:'expand',selection:result.envelope.content.selected,handle};
+    const expanded=await readBrowser(admitted.snapshot,expandReq,control,host.provider);
+    assert.equal(expanded.envelope.status,'ready');
+    assert.ok(expanded.envelope.content.closure.some(n=>n.target.kind==='example'&&n.target.id===item.id));
+  }
+  assert.ok(JSON.stringify(body).length<JSON.stringify(full).length,'body with deferred_summary stays smaller than full view');
+  // Cap check: >64 deferred items caps items list at 64, prioritizes examples, and marks truncated.
+  const synthetic=thaw(result);
+  for(let i=0;i<70;i++){
+    synthetic.envelope.content.asset_index.push({
+      target:{kind:'revision',id:'rev:'+i},
+      owner:{kind:'asset',id:asset.manifest.asset_uid},
+      display_name:'Revision '+i,
+      body_delivery:'deferred',
+      handle_id:'handle:rev:'+i,
+    });
+  }
+  const capped=projectModelView(synthetic,{mode:'exact_selection'});
+  assert.equal(capped.content.deferred_summary.total,70+body.content.deferred_summary.total);
+  assert.equal(capped.content.deferred_summary.truncated,true);
+  assert.equal(capped.content.deferred_summary.items.length,64);
+  assert.equal(capped.content.deferred_summary.items[0].kind,'example','examples are prioritized ahead of capped kinds');
+});
+test('L0 catalog enriches raw and body with display_name, title, version, highest_question, reading-sections, and deferred_counts (<10KB on 30-judgment asset)',async()=>{
+  const crypto=require('node:crypto');
+  const migration=req('@aikdna/kdna-core/source-migration-node');
+  const bn=req('@aikdna/kdna-core/sections-bytes-node');
+  const bb=req('@aikdna/kdna-core/sections-bytes-browser');
+  const rnCore=req('@aikdna/kdna-core/retained-sections-node');
+  const rbCore=req('@aikdna/kdna-core/retained-sections-browser');
+  const rnRead=req('@aikdna/kdna-read/retained-sections-node');
+  const rbRead=req('@aikdna/kdna-read/retained-sections-browser');
+  const nativeTuple=require(path.join(coreDir,'src/public-contract/sections/contract.json')).module.versionTuple;
+  const {asset,bytes}=prepared('complex',a=>{
+    a.manifest.title='Decision Principles (30 Judgments)';
+    a.manifest.version='1.2.0';
+    a.payload.asset.asset_version='1.2.0';
+    a.payload.declarations.highest_question={state:'provided',value:'How should an operator balance speed, quality, and explicit risk boundaries?'};
+    const template=structuredClone(a.payload.judgments[0]);
+    template.parent_ref=null;
+    const baseIds=a.payload.judgments.map(j=>j.id);
+    for(let i=baseIds.length;i<30;i++){
+      const id='q'+String(i+1).padStart(2,'0');
+      const j=structuredClone(template);
+      j.id=id;
+      j.focus=`Principle ${i+1}: when should an operator pause before committing?`;
+      j.result_contract={...structuredClone(j.result_contract),id:`out-${id}`};
+      j.result={...structuredClone(j.result),contract_ref:`out-${id}`};
+      j.method={
+        ...structuredClone(j.method),
+        components:j.method.components.map((c,idx)=>({...c,id:`${id}-c${idx}`})),
+      };
+      j.method.units=undefined;
+      j.method.plan=undefined;
+      delete j.method.units;
+      delete j.method.plan;
+      j.method.components=j.method.components.slice(0,3);
+      j.method.method={term:'criteria_comparison',vocabulary:'core'};
+      j.method.components[0].role='criterion';
+      j.method.components[1].role='comparison_method';
+      j.method.components[2].role='decision_rule';
+      j.ports=[];
+      j.inputs=[];
+      j.content_uses=[];
+      a.payload.judgments.push(j);
+      a.payload.reading_order.push(id);
+    }
+    const allIds=a.payload.judgments.map(j=>j.id);
+    const sections=[
+      {id:'section:1',number:'1',title:'Read the Situation',range:'#01-#06',judgment_ids:allIds.slice(0,6)},
+      {id:'section:2',number:'2',title:'Weigh Trade-offs',range:'#07-#12',judgment_ids:allIds.slice(6,12)},
+      {id:'section:3',number:'3',title:'Execute and Close',range:'#13-#18',judgment_ids:allIds.slice(12,18)},
+      {id:'section:4',number:'4',title:'Coordinate Teams',range:'#19-#24',judgment_ids:allIds.slice(18,24)},
+      {id:'section:5',number:'5',title:'Resolve Disputes',range:'#25-#30',judgment_ids:allIds.slice(24,30)},
+    ];
+    a.payload.extensions=[{
+      id:'extension:reading-sections',
+      critical:false,
+      definition:'kdna.reading-sections/1',
+      value:{
+        kind:'record',
+        fields:[
+          {name:'semantic_inheritance',value:{kind:'text',value:'none'}},
+          {name:'sections',value:{kind:'list',items:sections.map(s=>({
+            kind:'record',
+            fields:[
+              {name:'id',value:{kind:'text',value:s.id}},
+              {name:'number',value:{kind:'text',value:s.number}},
+              {name:'title',value:{kind:'text',value:s.title}},
+              {name:'range',value:{kind:'text',value:s.range}},
+              {name:'judgment_ids',value:{kind:'list',items:s.judgment_ids.map(id=>({kind:'text',value:id}))}},
+            ],
+          }))}},
+        ],
+      },
+    }];
+    const baseEx=structuredClone(a.payload.examples[0]);
+    for(let i=1;i<12;i++){
+      a.payload.examples.push({
+        ...structuredClone(baseEx),
+        id:`e${i}`,
+        title:`Illustrative Case ${i}`,
+        results:[{...structuredClone(baseEx.results[0]),id:`er${i}`}],
+      });
+    }
+  });
+  const expectedA='sha256:'+crypto.createHash('sha256').update(bytes).digest('hex');
+  const migReq=migration.admitSourceMigrationRequest({
+    request_id:'mig:catalog-overview-30',tuple:structuredClone(nativeTuple),operation:'migrate_public_source',
+    source_expected_A:expectedA,timeout_ms:60000,signature_policy:{requireSignature:false,expectedPublicKeyHex:null}});
+  assert.equal(migReq.status,'admitted_request');
+  const migrated=await migration.migratePublicSourceNode(bytes,migReq.request,migration.createNativeSourceMigrationAuthority(()=>true));
+  assert.equal(migrated.status,'migrated',JSON.stringify(migrated));
+  const bytes06=new Uint8Array(migrated.bytes);
+  const wholeCandidate={request_id:'admit:cat30',tuple:nativeTuple,budget_bytes:8000000,mode:'whole_asset',selection:null,handle:null};
+  const nodeAdmitted=await bn.admitSectionBytesNode(bytes06,req('@aikdna/kdna-core/sections-node').admitSectionRequest(wholeCandidate),bn.createNativeSectionByteReadAuthority(()=>true));
+  const browserAdmitted=await bb.admitSectionBytesBrowser(bytes06,bb.admitBrowserSectionRequestJson(JSON.stringify(wholeCandidate)),bb.createNativeBrowserSectionReadAuthority(()=>true));
+  assert.equal(nodeAdmitted.status,'accepted');
+  assert.equal(browserAdmitted.status,'accepted');
+  const makeObs=({request,preparation})=>{
+    const scope=[...new Set([...preparation.intent.projection_node_ids,...preparation.intent.descriptor_node_ids,...preparation.intent.issuable_handle_scopes.flatMap(t=>t.scope)])]
+      .sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b)));
+    return {host_id:'host:cat30',host_epoch:'epoch:1',decision_id:'dec:cat30',operation_id:preparation.intent.operation_id,
+      request_id:request.request_id,request_digest:preparation.request_digest,origin:preparation.origin,
+      intent_digest:preparation.intent_digest,asset:preparation.asset,tuple:preparation.tuple,scope,
+      issued_at:900,expires_at:2000,current_ms:1000,decision:'allow',policy_id:'policy:cat30'};
+  };
+  const nodeHost=rnRead.createTrustedHostReadProvider({observe:makeObs,deliver:()=>true});
+  const browserHost=rbRead.createTrustedHostReadProviderJson(ctx=>JSON.stringify(makeObs(ctx)),()=>true);
+  const catCandidate={request_id:'cat:30',tuple:nativeTuple,budget_bytes:8000000,mode:'catalog',selection:null,handle:null};
+  const nodePrep=await rnCore.prepareRetainedSectionRead(nodeAdmitted.snapshot,rnCore.admitRetainedSectionRequest(catCandidate).request,rnCore.createRetainedSectionReadAuthority(()=>true));
+  const browserPrep=await rbCore.prepareRetainedSectionRead(browserAdmitted.snapshot,rbCore.admitRetainedSectionRequestJson(JSON.stringify(catCandidate)).request,rbCore.createRetainedSectionReadAuthorityJson(()=>true));
+  assert.equal(nodePrep.status,'prepared');
+  assert.equal(browserPrep.status,'prepared');
+  const nodeRaw=await rnRead.readRetainedSection(nodePrep.prepared,nodeHost);
+  const browserRaw=await rbRead.readRetainedSection(browserPrep.prepared,browserHost);
+  assert.equal(nodeRaw.envelope?.status,'catalog_only',JSON.stringify(nodeRaw));
+  assert.equal(browserRaw.envelope?.status,'catalog_only',JSON.stringify(browserRaw));
+  assert.deepEqual(browserRaw.envelope.content.catalog_overview,nodeRaw.envelope.content.catalog_overview);
+  const rawOverview=nodeRaw.envelope.content.catalog_overview;
+  assert.equal(rawOverview.title,'Decision Principles (30 Judgments)');
+  assert.equal(rawOverview.display_name,'Decision Principles (30 Judgments)');
+  assert.equal(rawOverview.version,'1.2.0');
+  assert.equal(rawOverview.highest_question,'How should an operator balance speed, quality, and explicit risk boundaries?');
+  assert.equal(rawOverview.sections.length,5);
+  assert.equal(rawOverview.sections[0].title,'Read the Situation');
+  assert.equal(rawOverview.sections[0].judgment_ids.length,6);
+  assert.equal(rawOverview.sections[4].title,'Resolve Disputes');
+  assert.deepEqual(rawOverview.deferred_counts,{total:13,examples:12,revisions:1});
+  const body=projectModelView(nodeRaw,{mode:'catalog'});
+  assert.equal(body.status,'catalog_only');
+  assert.equal(body.content.catalog.length,30);
+  assert.deepEqual(body.content.catalog_overview,rawOverview);
+  const bodyBytes=Buffer.byteLength(JSON.stringify(body),'utf8');
+  assert.ok(bodyBytes<10240,`30-judgment catalog body must stay < 10 KB (observed ${bodyBytes} bytes)`);
 });

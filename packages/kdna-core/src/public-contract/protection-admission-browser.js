@@ -10,6 +10,7 @@
 // is verified against a verbatim local port of protection-integrity.makeChecksums
 // (that module is node-bound by its kdsig helper import).
 const { parseJson, canonicalJson, freeze, uint, identifier, reject } = require('./strict-input.js');
+const { assessLoaderCompatibility } = require('../loader-compatibility.js');
 const { parseContainer } = require('./container.js');
 const { inflate } = require('./browser-native/portable-inflate.js');
 const { utf8, fromHex } = require('./browser-native/bytes.js');
@@ -108,6 +109,13 @@ function validateManifestBrowser(rawManifest) {
     }
     if (rawManifest.payload && typeof rawManifest.payload === 'object' && rawManifest.payload.encrypted === false) {
       checkDeclaration(rawManifest);
+    }
+    const compat = assessLoaderCompatibility(rawManifest);
+    if (compat.loader_compatible === false) {
+      reject('READ_UNSUPPORTED_VERSION', {
+        subject: null,
+        field: `/manifest/compatibility/min_loader_version (requires ${compat.min_loader_version}; current loader ${compat.loader_version})`,
+      });
     }
     const validator = pbState.C.validators.ProtectedManifest06Candidate;
     if (!validator(rawManifest)) {

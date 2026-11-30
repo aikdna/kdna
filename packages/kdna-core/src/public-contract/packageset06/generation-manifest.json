@@ -3,14 +3,14 @@
   "candidate_only": true,
   "source": {
     "path": "specs/public-semantic-source.json",
-    "bytes": 1548507,
-    "sha256": "61d5753cbcf47266bfe5233587a5c424dbf32501fcaccb98d6c8cb7bf46f7ceb"
+    "bytes": 1558531,
+    "sha256": "7d16875cb12cf15815281d23ceb2bb8a9438dacb061f9426e196b7eaccec13ba"
   },
   "producer": {
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "05579268aaa36c59273dc4ab5b268d34f8ac5ceb3697945f887118819655e0e4"
+      "sha256": "741627358b3df11e2bc12255747f09c42a6bdc83b5d273246e9034c9da8e0d2e"
     },
     "scripts": [
       {
@@ -570,8 +570,8 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/packageset06/schemas/NativePackageSetReadResult06.json",
-      "bytes": 257874,
-      "sha256": "5d8a83c641bdd949573220e76d1c9c77dd83a03d605560a3de035e12d19427ab"
+      "bytes": 260092,
+      "sha256": "25b809dec6bc3fd3b93de329ebeb3516e4da0dc7c5b85901f1e3da66969e2075"
     },
     {
       "path": "packages/kdna-core/src/public-contract/packageset06/schemas/NativePackageSetDescriptor06.json",
@@ -585,13 +585,13 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/packageset06/types.d.ts",
-      "bytes": 85361,
-      "sha256": "0f6b42ef69ffd989fba6ff0106b3706bdc28c3235943d142cf1b0fd7279ddfd2"
+      "bytes": 85880,
+      "sha256": "271dc328a6842cb94fc37be5732a541330f01ec74b2ec799212a432ec5778752"
     },
     {
       "path": "packages/kdna-core/src/public-contract/packageset06/contract.json",
       "bytes": 25971,
-      "sha256": "ff2a4f6d4b3b106d7d066f5c09a061600853b20401c61390503a4b101da39526"
+      "sha256": "5ea6372de3da68198ffe72e3a8239a52e04093e5f98545857cc7c836675740f5"
     },
     {
       "path": "packages/kdna-core/src/public-contract/packageset06/api.d.ts",

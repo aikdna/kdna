@@ -84,7 +84,7 @@ async function admitSectionBytesNode(input,admitted,authority){
   // No await/callback occurs before this complete owned copy.
   owned=ownBytes(input);length=owned.length;
   capture=await openOwnedSectionCapture(owned,io);
-  stage='metadata';const manifest=C.strict.parseJson(capture.manifestBytes);C.validate('Manifest06Candidate',manifest);
+  stage='metadata';const manifest=C.strict.parseJson(capture.manifestBytes);C.assertLoaderCompatible(manifest);C.validate('Manifest06Candidate',manifest);
   if(manifest.payload.encrypted||manifest.encryption||manifest.entitlement)return failure('unsupported','PROTECTION_BINDING_UNIMPLEMENTED');
   const {authorize,policy:signaturePolicy}=authorityRecord;
   const oldContext=signatures.authorizationContext({},capture,signaturePolicy);

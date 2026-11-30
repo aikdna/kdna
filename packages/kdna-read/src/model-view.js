@@ -11,25 +11,28 @@
 // module computes. That keeps the module free of any platform binding, which
 // the root entry requires: it is loaded in a browser sandbox with no Node
 // builtins and no WebCrypto.
-const {clone, freeze, jcs} = require('./util.js');
+const {clone, freeze, jcs, buildCatalogOverview} = require('./util.js');
 const {measure} = require('./budget.js');
 
 const MODEL_VIEW_CONTRACT = 'kdna.read.model-view/0.2.0';
 const VIEWS = Object.freeze(['body', 'full']);
+const MAX_DEFERRED_SUMMARY_ITEMS = 64;
 
 // 0.2.0 body semantics for an exact_selection answer. The closure still names
-// every member the selection must be read with, but a member that is not the
-// selection arrives reduced: its focus, its core expression and the meaning
-// markers (answer kind, form, method term, boundary and exception states,
-// whether the question is undecided) stay in place, and the rest of its body
-// with its attached component/contract/result entries waits behind the
-// expansion handle the reader issued for it. Relationship entries stop
-// repeating a body that content.relationships already carries once; the
-// reference form names the relation by id. Nothing is lost: the full view
-// still returns every field, and every reduced member expands back to its full
-// entry — the equivalence is a property the tests rebuild field by field.
-// A consumer that pins the 0.1.0 contract is refused explicitly rather than
-// served new semantics under an old label.
+// every member the selection must be read with, and a member that is not the
+// selection arrives reduced: its focus, core expression, constraint fields
+// (scope, boundaries, exceptions, misuse) and meaning markers (answer kind,
+// form, method term, boundary and exception states, whether the question is
+// undecided) stay in place so hard safety/decision constraints never disappear
+// silently, while verbose body fields (method, result_contract, result, etc.)
+// and attached component/contract/result entries wait behind the expansion
+// handle the reader issued for it. Relationship entries stop repeating a body
+// that content.relationships already carries once; the reference form names
+// the relation by id. Nothing is lost: the full view still returns every field,
+// and every reduced member expands back to its full entry — the equivalence is
+// a property the tests rebuild field by field. A consumer that pins the 0.1.0
+// contract is refused explicitly rather than served new semantics under an old
+// label.
 const REDUCED_ATTACHED_ROLES = Object.freeze(['method_component', 'result_contract', 'result']);
 
 // The public read result exists in two envelope shapes. The exact R2 pipeline
@@ -53,13 +56,13 @@ const PROJECTABLE_STATUSES = Object.freeze(['ready', 'catalog_only']);
 // Every public content key, in pipeline order. A mode carries a subset: a catalog
 // answer carries the catalog and the index and no judgment body.
 const CONTENT_KEYS = Object.freeze([
-  'declarations', 'catalog', 'selected', 'closure', 'references', 'relationships',
-  'missing', 'provenance', 'asset_capability', 'asset_index', 'expansion_handles',
+  'declarations', 'catalog', 'catalog_overview', 'selected', 'closure', 'references',
+  'relationships', 'missing', 'provenance', 'asset_capability', 'asset_index', 'expansion_handles',
 ]);
 // What the author wrote or named stays on the default surface.
 const BODY_KEYS = Object.freeze([
-  'declarations', 'catalog', 'selected', 'closure', 'references', 'relationships',
-  'missing', 'provenance', 'asset_capability',
+  'declarations', 'catalog', 'catalog_overview', 'selected', 'closure', 'references',
+  'relationships', 'missing', 'provenance', 'asset_capability',
 ]);
 // Reachability machinery: an index of expandable targets and the handles that
 // stand for them. Arriving material, not content.
@@ -143,7 +146,7 @@ function isText(value) {
   return typeof value === 'string' && value.length > 0;
 }
 function reducedValue(value) {
-  return {
+  const out = {
     id: value.id,
     focus: value.focus,
     core_expression: clone(value.core_expression),
@@ -155,6 +158,55 @@ function reducedValue(value) {
       exceptions: value.exceptions?.state ?? 'none',
       undecided: value.answer_kind === 'other',
     },
+  };
+  for (const field of ['scope', 'boundaries', 'exceptions', 'misuse']) {
+    if (Object.hasOwn(value, field) && value[field] !== undefined) out[field] = clone(value[field]);
+  }
+  return out;
+}
+// Lean summary of deferred targets (examples, revisions, etc.) that were not
+// delivered inline or as a reduced closure member in the body view. Keeps the
+// default body compact while making expandable items and handles discoverable.
+function buildDeferredSummary(rawContent, projectedContent) {
+  const index = rawContent.asset_index;
+  if (!Array.isArray(index) || index.length === 0) return null;
+  const reducedTargets = new Set(
+    (Array.isArray(projectedContent.closure) ? projectedContent.closure : [])
+      .filter(entry => entry && entry.state === 'reduced' && isObject(entry.target))
+      .map(entry => jcs(entry.target)),
+  );
+  const deferred = index.filter(
+    d => isObject(d) && d.body_delivery === 'deferred' && isObject(d.target) && !reducedTargets.has(jcs(d.target)),
+  );
+  if (deferred.length === 0) return null;
+  const counts = {};
+  for (const d of deferred) {
+    const kind = isText(d.target.kind) ? d.target.kind : 'unknown';
+    counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  const counts_by_kind = Object.fromEntries(Object.keys(counts).sort().map(k => [k, counts[k]]));
+  const truncated = deferred.length > MAX_DEFERRED_SUMMARY_ITEMS;
+  const selectedRows = truncated
+    ? [...deferred.filter(d => d.target.kind === 'example'), ...deferred.filter(d => d.target.kind !== 'example')].slice(
+        0,
+        MAX_DEFERRED_SUMMARY_ITEMS,
+      )
+    : deferred;
+  const items = selectedRows.map(d => {
+    const item = {
+      id: d.target.id,
+      kind: d.target.kind,
+      display_name: d.display_name,
+    };
+    if (d.owner?.kind === 'judgment' && isText(d.owner.id)) item.owner_judgment_id = d.owner.id;
+    if (isText(d.handle_id)) item.handle_id = d.handle_id;
+    return item;
+  });
+  return {
+    total: deferred.length,
+    counts_by_kind,
+    items,
+    ...(truncated ? {truncated: true} : {}),
   };
 }
 // The handles this version issued for folded members. Only the body surface
@@ -289,6 +341,20 @@ function projectModelView(result, options = {}) {
   if (mode === 'exact_selection' && isObject(source.selected))
     source = reduceExactSelection(source);
   const content = Object.fromEntries(BODY_KEYS.filter(k => carried.includes(k)).map(k => [k, clone(source[k])]));
+  if (
+    (mode === 'catalog' || envelope.status === 'catalog_only') &&
+    !Object.hasOwn(content, 'catalog_overview') &&
+    (carried.includes('asset_index') || carried.includes('declarations'))
+  ) {
+    const overview = buildCatalogOverview({
+      asset: envelope.asset,
+      asset_index: envelope.content.asset_index,
+      declarations: envelope.content.declarations,
+    });
+    if (overview) content.catalog_overview = overview;
+  }
+  const deferredSummary = buildDeferredSummary(envelope.content, content);
+  if (deferredSummary) content.deferred_summary = deferredSummary;
   return freeze({
     // Named view_contract so it cannot be mistaken for the read contract
     // coordinate the full envelope carries in `contract`.

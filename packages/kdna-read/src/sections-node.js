@@ -9,7 +9,7 @@ const {states,measure}=require('./budget.js');
 const {decideBudget}=require('./budget-decision.js');
 const {deliverResult}=require('./delivery.js');
 const {createTrustedHostReadProvider}=require('./embedding.js');
-const {clone,freeze,jcs,correlation,result,transport,diagnostic,assessment}=require('./util.js');
+const {clone,freeze,jcs,correlation,result,transport,diagnostic,assessment,buildCatalogOverview}=require('./util.js');
 const contract=require('./sections/contract.json'),tuple=contract.module.versionTuple;let _V=null;const getV=()=>_V??(_V=require('./sections/validators.cjs'));
 const sectionHandles=require('./section-handles.js');
 let sequence=0;
@@ -27,7 +27,7 @@ async function readSectionNode(input,candidate,authority,host){
  let prepared,pending=null;
  try {
   if(coreResult.status!=='accepted'){
-   const reason=coreResult.reason;const code=reason?.startsWith('READ_')?reason:coreResult.status==='unsupported'?'READ_CORE_CAPABILITY_UNAVAILABLE':reason==='SECTION_PERMISSION_DENIED'?'READ_HOST_DENIED':reason==='SECTION_NATIVE_REQUEST_OR_AUTHORITY_UNTRUSTED'?'READ_INPUT_INVALID':'READ_CORE_INVALID';
+   const reason=coreResult.reason;const code=reason?.startsWith('READ_')?reason:reason==='LOADER_VERSION_UNSUPPORTED'?'READ_UNSUPPORTED_VERSION':coreResult.status==='unsupported'?'READ_CORE_CAPABILITY_UNAVAILABLE':reason==='SECTION_PERMISSION_DENIED'?'READ_HOST_DENIED':reason==='SECTION_NATIVE_REQUEST_OR_AUTHORITY_UNTRUSTED'?'READ_INPUT_INVALID':'READ_CORE_INVALID';
    if(code==='READ_CORE_INVALID')state.core='invalid';if(code==='READ_HOST_DENIED')state.read_permission='denied';prepared=fail(code,coreResult.diagnostic);
   }else{
    const catalog=core.inspectSectionSnapshot(coreResult.snapshot);
@@ -47,7 +47,7 @@ async function readSectionNode(input,candidate,authority,host){
     const first=await observeSectionHost(host,request,coreResult.snapshot,catalog);
     if(first.error)prepared=failureFor(first.error);else if(!check(first.value))prepared=failureFor('READ_SCOPE_DENIED');
     else{const fresh=await observeSectionHost(host,request,coreResult.snapshot,catalog);if(fresh.error)prepared=failureFor(fresh.error);else if(!check(fresh.value))prepared=failureFor('READ_SCOPE_DENIED');else{
-     const ctx=fresh.value;prepared=finish({contract:tuple.read,request_id:request.request_id,status:'catalog_only',tuple:catalog.tuple,asset:catalog.asset,snapshot_id:catalog.snapshot_id,digests:null,content:{catalog:catalog.catalog,asset_index:catalog.asset_index},states:{core:'not_evaluated',interpretation:'not_evaluated',writer:'not_evaluated',confirmation:'not_evaluated',read_permission:'allowed',action_authorization:'not_evaluated'},diagnostics:[],omissions:[],assessment:assessment(),verification:catalog.verification,receipt:{receipt_id:'receipt:'+catalog.snapshot_id+':'+(++sequence),request_id:request.request_id,snapshot_id:catalog.snapshot_id,host_id:ctx.host_id,host_epoch:ctx.host_epoch,decision_id:ctx.decision_id,disclosed_at:ctx.current_ms,delivery:'delivered'},budget:{limit_bytes:request.budget_bytes,required_bytes:'0000000000000000',actual_bytes:'0000000000000000'}},request);
+     const ctx=fresh.value,catalog_overview=buildCatalogOverview({asset:catalog.asset,asset_index:catalog.asset_index});prepared=finish({contract:tuple.read,request_id:request.request_id,status:'catalog_only',tuple:catalog.tuple,asset:catalog.asset,snapshot_id:catalog.snapshot_id,digests:null,content:{catalog:catalog.catalog,asset_index:catalog.asset_index,...(catalog_overview?{catalog_overview}:{})},states:{core:'not_evaluated',interpretation:'not_evaluated',writer:'not_evaluated',confirmation:'not_evaluated',read_permission:'allowed',action_authorization:'not_evaluated'},diagnostics:[],omissions:[],assessment:assessment(),verification:catalog.verification,receipt:{receipt_id:'receipt:'+catalog.snapshot_id+':'+(++sequence),request_id:request.request_id,snapshot_id:catalog.snapshot_id,host_id:ctx.host_id,host_epoch:ctx.host_epoch,decision_id:ctx.decision_id,disclosed_at:ctx.current_ms,delivery:'delivered'},budget:{limit_bytes:request.budget_bytes,required_bytes:'0000000000000000',actual_bytes:'0000000000000000'}},request);
     }}
    }else{
    const authenticated=core.inspectWholeSectionSnapshot(coreResult.snapshot);if(!authenticated)throw new TypeError('SECTION_NATIVE_SNAPSHOT_MISSING');
