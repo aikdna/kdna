@@ -42,9 +42,9 @@
       "manifest": "packages/kdna-read/package.json",
       "section": "peerDependencies",
       "packageName": "@aikdna/kdna-core",
-      "declared": "0.37.11",
-      "manifest_sha256": "6cefe10914c15fed482585576a632180c0f518e72528580b0d53fb872759c46d",
-      "source_manifest_blob": "4d6f62c9693a1d0deb38ef80064a39601b19d061"
+      "declared": "0.37.12",
+      "manifest_sha256": "33570c327a621b76bbb5ad2a3c41a6636b59ff1cead22419190af76d07c9ebf0",
+      "source_manifest_blob": "9431f0b38d4b76f98ef37f99018ea248c3d5b800"
     },
     {
       "repository": "kdna-assets",
@@ -78,45 +78,45 @@
       "manifest": "package.json",
       "section": "dependencies",
       "packageName": "@aikdna/kdna-core",
-      "declared": "0.37.11",
-      "source": "7ffb821f583e81700b0f5753d11345ebd285103a",
-      "manifest_sha256": "5daafc8f8bdac84564f4c486a73604f96c1d81c63d8fe4a6c1606e5b32f5fcb4"
+      "declared": "0.37.12",
+      "source": "c490fd46ef0b1c2d6552b8b2109e382023e3036b",
+      "manifest_sha256": "97870d42bc8a1d759a2d09c47bfe4d930e7857f2fda015305924d749fc8b67d4"
     },
     {
       "repository": "kdna-cli",
       "manifest": "package.json",
       "section": "dependencies",
       "packageName": "@aikdna/kdna-read",
-      "declared": "0.13.5",
-      "source": "7ffb821f583e81700b0f5753d11345ebd285103a",
-      "manifest_sha256": "5daafc8f8bdac84564f4c486a73604f96c1d81c63d8fe4a6c1606e5b32f5fcb4"
+      "declared": "0.13.6",
+      "source": "c490fd46ef0b1c2d6552b8b2109e382023e3036b",
+      "manifest_sha256": "97870d42bc8a1d759a2d09c47bfe4d930e7857f2fda015305924d749fc8b67d4"
     },
     {
       "repository": "kdna-skills",
       "manifest": "mcp-server/package.json",
       "section": "dependencies",
       "packageName": "@aikdna/kdna-cli",
-      "declared": "0.45.2",
-      "source": "8d2061481b313ba0db55d2259e9a9501dc6e913c",
-      "manifest_sha256": "856684ef71bc8b767b34b11a45a4d3472888417ca1714ad2f2c3bbafb51c0c93"
+      "declared": "0.47.0",
+      "source": "7abb75bb6391d023036373e10b832a8cae5ed8fd",
+      "manifest_sha256": "20901e6708dc32cf4f036f6beaed22d2e6b25e5e70ad13f4c113b0538516b424"
     },
     {
       "repository": "kdna-skills",
       "manifest": "mcp-server/package.json",
       "section": "dependencies",
       "packageName": "@aikdna/kdna-core",
-      "declared": "0.37.11",
-      "source": "8d2061481b313ba0db55d2259e9a9501dc6e913c",
-      "manifest_sha256": "856684ef71bc8b767b34b11a45a4d3472888417ca1714ad2f2c3bbafb51c0c93"
+      "declared": "0.37.12",
+      "source": "7abb75bb6391d023036373e10b832a8cae5ed8fd",
+      "manifest_sha256": "20901e6708dc32cf4f036f6beaed22d2e6b25e5e70ad13f4c113b0538516b424"
     },
     {
       "repository": "kdna-skills",
       "manifest": "mcp-server/package.json",
       "section": "dependencies",
       "packageName": "@aikdna/kdna-read",
-      "declared": "0.13.5",
-      "source": "8d2061481b313ba0db55d2259e9a9501dc6e913c",
-      "manifest_sha256": "856684ef71bc8b767b34b11a45a4d3472888417ca1714ad2f2c3bbafb51c0c93"
+      "declared": "0.13.6",
+      "source": "7abb75bb6391d023036373e10b832a8cae5ed8fd",
+      "manifest_sha256": "20901e6708dc32cf4f036f6beaed22d2e6b25e5e70ad13f4c113b0538516b424"
     },
     {
       "repository": "kdna-studio-cli",

@@ -7,7 +7,7 @@
 > [`docs/core-narrative-and-boundaries.md`](../docs/core-narrative-and-boundaries.md).
 > Note: [`SPEC-INDEX.md`](../SPEC-INDEX.md) is the byte-pinned R2 base (`0.5.0` / `kdna.read/0.6.4`)
 > machine-checked schema index bound to `specs/public-semantic-source.json` for published
-> `@aikdna/kdna-core@0.37.11` / `@aikdna/kdna-read@0.13.5` provenance; active Container `0.6.0`
+> `@aikdna/kdna-core@0.37.12` / `@aikdna/kdna-read@0.13.6` provenance; active Container `0.6.0`
 > contracts are indexed immediately below and in [`SPEC.md`](../SPEC.md).
 > Older distribution, evaluation, license, entitlement, subscription, and pre-R2
 > drafts in this folder are historical/withdrawn unless explicitly indexed as active.
