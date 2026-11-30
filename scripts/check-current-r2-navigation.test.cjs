@@ -161,8 +161,8 @@ const mutations = [
     'specs/protected-source-r2.md',
     'specs/protected-source-r2-binding-4.md',
   ],
-  ['Core package README version', 'packages/kdna-core/README.md', '0.37.11', '0.36.0-rc.r2.1'],
-  ['Read package README version', 'packages/kdna-read/README.md', '0.13.5', '0.11.0-rc.r2.1'],
+  ['Core package README version', 'packages/kdna-core/README.md', '0.37.12', '0.36.0-rc.r2.1'],
+  ['Read package README version', 'packages/kdna-read/README.md', '0.13.6', '0.11.0-rc.r2.1'],
   [
     'Read package README transport role',
     'packages/kdna-read/README.md',
@@ -281,6 +281,7 @@ test('release matrix disagreeing with semantic source is caught', () => {
   );
   const coreRow = matrix.packages.find((row) => row.unit === 'core');
   coreRow.version = '0.37.99';
+  if (coreRow.candidate_version !== undefined) coreRow.candidate_version = '0.37.100';
   const result = checkCurrentNavigation(root, {
     compiled: false,
     readText: readWith({ 'docs/release-coordinates.json': JSON.stringify(matrix) }),

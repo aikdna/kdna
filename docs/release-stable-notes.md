@@ -4,6 +4,33 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.12
+
+- Replaces oversized generated validator files with a strict-CSP, zero-eval
+  schema runtime (~95% npm unpacked size reduction), hardens RFC-0018 key
+  wrapping with native `id-aes256-wrap`, enforces
+  `compatibility.min_loader_version` before `0.6.0` manifest schema validation
+  across Node, bytes, browser, source, and protected admission routes, and
+  returns bounded structured diagnostics on `SECTION_TYPED_SHAPE`,
+  `METADATA_*_SHAPE`, and `READ_CORE_INVALID` failures. Pairs with exact Read
+  `0.13.6` from the same reviewed source commit.
+- Core `0.37.11` remains published under its own identity; its immutable tarball
+  keeps the bytes it shipped with.
+
+## Read 0.13.6
+
+- Moves the exact Core peer pin to `0.37.12`, switches section/retained
+  validators to the strict-CSP zero-eval runtime, preserves mandatory-closure
+  `scope`, `boundaries`, `exceptions`, and `misuse` fields in `--view body`
+  reduced closure entries, surfaces compact `content.deferred_summary` in
+  `--view body`, enriches L0 `catalog` responses with optional
+  `content.catalog_overview` (`title`, `display_name`, `version`,
+  `highest_question`, `kdna.reading-sections/1` `sections`, and
+  `deferred_counts`), and forwards `LOADER_VERSION_UNSUPPORTED` as
+  `READ_UNSUPPORTED_VERSION` with structured diagnostics.
+- Read `0.13.5` remains published under its own identity; previously published
+  coordinates and companion pins are unchanged.
+
 ## Core 0.37.11
 
 - Migrates canonical `r2_semantics.method_roles` to language-neutral ASCII

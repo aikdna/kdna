@@ -112,10 +112,14 @@ function validateManifestBrowser(rawManifest) {
     }
     const compat = assessLoaderCompatibility(rawManifest);
     if (compat.loader_compatible === false) {
-      reject('READ_UNSUPPORTED_VERSION', {
-        subject: null,
-        field: `/manifest/compatibility/min_loader_version (requires ${compat.min_loader_version}; current loader ${compat.loader_version})`,
-      });
+      const rawField = `/manifest/compatibility/min_loader_version (requires ${compat.min_loader_version}; current loader ${compat.loader_version})`;
+      const field = Array.from(rawField, (ch) => {
+        const code = ch.charCodeAt(0);
+        return code < 0x20 || code === 0x7f ? ' ' : ch;
+      })
+        .join('')
+        .slice(0, 512);
+      reject('READ_UNSUPPORTED_VERSION', { subject: null, field });
     }
     const validator = pbState.C.validators.ProtectedManifest06Candidate;
     if (!validator(rawManifest)) {
