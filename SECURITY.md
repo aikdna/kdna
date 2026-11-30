@@ -18,8 +18,8 @@ We actively support the latest release for security updates.
 
 | Component | Supported Versions |
 |-----------|-------------------|
-| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.11` / `0.13.5`, Container `0.6.0` & `0.5.0`) |
-| Official CLI (`@aikdna/kdna-cli`) | Latest minor release (`0.46.x`, Container `0.6.0`) |
+| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.12` / `0.13.6`, Container `0.6.0` & `0.5.0`) |
+| Official CLI (`@aikdna/kdna-cli`) | Latest minor release (`0.47.x`, Container `0.6.0`) |
 | Official MCP Server (`@aikdna/kdna-mcp-server`) | Latest minor release (`0.8.x`, Container `0.6.0`) |
 | Legacy Studio CLI / Core (`@aikdna/kdna-studio-cli`, `@aikdna/kdna-studio-core`) | Archived Container `0.5.0` compatibility line (`0.14.0` / `4.1.0`; no new features) |
 | Public reference works (`aikdna/kdna-assets`) | *KDNA Whitepaper* `v1.0.2` (`kdna-whitepaper-1.0.2.{en,zh-CN}.kdna`, Container `0.6.0`) |

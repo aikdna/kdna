@@ -15,7 +15,7 @@
       "repository": "aikdna/kdna",
       "local_path": ".",
       "source_commit": "32aa3ff8e633291d4bb9e01de5a70181c8415d93",
-      "conformance_commit": "9cf8ed60a1a0d6e94c0e58c37c2879e3dc63cc2a",
+      "conformance_commit": "5dc42ee1dfc5b5e41710c2b5c8ca2f0f1f34e7a0",
       "component_version": null,
       "artifacts": [],
       "packages": [
@@ -23,8 +23,8 @@
           "package_json": "packages/kdna-core/package.json",
           "package_name": "@aikdna/kdna-core",
           "npm_package": "@aikdna/kdna-core",
-          "version": "0.37.11",
-          "published_version": "0.37.11",
+          "version": "0.37.12",
+          "published_version": "0.37.12",
           "lifecycle": "Pre-release",
           "release_status": "active",
           "dependency_policy": "current",
@@ -38,8 +38,8 @@
           "package_json": "packages/kdna-read/package.json",
           "package_name": "@aikdna/kdna-read",
           "npm_package": "@aikdna/kdna-read",
-          "version": "0.13.5",
-          "published_version": "0.13.5",
+          "version": "0.13.6",
+          "published_version": "0.13.6",
           "lifecycle": "Pre-release",
           "release_status": "active",
           "dependency_policy": "current",
@@ -136,7 +136,7 @@
     {
       "repository": "aikdna/kdna-cli",
       "local_path": "../kdna-cli",
-      "source_commit": "7ffb821f583e81700b0f5753d11345ebd285103a",
+      "source_commit": "c490fd46ef0b1c2d6552b8b2109e382023e3036b",
       "conformance_commit": null,
       "component_version": null,
       "artifacts": [],
@@ -145,14 +145,14 @@
           "package_json": "package.json",
           "package_name": "@aikdna/kdna-cli",
           "npm_package": "@aikdna/kdna-cli",
-          "version": "0.46.0",
+          "version": "0.47.0",
           "lifecycle": "Pre-release",
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [],
           "recommended_entrypoint": "npm install -g @aikdna/kdna-cli",
           "legacy_replacement": null,
-          "published_version": "0.46.0"
+          "published_version": "0.47.0"
         }
       ],
       "lifecycle": "Pre-release",
@@ -170,7 +170,7 @@
       "repository": "aikdna/kdna-assets",
       "local_path": "../kdna-assets",
       "source_commit": "57b7661fbf525f28272b7fa79bb86fc482877180",
-      "conformance_commit": "9cf8ed60a1a0d6e94c0e58c37c2879e3dc63cc2a",
+      "conformance_commit": "5dc42ee1dfc5b5e41710c2b5c8ca2f0f1f34e7a0",
       "component_version": "0.1.1",
       "packages": [],
       "artifacts": [],
@@ -191,7 +191,7 @@
     {
       "repository": "aikdna/kdna-skills",
       "local_path": "../kdna-skills",
-      "source_commit": "8d2061481b313ba0db55d2259e9a9501dc6e913c",
+      "source_commit": "7abb75bb6391d023036373e10b832a8cae5ed8fd",
       "conformance_commit": null,
       "component_version": null,
       "artifacts": [],
@@ -200,13 +200,13 @@
           "package_json": "mcp-server/package.json",
           "package_name": "@aikdna/kdna-mcp-server",
           "npm_package": "@aikdna/kdna-mcp-server",
-          "version": "0.8.4",
-          "published_version": "0.8.4",
+          "version": "0.8.5",
+          "published_version": "0.8.5",
           "lifecycle": "Experimental",
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [],
-          "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.4 --asset <selected.kdna> --allow-read",
+          "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.5 --asset <selected.kdna> --allow-read",
           "legacy_replacement": null
         }
       ],
@@ -217,7 +217,7 @@
       "known_limitations": [
         "MCP is an experimental structured bridge; the loader Skill is Unassessed and neither discovery nor matching creates user authority"
       ],
-      "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.4 --asset <selected.kdna> --allow-read (operator-bound local stdio)",
+      "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.5 --asset <selected.kdna> --allow-read (operator-bound local stdio)",
       "legacy_replacement": null
     },
     {
@@ -258,8 +258,8 @@
           "known_limitations": [
             "Archived Container 0.5.0 Studio authoring SDK preserved for historical compatibility only; not an active Container 0.6.0 entrypoint."
           ],
-          "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.46.0 init --example",
-          "legacy_replacement": "@aikdna/kdna-cli@0.46.0 (Container 0.6.0)"
+          "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.0 init --example",
+          "legacy_replacement": "@aikdna/kdna-cli@0.47.0 (Container 0.6.0)"
         }
       ],
       "lifecycle": "Legacy",
@@ -270,8 +270,8 @@
         "Archived pre-0.6.0 Studio repository; no longer maintained for new works",
         "the Studio session binds container 0.5.0 / Read 0.6.4, separate from the native Container 0.6.0 CLI line"
       ],
-      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.46.0 init --example",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.46.0, Container 0.6.0)"
+      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.0 init --example",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.0, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-studio-cli",
@@ -293,8 +293,8 @@
           "known_limitations": [
             "Archived Container 0.5.0 Studio CLI preserved for historical compatibility only; not an active Container 0.6.0 entrypoint."
           ],
-          "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.46.0",
-          "legacy_replacement": "@aikdna/kdna-cli@0.46.0 (Container 0.6.0)"
+          "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.0",
+          "legacy_replacement": "@aikdna/kdna-cli@0.47.0 (Container 0.6.0)"
         }
       ],
       "lifecycle": "Legacy",
@@ -305,8 +305,8 @@
         "Archived pre-0.6.0 Studio CLI repository; no longer maintained for new works",
         "the Studio session binds container 0.5.0 / Read 0.6.4, separate from the native Container 0.6.0 CLI line"
       ],
-      "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.46.0",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.46.0, Container 0.6.0)"
+      "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.0",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.0, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-core-swift",
@@ -325,8 +325,8 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift repository; accepted main was recertified against historical Core candidate commit 76bbc587ce05f7e575c2373832cc5c9eee9df98a and is no longer actively maintained"
       ],
-      "recommended_entrypoint": "use @aikdna/kdna-core@0.37.11 and @aikdna/kdna-read@0.13.5",
-      "legacy_replacement": "aikdna/kdna (@aikdna/kdna-core@0.37.11 and @aikdna/kdna-read@0.13.5)"
+      "recommended_entrypoint": "use @aikdna/kdna-core@0.37.12 and @aikdna/kdna-read@0.13.6",
+      "legacy_replacement": "aikdna/kdna (@aikdna/kdna-core@0.37.12 and @aikdna/kdna-read@0.13.6)"
     },
     {
       "repository": "aikdna/kdna-app-shared",
@@ -345,7 +345,7 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift shared-presentation package; source only and no longer actively maintained"
       ],
-      "recommended_entrypoint": "use aikdna/kdna-reader-releases or @aikdna/kdna-cli@0.46.0",
+      "recommended_entrypoint": "use aikdna/kdna-reader-releases or @aikdna/kdna-cli@0.47.0",
       "legacy_replacement": "aikdna/kdna-reader-releases and aikdna/kdna-cli"
     },
     {
@@ -365,8 +365,8 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift Studio authoring package; source only and no longer actively maintained"
       ],
-      "recommended_entrypoint": "use @aikdna/kdna-cli@0.46.0 for Container 0.6.0 authoring",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.46.0, Container 0.6.0)"
+      "recommended_entrypoint": "use @aikdna/kdna-cli@0.47.0 for Container 0.6.0 authoring",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.0, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-writing",

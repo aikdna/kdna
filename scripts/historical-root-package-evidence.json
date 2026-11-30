@@ -2,24 +2,24 @@
   "schema_version": "1.0.0",
   "scope": "historical-root-package-inputs",
   "repository": "aikdna/kdna",
-  "manifest_sha256": "ede1cb8fa4bdef58f74f456521d2a4c528ceba8db953a41940536438eb76ca7b",
+  "manifest_sha256": "624263e8ed53175681060604e690918421ac1a175003843b2f028e95164346ba",
   "manifest_source_commit": "32aa3ff8e633291d4bb9e01de5a70181c8415d93",
-  "package_source_commit": "9cf8ed60a1a0d6e94c0e58c37c2879e3dc63cc2a",
-  "package_source_tree": "bfca8efcc78bce9fa9325d7439c91ead7e95758b",
+  "package_source_commit": "5dc42ee1dfc5b5e41710c2b5c8ca2f0f1f34e7a0",
+  "package_source_tree": "792aabd8d3ad404721c29389855cac12022a19b3",
   "packages": [
     {
       "package_json": "packages/kdna-core/package.json",
       "package_name": "@aikdna/kdna-core",
-      "version": "0.37.11",
-      "blob": "5360ceb4f240553704685e43754bafa25fc25f80",
-      "sha256": "86c121a7f010dec1948c7618aee305838519ed4e6bc7f67ee61fc915180ff7bc"
+      "version": "0.37.12",
+      "blob": "04ff268fe4bb56de8439daf899d7c7f19b08e550",
+      "sha256": "91c57a4985b00c4fdcc097d401fa414373c4b15965a57bddf2bb89d7085dd9f8"
     },
     {
       "package_json": "packages/kdna-read/package.json",
       "package_name": "@aikdna/kdna-read",
-      "version": "0.13.5",
-      "blob": "4d6f62c9693a1d0deb38ef80064a39601b19d061",
-      "sha256": "6cefe10914c15fed482585576a632180c0f518e72528580b0d53fb872759c46d"
+      "version": "0.13.6",
+      "blob": "9431f0b38d4b76f98ef37f99018ea248c3d5b800",
+      "sha256": "33570c327a621b76bbb5ad2a3c41a6636b59ff1cead22419190af76d07c9ebf0"
     },
     {
       "package_json": "packages/kdna-conformance/package.json",

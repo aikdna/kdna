@@ -133,22 +133,22 @@ test('generator refuses duplicate owning roots even when a lookup would overwrit
   }));
 
 const mutations = [
-  ['root README coordinate block', 'README.md', '`0.37.11`', '`0.36.0-rc.r2.1`'],
+  ['root README coordinate block', 'README.md', '`0.37.12`', '`0.36.0-rc.r2.1`'],
   [
     'Chinese README CLI coordinate',
     'README.zh.md',
-    '@aikdna/kdna-cli@0.46.0',
+    '@aikdna/kdna-cli@0.47.0',
     '@aikdna/kdna-cli@0.36.1',
   ],
   [
     'Start Here CLI coordinate',
     'docs/start-here.md',
-    '@aikdna/kdna-cli@0.46.0',
+    '@aikdna/kdna-cli@0.47.0',
     '@aikdna/kdna-cli@0.36.1',
   ],
-  ['status Core coordinate', 'docs/status.md', '`0.37.11`', '`0.36.0`'],
-  ['Chinese status Read coordinate', 'docs/status.zh.md', '`0.13.5`', '`0.11.0`'],
-  ['current release support Core row', 'docs/current-release-support.md', '`0.37.11`', '`0.36.0`'],
+  ['status Core coordinate', 'docs/status.md', '`0.37.12`', '`0.36.0`'],
+  ['Chinese status Read coordinate', 'docs/status.zh.md', '`0.13.6`', '`0.11.0`'],
+  ['current release support Core row', 'docs/current-release-support.md', '`0.37.12`', '`0.36.0`'],
   [
     'SPEC-INDEX Read schema',
     'SPEC-INDEX.md',
@@ -224,7 +224,7 @@ test('assigning a valid package coordinate to the wrong current owner is refused
   const result = checkCurrentNavigation(root, {
     compiled: false,
     readText: readWith({
-      'docs/status.md': `${original}\nCurrent Read 0.37.11\n`,
+      'docs/status.md': `${original}\nCurrent Read 0.37.12\n`,
     }),
   });
   assert.equal(result.status, 'FAIL');
@@ -313,10 +313,10 @@ test('declared source candidate rendered as published artifact is refused', () =
     fs.readFileSync(path.join(root, 'docs/release-coordinates.json'), 'utf8'),
   );
   const coreRow = matrix.packages.find((row) => row.unit === 'core');
-  coreRow.candidate_version = '0.37.12';
+  coreRow.candidate_version = '0.37.13';
   const readme = fs
     .readFileSync(path.join(root, 'README.md'), 'utf8')
-    .replace('`@aikdna/kdna-core` | `0.37.11`', '`@aikdna/kdna-core` | `0.37.12`');
+    .replace('`@aikdna/kdna-core` | `0.37.12`', '`@aikdna/kdna-core` | `0.37.13`');
   const result = checkCurrentNavigation(root, {
     compiled: false,
     readText: readWith({
