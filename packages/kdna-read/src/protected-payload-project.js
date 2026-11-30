@@ -1,7 +1,7 @@
 'use strict';
 const { selectedContext } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
-const { jcs, clone, assessment } = require('./util.js');
+const { jcs, clone, assessment, buildCatalogOverview } = require('./util.js');
 function selectionBase(request, view) {
     if (request.selection === null)
         return new Set(view.ir.asset_closure);
@@ -24,12 +24,16 @@ function availableTargets(request, view) {
 }
 function project(request, view) {
     const ir = view.ir;
-    if (request.mode === 'catalog')
+    if (request.mode === 'catalog') {
+        const catalog = clone(ir.catalog), asset_index = clone(ir.asset_index);
+        const declarations = Array.isArray(ir.nodes) ? ir.nodes.filter(n => n.role === 'asset_declaration') : null;
+        const catalog_overview = buildCatalogOverview({ asset: view.asset, asset_index, declarations });
         return {
             content: {
-                catalog: clone(ir.catalog), asset_index: clone(ir.asset_index)
+                catalog, asset_index, ...(catalog_overview ? { catalog_overview } : {})
             }, diagnostics: [], omissions: [], assessment: assessment(), targets: []
         };
+    }
     const targets = availableTargets(request, view);
     if (request.mode === 'whole_asset') {
         const unavailable = projectionFailure(request, view);

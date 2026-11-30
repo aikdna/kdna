@@ -52,7 +52,7 @@ async function admitSectionBytesBrowser(input,admitted,authority){
   // The complete exact-view copy finishes synchronously before the first await or callback.
   try{owned=ownBytes(input);}catch{C.need(false,'READ_INPUT_INVALID');}length=owned.length;
   capture=await openOwnedSectionCapture(owned,io);stage='metadata';
-  const manifest=C.strict.parseJson(capture.manifestBytes);C.validate('Manifest06Candidate',manifest);
+  const manifest=C.strict.parseJson(capture.manifestBytes);C.assertLoaderCompatible(manifest);C.validate('Manifest06Candidate',manifest);
   if(manifest.payload.encrypted||manifest.encryption||manifest.entitlement)return failure('unsupported','PROTECTION_BINDING_UNIMPLEMENTED');
   const {authorize,policy:signaturePolicy}=record,oldContext=signatures.authorizationContext({},capture,signaturePolicy);
   const authorization=typed('NativeBrowserSectionByteAuthorityContext06',{contract,operation:'admit_owned_whole',request:structuredClone(request.data),request_digest:request.digest,input_observation:observation(),manifest_identity:{asset_id:manifest.asset_id,asset_version:manifest.version,judgment_version:manifest.judgment_version},signature_policy:signaturePolicy,signature_policy_digest:oldContext.signature_policy_digest,signature_read_intent:oldContext.signature_read_intent,signature_read_intent_digest:oldContext.signature_read_intent_digest});

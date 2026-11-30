@@ -33,7 +33,7 @@ function bindProtectedPayloadRequest(operation, candidate) {
 }
 function classify(error) {
     if (C.isFailure(error))
-        return error.code === 'SECTION_PERMISSION_DENIED' ? 'READ_CORE_CAPABILITY_UNAVAILABLE' : error.code === 'SECTION_TYPED_SHAPE' ? 'READ_CORE_INVALID' : error.code;
+        return error.code === 'SECTION_PERMISSION_DENIED' ? 'READ_CORE_CAPABILITY_UNAVAILABLE' : error.code === 'SECTION_TYPED_SHAPE' ? 'READ_CORE_INVALID' : error.code === 'LOADER_VERSION_UNSUPPORTED' ? 'READ_UNSUPPORTED_VERSION' : error.code;
     const allowed = new Set(['READ_INPUT_INVALID', 'READ_CORE_INVALID', 'READ_CORE_CAPABILITY_UNAVAILABLE', 'READ_UNSUPPORTED_CRITICAL', 'READ_INTERPRETATION_INCOMPLETE', 'READ_STATIC_POLICY_INVALID', ...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
     return allowed.has(error?.reason) ? error.reason : 'READ_CORE_CAPABILITY_UNAVAILABLE';
 }
@@ -48,6 +48,7 @@ async function admitProtectedSectionNode(input, request, authority, inputOptions
         capture = await openProtectedPayloadCapture(input);
         stage = 'manifest';
         const manifest = C.strict.parseJson(capture.manifestBytes);
+        C.assertLoaderCompatible(manifest);
         C.validate('ProtectedManifest06Candidate', manifest);
         C.need(capture.rows.every(r => r.method === 0 || r.method === 8), 'READ_CORE_CAPABILITY_UNAVAILABLE');
         // Policy is non-secret authority context; credential bytes are not touched before grant.

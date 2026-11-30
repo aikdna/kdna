@@ -1,10 +1,15 @@
 'use strict';
 const {selectedContext}=require('./selected-context.generated.js');
 const {assetCapability,folded}=require('./project.js');
-const {clone,jcs,assessment}=require('./util.js');
+const {clone,jcs,assessment,buildCatalogOverview}=require('./util.js');
 function project(record) {
   const {view,request,plan}=record, ir=view.ir;
-  if (request.mode==='catalog') return {content:{catalog:clone(ir?.catalog??view.catalog),asset_index:clone(ir?.asset_index??view.asset_index)},omissions:[],diagnostics:[],assessment:assessment()};
+  if (request.mode==='catalog') {
+    const catalog=clone(ir?.catalog??view.catalog), asset_index=clone(ir?.asset_index??view.asset_index);
+    const declarations=Array.isArray(ir?.nodes)?ir.nodes.filter(n=>n.role==='asset_declaration'):null;
+    const catalog_overview=buildCatalogOverview({asset:view.asset,asset_index,declarations});
+    return {content:{catalog,asset_index,...(catalog_overview?{catalog_overview}:{})},omissions:[],diagnostics:[],assessment:assessment()};
+  }
   const selected=request.mode==='exact_selection'||request.mode==='expand';
   const scoped=selected?selectedContext(ir,plan.node_ids):null;
   const nodes=new Map(ir.nodes.map(n=>[n.id,n]));

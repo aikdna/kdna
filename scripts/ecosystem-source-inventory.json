@@ -209,7 +209,7 @@
           "name": "@aikdna/kdna-core",
           "version": "0.37.11",
           "member_count": 325,
-          "members_sha256": "44ba7eed670c4c71cb13d1d95c5e58ae4de85330635c9180113ec80138d5b50e",
+          "members_sha256": "10899a5f45f4b99b78eb1418d7088abb9012699e2c6b57133f7ff59323ba2070",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -544,7 +544,7 @@
           "name": "@aikdna/kdna-read",
           "version": "0.13.5",
           "member_count": 99,
-          "members_sha256": "98e9869d7db7094b2a6194438b272f8d6b6de1f6ebf9b5ea1fadc4e33cbf54af",
+          "members_sha256": "9fb762b07d103a96d43c580201348557b8595bff413f22cc2778dfb45a93a6d7",
           "paths": [
             "LICENSE",
             "NOTICE",

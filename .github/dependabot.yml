@@ -13,6 +13,12 @@ updates:
       # The recipe formatter version is part of the frozen coordinate contract.
       # See scripts/public-contract/derive-coordinate-recipes.mjs.
       - dependency-name: "prettier"
+      # packages/kdna (@aikdna/kdna@0.14.0) and root devDependencies intentionally
+      # pin historical compatibility coordinates (0.36.1 / 0.22.0) verified by
+      # packages/kdna/test/compat.test.js and scripts/compatibility-bindings.json.
+      # See packages/kdna/README.md before changing these pins.
+      - dependency-name: "@aikdna/kdna-cli"
+      - dependency-name: "@aikdna/kdna-core"
 
   - package-ecosystem: "github-actions"
     directory: "/"
