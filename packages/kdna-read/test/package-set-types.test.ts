@@ -60,8 +60,8 @@ const badFailure: PackageSetLocalFailure = 'SET_MEMBER_UNAUTHORIZED';
 const descriptor: PackageSetNodeDescriptor = {
   contract: 'kdna.package-set-node/0.2.1',
   module_version: '0.2.0',
-  core_version: '0.37.11',
-  read_version: '0.13.5',
+  core_version: '0.37.12',
+  read_version: '0.13.6',
   limits: { maxMembers: 10000, maxTotalSourceBytes: 104857600 },
   local_failures: failures,
   core_callables: [

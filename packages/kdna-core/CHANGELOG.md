@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.37.12 (2026-11-30)
+
+- Replaces bloated generated validator files with a strict-CSP, zero-eval
+  schema runtime (cutting npm package unpacked size by ~95%) and hardens
+  RFC-0018 key wrapping with Node native `id-aes256-wrap`.
+- Enforces `compatibility.min_loader_version` across all `0.6.0` public-contract
+  admission routes before `Manifest06Candidate` / `ProtectedManifest06Candidate`
+  schema checks (returning explicit `LOADER_VERSION_UNSUPPORTED` /
+  `READ_UNSUPPORTED_VERSION` diagnostics with required and current versions) and
+  attaches bounded structured diagnostics to `SECTION_TYPED_SHAPE`,
+  `METADATA_*_SHAPE`, and `READ_CORE_INVALID` failures. Pairs with Read `0.13.6`.
+- Core `0.37.11` and earlier coordinates remain installable under their own
+  identities.
+
 ## 0.37.11 (2026-11-18)
 
 - Migrates canonical `method_roles` to language-neutral ASCII identifiers while

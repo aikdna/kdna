@@ -90,7 +90,7 @@
     {
       "path": "specs/public-contract-decisions.json",
       "bytes": 50853,
-      "sha256": "f79139c6b4355383c9a05f5d879e77ab1be5f299d4fedacf40cbbeb50e94fbd0"
+      "sha256": "91e6dce16f6b718ff3ded3ec358861e37a68271f9115e4b133c07c1946ba45e8"
     },
     {
       "path": "specs/public-source-map.json",
@@ -100,12 +100,12 @@
     {
       "path": "specs/public-version-policy.md",
       "bytes": 13173,
-      "sha256": "ed4a82404c53703df63e5880a778fb0db9b0d85c591874ac1b5d7544ff9c8b38"
+      "sha256": "02824b67916f9a24810bc5a2e80b079be6dbb2be9be8f76000bd8f660eec8768"
     },
     {
       "path": "specs/read-contract.md",
       "bytes": 11841,
-      "sha256": "282138eea6485a6026a89b05cc46e72ed89ff32053da32ff1219df38a49d429d"
+      "sha256": "08e0f867ff9aba854e29c1a31cea1a1f63cc475bdadb470ff9e6587a11af780f"
     },
     {
       "path": "specs/execution-contract-0.3.md",
@@ -31211,8 +31211,8 @@
   },
   "engineering": {
     "package_versions": {
-      "core": "0.37.11",
-      "read": "0.13.5"
+      "core": "0.37.12",
+      "read": "0.13.6"
     },
     "adapter_bindings": {
       "ReadCallResult": "readNode/readBrowser",
@@ -32627,7 +32627,7 @@
   "transport_admission": {
     "authority": "READ-TRANSPORT-ADMISSION",
     "contract": "kdna.read-transport-admission/0.2.1",
-    "package_version": "0.13.5",
+    "package_version": "0.13.6",
     "public_subpath": "@aikdna/kdna-read/transport",
     "function": "admitReadTransportResponse",
     "schema_path": "specs/read-transport-admission-0.2.1.schema.json",
@@ -35683,7 +35683,7 @@
     "specification": {
       "path": "specs/protection-admission.md",
       "bytes": 38234,
-      "sha256": "f75edfc200d164a61746153b793b994130a234ca0a44163690c3e646f22793ff"
+      "sha256": "bb0d201394e07dec3e2107de708cd23e8bd414797d91a5ff00cdedb4659e1b45"
     },
     "non_schema_rules": [
       {
@@ -36035,8 +36035,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.11",
-        "@aikdna/kdna-read": "0.13.5"
+        "@aikdna/kdna-core": "0.37.12",
+        "@aikdna/kdna-read": "0.13.6"
       }
     },
     "r2_interpretation": "Unknown critical semantics reject in all modes; no ProtectedAdmissionCatalogOnly result/observation arm.",
@@ -36510,8 +36510,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.11",
-        "@aikdna/kdna-read": "0.13.5"
+        "@aikdna/kdna-core": "0.37.12",
+        "@aikdna/kdna-read": "0.13.6"
       }
     }
   },
@@ -37332,8 +37332,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.11",
-        "@aikdna/kdna-read": "0.13.5"
+        "@aikdna/kdna-core": "0.37.12",
+        "@aikdna/kdna-read": "0.13.6"
       }
     }
   },
@@ -41863,8 +41863,8 @@
       },
       "package_versions": [
         {
-          "core": "0.37.11",
-          "read": "0.13.5"
+          "core": "0.37.12",
+          "read": "0.13.6"
         }
       ],
       "preservation": "The released Core 0.37.0 / Read 0.11.1 pair and its three binding-7 schemas remain unchanged historical coordinates. This candidate adds retained browser protected projection and independent lifecycle; registry, consumer acceptance and publication are separate evidence."
@@ -43066,8 +43066,8 @@
           "truth": "Integrity fields record original browser admission checksums/signature and A/C/E; retained projection does not claim AEAD/password authentication, new digest/domain/signature validation or physical IO. Read contract is independently kdna.protected-browser-read/0.1.0-candidate with ordinary projected content fields plus explicit browser verification."
         },
         "package_versions": {
-          "core": "0.37.11",
-          "read": "0.13.5"
+          "core": "0.37.12",
+          "read": "0.13.6"
         },
         "candidateVersionTuple06": {
           "container": "0.6.0",
