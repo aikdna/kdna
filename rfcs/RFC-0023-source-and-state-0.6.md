@@ -8,14 +8,18 @@ Native execution, and Read routes move together. The slug uses `state`
 
 ## Summary
 
-This draft makes three separable proposals. A labels captured judgments as
-`author_stated`, `agent_inferred`, or `agent_suggested`, with separate
-author-stance and derived-reviewable sets. B introduces an independent
-`unresolved_questions` / `JudgmentQuestion` carrier candidate instead of
-putting `judgment_state` on a complete `Judgment`. C adds optional
-`cause` / `missing` / `expected` fields to a new Read rejection diagnostic.
-Exact wire shapes, coordinates, and release windows remain deferred. No
-schema, package, or published contract changes until a track is accepted.
+This draft makes three separable proposals and supplies closed Draft 2020-12
+candidate JSON Schema shapes and conformance test vectors for review. A labels
+captured judgments as `author_stated`, `agent_inferred`, or `agent_suggested`,
+with separate author-stance and derived-reviewable sets plus an explicit
+author-side confirmation record schema. B introduces an independent payload-level
+question carrier (working name `unresolved_questions`, collision-free candidate
+wire name `open_questions`) instead of putting `judgment_state` on a complete
+`Judgment`. C adds bounded optional `cause` / `missing` / `expected` fields to
+a new Read rejection diagnostic while keeping all five legacy fields and
+`additionalProperties: false` verbatim. Final coordinate targets and release
+windows remain deferred to implementation review. No schema, package, or
+published contract changes until a track is accepted.
 
 **Intended audience:** consumers of the public kdna repositories - asset
 authors, tool implementers reading the container/payload/IR contracts, and
@@ -196,32 +200,158 @@ inference is not an adopted author position. This RFC uses:
    author-side positive confirmation; re-confirmation is a new author
    decision, and history never re-promotes an entry automatically.
 
-The confirmation record is a semantic requirement, not a settled wire shape.
-A non-binding sketch is:
+The candidate closed JSON Schema shapes (Draft 2020-12, referencing existing
+`#/$defs/Identifier`, `#/$defs/NonEmptyText`, `#/$defs/Digest`, and
+`#/$defs/Timestamp`) for judgment attribution and confirmation records are:
 
-```
+```json
 {
-  "entry_digest": "<digest of the entry being confirmed>",
-  "from_label": "author_stated" | "agent_inferred" | "agent_suggested",
-  "to_label": "author_stated" | null,
-  "confirmed_by": "<declared author or author-side principal>",
-  "confirmed_at": "<timestamp>",
-  "method": "author_review" | "author_edit" | "author_rejection" | "author_withdrawal"
+  "$defs": {
+    "JudgmentSourceAttributionCandidate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "label": { "const": "author_stated", "type": "string" },
+            "source_locator": { "$ref": "#/$defs/NonEmptyText", "maxLength": 1024 },
+            "original_snippet": { "$ref": "#/$defs/NonEmptyText", "maxLength": 8192 },
+            "normalization_ref": { "$ref": "#/$defs/Identifier" }
+          },
+          "required": ["label", "source_locator", "original_snippet"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "label": { "const": "agent_inferred", "type": "string" },
+            "producer_id": { "$ref": "#/$defs/Identifier" },
+            "rationale": { "$ref": "#/$defs/NonEmptyText", "maxLength": 4096 },
+            "input_refs": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Identifier" },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            }
+          },
+          "required": ["label", "producer_id", "rationale", "input_refs"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "label": { "const": "agent_suggested", "type": "string" },
+            "producer_id": { "$ref": "#/$defs/Identifier" },
+            "proposal_summary": { "$ref": "#/$defs/NonEmptyText", "maxLength": 4096 },
+            "input_refs": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Identifier" },
+              "minItems": 0,
+              "maxItems": 64,
+              "uniqueItems": true
+            }
+          },
+          "required": ["label", "producer_id", "proposal_summary"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AuthorSidePrincipalCandidate": {
+      "type": "object",
+      "properties": {
+        "principal_kind": {
+          "type": "string",
+          "enum": ["declared_author", "authorized_representative"]
+        },
+        "principal_id": { "$ref": "#/$defs/Identifier" }
+      },
+      "required": ["principal_kind", "principal_id"],
+      "additionalProperties": false
+    },
+    "AttributionConfirmationRecordCandidate": {
+      "type": "object",
+      "properties": {
+        "record_id": { "$ref": "#/$defs/Identifier" },
+        "target_judgment_id": { "$ref": "#/$defs/Identifier" },
+        "entry_digest": { "$ref": "#/$defs/Digest" },
+        "from_label": {
+          "type": "string",
+          "enum": ["author_stated", "agent_inferred", "agent_suggested"]
+        },
+        "to_label": {
+          "anyOf": [
+            { "const": "author_stated", "type": "string" },
+            { "type": "null" }
+          ]
+        },
+        "confirmed_by": { "$ref": "#/$defs/AuthorSidePrincipalCandidate" },
+        "confirmed_at": { "$ref": "#/$defs/Timestamp" },
+        "method": {
+          "type": "string",
+          "enum": [
+            "author_review",
+            "author_edit",
+            "author_rejection",
+            "author_withdrawal"
+          ]
+        },
+        "note": { "$ref": "#/$defs/NonEmptyText", "maxLength": 1024 }
+      },
+      "required": [
+        "record_id",
+        "target_judgment_id",
+        "entry_digest",
+        "from_label",
+        "to_label",
+        "confirmed_by",
+        "confirmed_at",
+        "method"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": { "enum": ["author_review", "author_edit"] }
+            }
+          },
+          "then": {
+            "properties": { "to_label": { "const": "author_stated" } }
+          },
+          "else": {
+            "properties": { "to_label": { "type": "null" } }
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
 }
 ```
 
-The final placement and field names are an implementation-review decision.
-Any confirmation record must remain linkable to the exact entry it confirms;
-whether that record lives in the asset or in a host-side record is still open.
-`confirmed_by` must identify an author-side principal, not any agent-side
-principal (including, but not limited to, the Agent that produced or
-inferred the entry). A claim of authorization remains a declaration;
-authentication stays with the signature and account tracks.
-`to_label: null` records removal from the stance set rather than a promotion:
-a rejection does not relabel an Agent proposal as author material, and a
-withdrawal keeps the old entry in history while removing it from the current
-stance set. The sketch is non-binding, but it must not be read as making every
-confirmation record a promotion to `author_stated`.
+**Confirmation-record placement options (for implementation review):**
+Any confirmation record MUST remain cryptographically bound via `entry_digest`
+(RFC 8785 JCS SHA-256 of the target `Judgment` object excluding confirmation
+records) to the exact entry it confirms. Two placements are candidates:
+
+1. **Embedded (`payload.attribution_confirmations[]`, ordered append-only log):**
+   Travels offline inside the `.kdna` container and participates in **C** /
+   `ir_digest` / `signature.kdsig`; each confirmation creates a new asset
+   version without mutating prior versions.
+2. **Detached host-side ledger:** Keeps container bytes immutable when a review
+   occurs after publication, but requires host-side storage and external
+   verification binding.
+
+`confirmed_by.principal_kind` is structurally closed to `declared_author` and
+`authorized_representative`, excluding any agent-side principal (including, but
+not limited to, the Agent that produced or inferred the entry). A claim of
+authorization remains a declaration; authentication stays with the signature
+and account tracks. `to_label: null` paired with `author_rejection` or
+`author_withdrawal` records removal from the stance set rather than a
+promotion: a rejection does not relabel an Agent proposal as author material,
+and a withdrawal keeps the old entry in history while removing it from the
+current stance set. Where multiple records target the same
+`(target_judgment_id, entry_digest)`, the latest `confirmed_at` record governs
+(ties on identical timestamp reject as ambiguous).
 
 An Agent must never relabel `agent_suggested` or `agent_inferred` as
 `author_stated`. A withdrawal is recorded like an addition: the old entry
@@ -295,15 +425,114 @@ normative for any eventual shape:
     capability must still be derivable from complete judgments under the
     current capability rules.
 
-**Adjacent closed names.** The main source already carries near-name closed
-fields with a different semantics: `CanonicalIR.unresolved_external` and
-`RepresentationMetadata06.unresolved_external` record external semantics
-that were not obtained, and `READ_UNRESOLVED_EXTERNAL` is the corresponding
-closed diagnostic code. None of them carries an author-side unresolved
-question, and this carrier does not extend or reuse them. The working name
-`unresolved_questions` is provisional: the final name must avoid the
-`unresolved_external` word form so the two semantics never collapse, and
-implementation review must record the distinction when the carrier is named.
+**Adjacent closed names and candidate wire naming.** The main source already
+carries near-name closed fields with a different semantics:
+`CanonicalIR.unresolved_external` and
+`RepresentationMetadata06.unresolved_external` record external semantics that
+were not obtained, and `READ_UNRESOLVED_EXTERNAL` is the corresponding closed
+diagnostic code. None of them carries an author-side unresolved question, and
+this carrier does not extend or reuse them. To prevent the two semantics from
+ever collapsing visually or lexically, this RFC proposes **`open_questions`**
+as the collision-free candidate payload property name (retaining
+`unresolved_questions` only as the historical working name from earlier drafts),
+with candidate element type `AuthorQuestionCandidate`.
+
+**Candidate closed JSON Schema shape (Draft 2020-12, non-binding draft):**
+
+```json
+{
+  "$defs": {
+    "AuthorQuestionCandidate": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "question": { "$ref": "#/$defs/NonEmptyText", "maxLength": 4096 },
+        "state": {
+          "type": "string",
+          "enum": ["open", "declined", "conflicted"]
+        },
+        "scope_note": { "$ref": "#/$defs/NonEmptyText", "maxLength": 2048 },
+        "related_judgment_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Identifier" },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "basis": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "open", "type": "string" },
+                "context_note": { "$ref": "#/$defs/NonEmptyText", "maxLength": 4096 },
+                "source_refs": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/Identifier" },
+                  "minItems": 0,
+                  "maxItems": 64,
+                  "uniqueItems": true
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "declined", "type": "string" },
+                "declined_by": { "$ref": "#/$defs/AuthorSidePrincipalCandidate" },
+                "declined_at": { "$ref": "#/$defs/Timestamp" },
+                "decline_note": { "$ref": "#/$defs/NonEmptyText", "maxLength": 2048 }
+              },
+              "required": ["kind", "declined_by", "declined_at"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "conflicted", "type": "string" },
+                "conflicting_source_refs": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/Identifier" },
+                  "minItems": 2,
+                  "maxItems": 64,
+                  "uniqueItems": true
+                },
+                "conflict_summary": { "$ref": "#/$defs/NonEmptyText", "maxLength": 4096 }
+              },
+              "required": ["kind", "conflicting_source_refs", "conflict_summary"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "recorded_at": { "$ref": "#/$defs/Timestamp" }
+      },
+      "required": ["id", "question", "state", "basis", "recorded_at"],
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "open" } } },
+          "then": { "properties": { "basis": { "properties": { "kind": { "const": "open" } } } } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "declined" } } },
+          "then": { "properties": { "basis": { "properties": { "kind": { "const": "declined" } } } } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "conflicted" } } },
+          "then": { "properties": { "basis": { "properties": { "kind": { "const": "conflicted" } } } } }
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+When present on a versioned payload (`open_questions`), the collection is an
+ordered, ID-unique array bounded to `maxItems: 512`. `related_judgment_ids` is
+strictly informational context and does not create a `Relationship` edge or
+participate in mandatory closure.
 
 **Empty judgments are not decided by this draft.** The current
 `Payload.judgments` `minItems: 1` and `capabilityFor()` behavior remain in
@@ -347,7 +576,76 @@ The `cause` vocabulary is a separate Read cause axis. It does not merge with:
 * the CLI's `method_component_roles` / `method_missing` guidance keys.
 
 The exact `cause` values and bounds are settled in implementation review. The
-candidate design names must not be presented as current public vocabulary.
+candidate design names below must not be presented as current public vocabulary:
+
+```json
+{
+  "$defs": {
+    "ReadDiagnosticCauseCandidate": {
+      "type": "string",
+      "enum": [
+        "missing_required_field",
+        "unexpected_additional_property",
+        "schema_type_mismatch",
+        "invalid_enum_value",
+        "invalid_scalar_format",
+        "loader_version_too_old",
+        "version_tuple_unsupported",
+        "version_tuple_mixed",
+        "selection_id_unknown",
+        "mandatory_closure_incomplete",
+        "budget_exceeded",
+        "handle_expired_or_replayed",
+        "host_scope_denied",
+        "digest_mismatch",
+        "unknown_critical_extension"
+      ]
+    },
+    "ReadDiagnosticV2Candidate": {
+      "type": "object",
+      "properties": {
+        "code": { "$ref": "#/$defs/ReadDiagnosticCode" },
+        "stage": { "$ref": "#/$defs/ReadStage" },
+        "severity": { "type": "string", "enum": ["error", "warning"] },
+        "subject": {
+          "anyOf": [{ "$ref": "#/$defs/Identifier" }, { "type": "null" }]
+        },
+        "field": {
+          "anyOf": [{ "$ref": "#/$defs/Text" }, { "type": "null" }]
+        },
+        "cause": { "$ref": "#/$defs/ReadDiagnosticCauseCandidate" },
+        "missing": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/NonEmptyText", "maxLength": 256 },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "expected": {
+          "oneOf": [
+            { "$ref": "#/$defs/NonEmptyText", "maxLength": 512 },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/NonEmptyText", "maxLength": 256 },
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true
+            }
+          ]
+        }
+      },
+      "required": ["code", "stage", "severity", "subject", "field"],
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+In `ReadDiagnosticV2Candidate`, `cause`, `missing`, and `expected` are strictly
+optional and MUST be omitted rather than set to `null` or empty arrays when not
+applicable. Strings in `missing` and `expected` MUST contain only bounded
+structural identifiers, field pointers, or contract enum names—never raw
+authored prose, secrets, or filesystem paths.
 
 The CLI's existing guidance remains a CLI-side sibling key unless a separate
 change explicitly moves it. This RFC does not claim a create-output
@@ -388,30 +686,44 @@ before the relevant design is accepted.
 
 An asset that carries a newly required field must be gated by
 `compatibility.min_loader_version`. The requirement is a strict `x.y.z`
-loader package coordinate:
+loader package coordinate (`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`):
 
 * the loader's own package coordinate may carry a prerelease or build suffix;
 * a malformed requirement is a schema failure;
-* an older loader rejects a compatible asset with
-  `KDNA_LOADER_VERSION_UNSUPPORTED`, not `READ_UNSUPPORTED_VERSION`;
+* an older loader rejects an incompatible asset fail-closed before schema
+  parsing;
 * the comparison uses the three numeric components and does not treat a
   prerelease suffix as a different threshold.
 
-`KDNA_LOADER_VERSION_UNSUPPORTED` is a new code. It is not one of the
-current closed `ReadDiagnosticCode` values and is not in the diagnostic
-registry. Its emitting surface is the kdna-core loader/read gate (container
-validation before projection), not the Read envelope's `ReadDiagnostic`
-vocabulary, and an implementation must add the code to the appropriate
-closed vocabulary in the same reviewed change instead of emitting an
-unregistered literal. The existing `READ_UNSUPPORTED_VERSION` is a
-different, retained code and is not used for this gate.
+**Current baseline status (`@aikdna/kdna-core@0.37.12` / `@aikdna/kdna-read@0.13.6`):**
+Two prerequisites noted in the earlier draft have already been aligned in the
+current `0.6.0` line:
 
-Before relying on this gate, implementation review must also resolve the
-current source/schema mismatch: `specs/public-semantic-source.json` describes
-`Compatibility.min_loader_version` with the broad `VersionLabel` reference,
-while the runtime loader and `packages/kdna-core/schema/manifest.schema.json`
-require a strict three-component coordinate. This RFC records that mismatch;
-it does not claim it is already fixed.
+1. `specs/public-semantic-source.json` and
+   `packages/kdna-core/src/public-contract/sections/contract.json` now bind
+   `Compatibility.min_loader_version` to `#/$defs/StrictLoaderVersion` (strict
+   `x.y.z` decimal triple), resolving the prior `VersionLabel` mismatch.
+2. Container `0.6.0` section admission
+   (`packages/kdna-core/src/public-contract/section-common.js:assertLoaderCompatible`)
+   evaluates `assessLoaderCompatibility(manifest)` **before**
+   `Manifest06Candidate` schema validation, rejecting newer `min_loader_version`
+   requirements fail-closed with Core reason `LOADER_VERSION_UNSUPPORTED`
+   (mapped to `READ_UNSUPPORTED_VERSION` on the existing
+   `kdna.read/0.7.0-candidate` Read envelope with a non-null `diagnostic.field`
+   stating required vs current loader versions).
+
+**Remaining Track C Read-envelope decision:** When Track C cuts a new Read
+envelope version, implementation review must decide between two explicit options
+rather than emitting an unregistered literal:
+
+1. Keep mapping Core `LOADER_VERSION_UNSUPPORTED` to existing
+   `ReadDiagnosticCode` `READ_UNSUPPORTED_VERSION` paired with
+   `cause: "loader_version_too_old"`, OR
+2. Register a dedicated `KDNA_LOADER_VERSION_UNSUPPORTED` code in the new closed
+   vocabulary in the same reviewed change.
+
+Either way, `kdna-core`'s pre-schema loader gate already guarantees fail-closed
+rejection before schema validation for assets requiring a higher loader version.
 
 ---
 
@@ -549,12 +861,49 @@ that it is implemented now.
 
 **Loader gate**
 
-1. A valid strict `min_loader_version` below the loader coordinate is
-   accepted.
-2. A higher requirement produces `KDNA_LOADER_VERSION_UNSUPPORTED`.
+1. A valid strict `min_loader_version` below or equal to the loader coordinate
+   is accepted.
+2. A higher requirement fails closed before manifest schema validation
+   (`LOADER_VERSION_UNSUPPORTED` in Core; `READ_UNSUPPORTED_VERSION` with
+   `cause: "loader_version_too_old"` or registered
+   `KDNA_LOADER_VERSION_UNSUPPORTED` in a new Read envelope).
 3. A malformed requirement is a schema failure, not an unsupported-version
    diagnostic.
 4. A loader package prerelease suffix does not change the numeric threshold.
+
+### 6.1 Candidate positive and negative conformance test vector matrix
+
+| Vector ID | Track | Polarity | Input Shape | Gate | Expected Outcome |
+| --- | --- | --- | --- | --- | --- |
+| `V-A01` | A | Positive | Legacy unlabeled judgment (`source_attribution` absent) | Admission + projection | Accepted; provenance class treated as `unknown`, never backfilled |
+| `V-A02` | A | Positive | `author_stated` with `source_locator` + `original_snippet` | Schema + stance partition | Accepted into author stance set |
+| `V-A03` | A | Positive | `agent_inferred` with `producer_id`, `rationale`, `input_refs` | Stance vs reviewable partition | Present in derived reviewable set; absent from author stance set |
+| `V-A04` | A | Positive | `agent_suggested` with positive `author_review` confirmation (`to_label: "author_stated"`) by `declared_author` | Confirmation promotion | Promoted into author stance set only when `entry_digest` matches |
+| `V-A05` | A | Positive | Promoted entry followed by later `author_withdrawal` (`to_label: null`) | Latest-record precedence | Removed from stance set; history retained |
+| `V-A06` | A | Positive | Withdrawn entry followed by new later `author_review` (`to_label: "author_stated"`) | Latest-record precedence | Re-enters stance set via explicit new decision |
+| `V-A07` | A | Negative | `author_stated` missing `original_snippet` or `source_locator` | Schema validation | Reject fail-closed (`additionalProperties: false` / `required`) |
+| `V-A08` | A | Negative | Confirmation record with `confirmed_by.principal_kind: "agent"` or unknown kind | Schema / confirmation gate | Reject fail-closed; agent principals cannot confirm |
+| `V-A09` | A | Negative | Confirmation record with `method: "author_rejection"` and `to_label: "author_stated"` | Schema `allOf` / semantic gate | Reject fail-closed |
+| `V-A10` | A | Negative | Unknown `label` value (e.g. `"human_verified"`) | Admission / closed enum gate | Reject fail-closed; never presented as author stance |
+| `V-B01` | B | Positive | Payload with >= 1 complete `Judgment` plus `open_questions` entry in state `open` | Schema + capability gate | Accepted; `open` preserved verbatim across create/read/migrate |
+| `V-B02` | B | Positive | `open_questions` entry in state `declined` with `declined_by` and `declined_at` | Schema + semantic gate | Accepted; distinct from silence and from `not_applicable` |
+| `V-B03` | B | Positive | `open_questions` entry in state `conflicted` with >= 2 `conflicting_source_refs` and `conflict_summary` | Schema + graph gate | Accepted; does NOT synthesize an inter-judgment `conflict` relationship |
+| `V-B04` | B | Negative | `open_questions` entry with `state: "not_applicable"` or unknown state | Closed enum gate | Reject fail-closed; never coerced |
+| `V-B05` | B | Negative | `open_questions` entry with `state: "conflicted"` and only 1 `conflicting_source_refs` item | Schema `minItems: 2` | Reject fail-closed |
+| `V-B06` | B | Negative | `open_questions` entry with `state: "declined"` paired with `basis.kind: "open"` | Schema `allOf` binding | Reject fail-closed |
+| `V-B07` | B | Negative | Question-only payload (`judgments: []`, `open_questions: [...]`) | `Payload.judgments` `minItems: 1` | Reject fail-closed while existing capability rule holds |
+| `V-B08` | B | Negative | `Relationship.participants` referencing an `open_questions[].id` | Graph reference gate | Reject fail-closed (`READ_R2_REFERENCE_INVALID` / core ref failure) |
+| `V-B09` | B | Negative | Consumer lacking Track B support receiving an asset carrying `open_questions` | Version / `min_loader_version` gate | Reject fail-closed; never silently drop `open_questions` |
+| `V-C01` | C | Positive | Rejected Read envelope with 5 legacy fields only (`cause`/`missing`/`expected` omitted) | Read V2 schema | Accepted verbatim (backward-compatible omission) |
+| `V-C02` | C | Positive | Rejected Read envelope with `cause: "missing_required_field"`, `missing: ["/payload/judgments/0/core_expression"]` | Read V2 schema | Accepted with `diagnostics.length === 1` |
+| `V-C03` | C | Negative | Rejected Read envelope with `cause: "READ_CORE_INVALID"` (conflating `ReadDiagnosticCode` into `cause`) | Closed `ReadDiagnosticCauseCandidate` enum | Reject fail-closed |
+| `V-C04` | C | Negative | Rejected Read envelope with `missing: []` or `missing.length > 32` | Schema bounds (`minItems: 1`, `maxItems: 32`) | Reject fail-closed |
+| `V-C05` | C | Negative | Rejected Read envelope with `diagnostics.length === 2` | Envelope `maxItems: 1` | Reject fail-closed |
+| `V-C06` | C | Negative | Rejected Read envelope with unknown extra key on `ReadDiagnostic` | `additionalProperties: false` | Reject fail-closed |
+| `V-L01` | Loader | Positive | `min_loader_version: "0.37.0"` on loader `0.37.12` (or `0.37.12-rc.1`) | Pre-schema loader gate | Accepted |
+| `V-L02` | Loader | Negative | `min_loader_version: "9.0.0"` on loader `0.37.12` | Pre-schema loader gate | Reject fail-closed (`LOADER_VERSION_UNSUPPORTED` / `READ_UNSUPPORTED_VERSION`) before manifest schema validation |
+| `V-L03` | Loader | Negative | `min_loader_version: "0.37.0-rc.1"` or `"01.0.0"` | `StrictLoaderVersion` schema gate | Reject as schema failure (`SECTION_TYPED_SHAPE` / `READ_CORE_INVALID`) |
+| `V-L04` | Loader | Positive | `min_loader_version: "0.37.12"` on loader `0.37.12-beta.1` | Numeric triple comparison | Accepted (prerelease suffix does not change numeric threshold) |
 
 ---
 
@@ -579,29 +928,31 @@ The earlier draft left eleven open questions. Their dispositions are:
 
 | ID | Topic | Disposition |
 | --- | --- | --- |
-| 1 | Confirmation-record placement and field names | Deferred to implementation review. This draft fixes only the unique promotion channel and the need for exact-entry evidence. |
-| 2 | Snippet storage | Preserve original wording plus locator. Normalization is a separate referenced layer; the encoding remains open. |
+| 1 | Confirmation-record placement and field names | Candidate closed schema (`AttributionConfirmationRecordCandidate`) specified in Section 3.1; placement choice (embedded `payload.attribution_confirmations[]` vs detached host ledger) remains for implementation review. |
+| 2 | Snippet storage | Preserve original wording plus locator (`source_locator`, `original_snippet`, optional `normalization_ref` in `JudgmentSourceAttributionCandidate`). Normalization remains a separate referenced layer. |
 | 3 | Label granularity | Judgment-level first. Reason/material-level labels remain a later extension. |
 | 4 | `conflicted` actor split | Deferred to a later version. It must not be folded into the first carrier. |
 | 5 | Exact coordinates | Split by route. Numeric targets and release windows are deferred. |
-| 6 | Cause vocabulary | Use a separate Read cause axis; do not merge Read, admission, source-route, migration, browser, or CLI vocabularies. |
-| 7 | Unknown label enforcement | Proposed direction is hard rejection at admission, but the exact gate must be confirmed by implementation review. |
+| 6 | Cause vocabulary | Candidate closed `ReadDiagnosticCauseCandidate` axis specified in Section 3.3; never merges Read, admission, source-route, migration, browser, or CLI vocabularies. |
+| 7 | Unknown label enforcement | Proposed direction is hard rejection at admission via closed enum schema, confirmed by implementation review. |
 | 8 | Reader/UI surface | Default body view remains unchanged. An opt-in surface is a separate successor with its own comparison and retest. |
-| 9 | Unresolved carrier vs `AuthoredUnprovidedState` | Different structures; no coercion or fallback in either direction. |
+| 9 | Unresolved carrier vs `AuthoredUnprovidedState` and `unresolved_external` | Different structures; candidate collision-free wire name `open_questions` proposed in Section 3.2; no coercion or fallback in any direction. |
 | 10 | Browser payload diagnostics | Inventory at implementation. No current passthrough is claimed. |
-| 11 | Loader wording | Use `KDNA_LOADER_VERSION_UNSUPPORTED` and strict `x.y.z`; malformed requirements are schema failures. The code is new: it must join the appropriate closed vocabulary at implementation, and its emitting surface is the kdna-core loader gate, not `ReadDiagnosticCode`. |
+| 11 | Loader gate & strict `x.y.z` schema | `StrictLoaderVersion` schema alignment and pre-schema `LOADER_VERSION_UNSUPPORTED` enforcement have landed in `@aikdna/kdna-core@0.37.12` / `@aikdna/kdna-read@0.13.6` (Section 3.5); Track C review decides whether a future Read envelope maps it to `READ_UNSUPPORTED_VERSION` + `cause: "loader_version_too_old"` or registers a dedicated `KDNA_LOADER_VERSION_UNSUPPORTED` code. |
 
 The following decisions remain with the Owner or public maintainers:
 
-1. Accept an independent `unresolved_questions` carrier, or choose a
-   versioned alternate form.
-2. Decide whether `Payload.judgments` may ever be empty and how
+1. Accept the independent `open_questions` (`AuthorQuestionCandidate`) carrier,
+   or choose a versioned alternate form.
+2. Choose embedded (`payload.attribution_confirmations[]`) vs detached host-side
+   placement for `AttributionConfirmationRecordCandidate`.
+3. Decide whether `Payload.judgments` may ever be empty and how
    `asset_capability` would then be derived.
-3. Decide whether `Relationship` or `SourceTargetKind` may reference
-   unresolved questions in a later version.
-4. Confirm the admission gate for an unknown label.
-5. Resolve the `min_loader_version` source/schema mismatch before relying on
-   the loader gate.
+4. Decide whether `Relationship` or `SourceTargetKind` may reference
+   `open_questions` in a later version.
+5. Confirm whether a new Read envelope version pairs `READ_UNSUPPORTED_VERSION`
+   with `cause: "loader_version_too_old"` or registers a dedicated
+   `KDNA_LOADER_VERSION_UNSUPPORTED` code.
 6. Select final route coordinates and release windows.
 
 None of these decisions is made by this draft. RFC-0023 remains a draft and
