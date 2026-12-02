@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aikdna/kdna-cli
-          ref: c490fd46ef0b1c2d6552b8b2109e382023e3036b
+          ref: 798a73b7834a7b2894c8725c365c70fa022f0d7d
           path: .ecosystem-repos/kdna-cli
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aikdna/kdna-skills
-          ref: 7abb75bb6391d023036373e10b832a8cae5ed8fd
+          ref: 08b18bf20cd47d69beb640188f6b4871b6acb0d1
           path: .ecosystem-repos/kdna-skills
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

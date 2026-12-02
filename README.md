@@ -12,7 +12,7 @@ KDNA packages a person's or team's domain judgments—each with its question, cl
 # Download the official bilingual Code Review exemplar (22 judgments, Apache-2.0) and inspect its catalog
 curl -fsSLo kdna-code-review-system-1.0.2.en.kdna \
   https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.en.kdna
-npx -y @aikdna/kdna-cli@0.47.0 read kdna-code-review-system-1.0.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.1 read kdna-code-review-system-1.0.2.en.kdna \
   --mode catalog --allow-read --format human
 ```
 
@@ -50,7 +50,7 @@ Our first official public judgment work—**KDNA Whitepaper `v1.0.2`** (*《KDNA
 - **Public Reference Repository:** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) (bilingual `v1.0.2` editions with `v1.0.1` archive, SHA-256 digests, and verification checks)
 
 > **Copy & paste to your Agent (Claude Code / Cursor / Codex / Antigravity; requires Node.js `>=22`):**
-> `Download kdna-whitepaper-1.0.2.en.kdna from https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna, run npx -y @aikdna/kdna-cli@0.47.0 read kdna-whitepaper-1.0.2.en.kdna --mode catalog --format human --allow-read to browse the 45-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
+> `Download kdna-whitepaper-1.0.2.en.kdna from https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna, run npx -y @aikdna/kdna-cli@0.47.1 read kdna-whitepaper-1.0.2.en.kdna --mode catalog --format human --allow-read to browse the 45-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
 
 ---
 
@@ -60,22 +60,22 @@ Requires **Node.js `>=22`**. Creation, local password encryption (container `0.6
 
 ```sh
 # 1. Create a starter draft, pack a 0.6.0 .kdna work, and export a one-page author review sheet
-npx -y @aikdna/kdna-cli@0.47.0 init --example --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.47.0 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.47.0 create --draft draft.json --output my-judgments.kdna --allow-create
-npx -y @aikdna/kdna-cli@0.47.0 review my-judgments.kdna --allow-read --output my-judgments-review.md
+npx -y @aikdna/kdna-cli@0.47.1 init --example --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.47.1 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.47.1 create --draft draft.json --output my-judgments.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.47.1 review my-judgments.kdna --allow-read --output my-judgments-review.md
 
 # 2. Validate and read selectively (catalog first, then exact_selection with intact premises)
-npx -y @aikdna/kdna-cli@0.47.0 validate my-judgments.kdna
-npx -y @aikdna/kdna-cli@0.47.0 read my-judgments.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.0 read my-judgments.kdna \
+npx -y @aikdna/kdna-cli@0.47.1 validate my-judgments.kdna
+npx -y @aikdna/kdna-cli@0.47.1 read my-judgments.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.1 read my-judgments.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --compact
 
 # 3. Protect locally with a password (offline AEAD encryption; interactive --password-prompt or --password-env, no plaintext file on disk)
-npx -y @aikdna/kdna-cli@0.47.0 protect my-judgments.kdna --output locked.kdna --password-prompt
-KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.0 read locked.kdna \
+npx -y @aikdna/kdna-cli@0.47.1 protect my-judgments.kdna --output locked.kdna --password-prompt
+KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.1 read locked.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --password-env KDNA_PASS --format human
@@ -109,8 +109,8 @@ This repository maintains the open KDNA specifications (Container `0.6.0`, R2 se
 
 Companion public repositories and apps:
 
-- [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — Official CLI (`@aikdna/kdna-cli@0.47.0`) for creating, reviewing, password-protecting, validating, selectively reading, diffing, and revising Container `0.6.0` works
-- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.5`)
+- [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — Official CLI (`@aikdna/kdna-cli@0.47.1`) for creating, reviewing, password-protecting, validating, selectively reading, diffing, and revising Container `0.6.0` works
+- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.6`)
 - [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *KDNA Whitepaper* `v1.0.2`)
 - [KDNA Reader](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — Free, Apple-notarized macOS desktop app (Apple Silicon; zero-login built-in Whitepaper & local `.kdna` files; optional free `KDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages)
 
@@ -119,7 +119,7 @@ Companion public repositories and apps:
 ## Published Package Coordinates
 
 <!-- release-coordinates:begin source=docs/release-coordinates.json -->
-**Current publication state (2026-11-30).** Active Container `0.6.0` stable npm coordinates are
+**Current publication state (2026-12-02).** Active Container `0.6.0` stable npm coordinates are
 published from their reviewed source commits (archived Container `0.5.0` Studio packages remain recorded in
 [release-coordinates.json](./docs/release-coordinates.json) and [current-release-support.md](./docs/current-release-support.md)):
 
@@ -127,7 +127,7 @@ published from their reviewed source commits (archived Container `0.5.0` Studio 
 | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `0.37.12` | `latest` | `55735b9fdcc2196e4c9382a4a6762c9dbba4c0204a057f084ac1826f45512484` |
 | `@aikdna/kdna-read` | `0.13.6` | `latest` | `ab6cfeb7dbc76e9a1854b2e963f8d6c6d1a21c85c929cc7666a467f06da69160` |
-| `@aikdna/kdna-cli` | `0.47.0` | `latest` | `ce46a68ef2c1d7462c3ce518f0457e8a3b30e91816ab991fa314cac40a4f2deb` |
+| `@aikdna/kdna-cli` | `0.47.1` | `latest` | `0723090a2521d1d60428311a1a89f7dd682faa0782541f0fa8353990ecda52ba` |
 
 Agent Skills (`aikdna/kdna-skills`) are delivered from Git, alongside the optional local stdio MCP adapter coordinate recorded in the matrix.
 Exact source commits, release runs, preserved preview
@@ -141,9 +141,9 @@ This wave keeps every already-published preview tag unchanged, and **R2** remain
 
 | Package | Version | npm tag | Published artifact SHA-256 |
 | --- | --- | --- | --- |
-| `@aikdna/kdna-mcp-server` | `0.8.5` | `latest` | `de6c53b73cab780fc8c69c7b2ac19c9e17d9e6aa6b85608ed06f1a809701f8b4` |
+| `@aikdna/kdna-mcp-server` | `0.8.6` | `latest` | `39d3c5d18100487c52a4d0c9f8f203d55eff8021c561d8ceca4e910a11520dfa` |
 
-> **Note:** For all Container `0.6.0` authoring, reviewing, local encryption, reading, and diffing, use **`@aikdna/kdna-cli@0.47.0`** (with optional local stdio MCP adapter **`@aikdna/kdna-mcp-server@0.8.5`** from [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)). `@aikdna/kdna-studio-cli` and `@aikdna/kdna-studio-core` remain archived legacy Container `0.5.0` packages; see [Current Release Support](./docs/current-release-support.md) and [0.5 → 0.6 Migration Checklist](./docs/migration-checklist.md) for details.
+> **Note:** For all Container `0.6.0` authoring, reviewing, local encryption, reading, and diffing, use **`@aikdna/kdna-cli@0.47.1`** (with optional local stdio MCP adapter **`@aikdna/kdna-mcp-server@0.8.6`** from [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)). `@aikdna/kdna-studio-cli` and `@aikdna/kdna-studio-core` remain archived legacy Container `0.5.0` packages; see [Current Release Support](./docs/current-release-support.md) and [0.5 → 0.6 Migration Checklist](./docs/migration-checklist.md) for details.
 
 ---
 
