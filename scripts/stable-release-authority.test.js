@@ -447,7 +447,10 @@ test(
           const local = createAuthority({
             channel: 'stable',
             base_commit: baseline,
-            versions: { core: authority.POLICIES.core.version, read: authority.POLICIES.read.version },
+            versions: {
+              core: authority.POLICIES.core.version,
+              read: authority.POLICIES.read.version,
+            },
           });
           fs.mkdirSync(path.join(source, 'scripts'));
           fs.mkdirSync(path.join(source, 'docs'));
