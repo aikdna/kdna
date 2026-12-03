@@ -4,6 +4,17 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.13
+
+- Keeps historical cross-asset replacement coordinates in retained section
+  reads and pairs with exact Read `0.13.7`.
+
+## Read 0.13.7
+
+- Exports the compact model projection for Node and browser clients.
+- Reads judgments with historical external replacement pointers without
+  resolving the replacement and still refuses missing required material.
+
 ## Core 0.37.12
 
 - Replaces oversized generated validator files with a strict-CSP, zero-eval

@@ -1,14 +1,14 @@
 # KDNA Read
 
-Package `@aikdna/kdna-read` version `0.13.6`, declaring the exact peer
-`@aikdna/kdna-core@0.37.12`. The browser/Node contract remains
+Package `@aikdna/kdna-read` version `0.13.7`, declaring the exact peer
+`@aikdna/kdna-core@0.37.13`. The browser/Node contract remains
 `kdna.read/0.6.4`, Core `kdna.core/0.8.2` and Canonical IR `0.6.1`;
 the native section route separately uses `kdna.read/0.7.0-candidate`.
 This version uses the strict-CSP zero-eval schema runtime, preserves
 mandatory-closure `scope`, `boundaries`, `exceptions`, and `misuse` fields in
 body view, surfaces `deferred_summary` and `catalog_overview`, forwards
 `READ_UNSUPPORTED_VERSION` compatibility diagnostics, and declares exact peer
-`@aikdna/kdna-core@0.37.12`.
+`@aikdna/kdna-core@0.37.13`.
 Read consumes a genuine private Core snapshot and preserves authored focus,
 form, answer kind, method, core expression, typed Plan/policy and reference
 closures. It does not parse containers or recreate an IR. Source availability
@@ -20,7 +20,7 @@ registry serves, and how to obtain it, is rendered from
 [top-level entry](../../README.md); this package README makes no such claim, so
 it stays true for this artifact after later versions appear.
 
-Read `0.13.5` with exact Core `0.37.11`, Read `0.13.4` with exact Core `0.37.10`, Read `0.13.3` with exact Core `0.37.9`, Read `0.13.2` with exact Core `0.37.8`, Read `0.13.1` with exact Core `0.37.7`,
+Read `0.13.6` with exact Core `0.37.12`, Read `0.13.5` with exact Core `0.37.11`, Read `0.13.4` with exact Core `0.37.10`, Read `0.13.3` with exact Core `0.37.9`, Read `0.13.2` with exact Core `0.37.8`, Read `0.13.1` with exact Core `0.37.7`,
 Read `0.13.0` with exact Core `0.37.6`, Read `0.12.1` with exact Core `0.37.4`,
 Read `0.12.0` with exact Core `0.37.3` and Read `0.11.3` with exact Core
 `0.37.2` are earlier coordinates that remain installable under their own

@@ -43,12 +43,12 @@
         {
           "path": "packages/kdna-core/package.json",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.12"
+          "version": "0.37.13"
         },
         {
           "path": "packages/kdna-read/package.json",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.6"
+          "version": "0.13.7"
         },
         {
           "path": "packages/kdna/package.json",
@@ -79,7 +79,7 @@
           "path": "packages/kdna-read/package.json",
           "section": "peerDependencies",
           "name": "@aikdna/kdna-core",
-          "declared": "0.37.12"
+          "declared": "0.37.13"
         },
         {
           "path": "packages/kdna/package.json",
@@ -102,7 +102,7 @@
         },
         {
           "path": "package-lock.json",
-          "sha256": "c0f3448e529cac778f6cd0c8ffd08fadae760d25365362f19edc907b7eca6252",
+          "sha256": "d556c8963f8bbb9bd0737fb3c6999682a01dbdc85886d6be08012d6531523ad9",
           "local_archives": []
         }
       ],
@@ -207,9 +207,9 @@
         {
           "directory": "packages/kdna-core",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.12",
+          "version": "0.37.13",
           "member_count": 325,
-          "members_sha256": "d3c19f4f6805e77d3908dd9294302b08f8c05e09104ccee60736f55941b837ee",
+          "members_sha256": "391857a9955aa0074265ea916140dc2fe6f58f16a3ae3880994690c4de1ba549",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -542,9 +542,9 @@
         {
           "directory": "packages/kdna-read",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.6",
-          "member_count": 99,
-          "members_sha256": "e4faded357549029716a33a37ac625df2af7c20aeb2e3cd1cf6974dc45f35b9d",
+          "version": "0.13.7",
+          "member_count": 102,
+          "members_sha256": "bbf3dd9dd11b1ad3570c4894e7cf7329a0d9e51217781bac2ef60e217de4f862",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -572,6 +572,9 @@
             "src/budget-decision.js",
             "src/budget.js",
             "src/carrier.js",
+            "src/compact-view.d.ts",
+            "src/compact-view.js",
+            "src/compact-view.mjs",
             "src/declarations.js",
             "src/delivery.js",
             "src/embedding.d.ts",

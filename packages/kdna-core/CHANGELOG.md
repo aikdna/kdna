@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.37.13 (2026-12-04)
+
+- Preserves cross-asset replacement coordinates in historical judgment relations.
+  Pairs with exact Read `0.13.7` for selective reading of those assets.
+
 ## 0.37.12 (2026-11-30)
 
 - Replaces bloated generated validator files with a strict-CSP, zero-eval
