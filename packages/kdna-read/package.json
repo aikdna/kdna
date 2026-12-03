@@ -22,6 +22,11 @@
       "import": "./src/browser.mjs",
       "require": "./src/browser.js"
     },
+    "./compact-view": {
+      "types": "./src/compact-view.d.ts",
+      "import": "./src/compact-view.mjs",
+      "require": "./src/compact-view.js"
+    },
     "./embedding": {
       "types": "./src/embedding.d.ts",
       "import": "./src/embedding.mjs",

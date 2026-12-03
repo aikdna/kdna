@@ -35,9 +35,10 @@ Use the manifest and member inventory delivered with the exact installed graph.
 
 | Entry | Value exports |
 | --- | --- |
-| root | `admitReadRequest`, `project` |
+| root | `admitReadRequest`, `project`, `projectModelView` |
 | `/node` | `readNode` |
 | `/browser` | `readBrowser` |
+| `/compact-view` | `compactReadResult`, `COMPACT_READ_CONTRACT` |
 | `/embedding` | `createTrustedReadControlProvider`, `createTrustedHostReadProvider` |
 | `/transport` | `admitReadTransportResponse` |
 | `/package-set-node` | `getPackageReadContract`, `createTrustedPackageReadProvider`, `readPackageSetNode`, `sealPackageSetHandoff`, `admitPackageSetHandoff` |
@@ -95,6 +96,32 @@ asset closure and may defer targets behind expansion handles.
 
 Byte counts are UTF-8 bytes of canonical JSON, not model tokens. The CLI does not
 tokenize; obtain token usage from the Host/model API.
+
+### Compact client projection
+
+The `/compact-view` entry works in browser and Node bundles. Use it after
+the normal Read admission and Host delivery, including for protected assets.
+It uses the body the Host delivered and performs no additional reads.
+
+```js
+import { projectModelView } from '@aikdna/kdna-read';
+import { compactReadResult } from '@aikdna/kdna-read/compact-view';
+
+const body = projectModelView(readResult, { mode: 'exact_selection' });
+const compact = compactReadResult(body, { maxBytes: 64 * 1024 });
+```
+
+The `kdna.read.compact/1.1.0` JSON groups the selected judgments in the requested
+order, keeps related judgments separate, and retains supplied restrictions,
+exceptions, misuse warnings, sources, source uses and dependencies. Rejected
+or withheld reads pass through unchanged. The optional `maxBytes` caps the
+compact JSON after projection. If it is too small, the function throws a
+`RangeError` with `code: 'READ_BUDGET_INSUFFICIENT'` and `requiredBytes`, so a
+client can request fewer judgments without silently dropping their conditions.
+The original Read result remains available for full contract and audit detail.
+Consumers that require the exact `kdna.read.compact/1` JSON should continue to
+use the CLI at their pinned coordinate. Adopt `1.1.0` by its explicit contract
+identifier when migrating clients that consume the added closure fields.
 
 ## Protected browser Read candidate
 

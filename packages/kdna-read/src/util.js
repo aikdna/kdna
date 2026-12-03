@@ -99,4 +99,4 @@ function buildCatalogOverview({asset,asset_index,declarations}={}){
  out.deferred_counts={total:examples+revisions,examples,revisions};
  return out;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview};
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections};

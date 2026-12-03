@@ -4,6 +4,7 @@ const F=require('../../../conformance/public-contract/test/r2-fixtures.cjs');
 const runtime=process.env.KDNA_PUBLIC_RUNTIME??path.resolve(__dirname,'../../..'),{req,coreDir}=F.runtime(runtime);
 const {admitBrowser}=req('@aikdna/kdna-core/browser'),{inspectSnapshot}=req('@aikdna/kdna-core/read-boundary');
 const {readBrowser}=req('@aikdna/kdna-read/browser'),embedding=req('@aikdna/kdna-read/embedding');
+const {compactReadResult, COMPACT_READ_CONTRACT}=req('@aikdna/kdna-read/compact-view');
 const modelView=require('../src/model-view.js');
 const {projectModelView,MODEL_VIEW_CONTRACT,PIPELINE_ENVELOPE_KEYS,RETAINED_ENVELOPE_KEYS,CONTENT_KEYS,BODY_KEYS,AUDIT_KEYS}=modelView;
 const tuple=require(path.join(coreDir,'src/public-contract/generated-contract.json')).versionTuple;
@@ -23,8 +24,8 @@ function countingHost(){
   return {provider,calls:()=>calls};
 }
 function request(asset,mode='whole_asset',id=asset.payload.judgments[0].id){return F.candidate(tuple,asset,mode,id,8000000);}
-async function readFull(name,mode){
-  const {asset,admitted}=prepared(name);
+async function readFull(name,mode,edit){
+  const {asset,admitted}=prepared(name,edit);
   assert.equal(admitted.status,'accepted',JSON.stringify(admitted));
   const host=countingHost();
   const result=await readBrowser(admitted.snapshot,request(asset,mode),control,host.provider);
@@ -32,6 +33,50 @@ async function readFull(name,mode){
   assert.equal(result.envelope.status,'ready',JSON.stringify(result));
   return {result,host};
 }
+test('compact model view keeps supplied authored constraints and respects a UTF-8 budget', async () => {
+  const { result, host } = await readFull('complex', 'exact_selection', ({ payload }) => {
+    const judgment = payload.judgments[0];
+    const applies_to = { kind: 'judgments', judgment_refs: [judgment.id] };
+    judgment.boundaries = { state: 'provided', value: [{ id: 'confirmed-only', effect: 'limit', statement: '先核实记录。', declared_by: judgment.subject.actor_ids[0], applies_to, exception_refs: ['urgent'] }] };
+    const replacement = { id: 'reversible-only', effect: 'limit', statement: '仅采取可撤销的措施。', declared_by: judgment.subject.actor_ids[0], applies_to, exception_refs: [] };
+    judgment.exceptions = { state: 'provided', value: [{ id: 'urgent', statement: '先采取可撤销的措施。', boundary_ref: 'confirmed-only', applies_to, when: { kind: 'condition', id: 'needs-urgent-action' }, effect: { kind: 'replace_limit', replacement } }] };
+    payload.conditions.push({ id: 'needs-urgent-action', owner_ref: { kind: 'judgment', id: judgment.id }, expression: { kind: 'interpreted', statement: '必须立即行动。' } });
+  });
+  const calls = host.calls();
+  const view = projectModelView(result, { mode: 'exact_selection' });
+  const compact = compactReadResult(view);
+  assert.equal(compact.compact, COMPACT_READ_CONTRACT);
+  assert.deepEqual(compact.attested, view.fingerprint.attested);
+  assert.deepEqual(compact.judgments.map(row => row.id), [view.content.selected.judgment_id]);
+  assert.equal(compact.judgments[0].body.core_expression.statement, view.content.closure.find(row => row.role === 'judgment').value.core_expression.statement);
+  assert.ok(compact.local_restrictions.length > 0);
+  assert.ok(compact.local_restrictions.some(row => row.role === 'boundary'));
+  assert.ok(compact.local_restrictions.some(row => row.role === 'exception'));
+  const replacement = compact.local_restrictions.find(row => row.value.id === 'reversible-only');
+  assert.equal(replacement.activation.kind, 'exception');
+  assert.deepEqual(replacement.owner, { kind: 'exception', id: 'urgent' });
+  assert.ok(!compact.declarations?.boundaries?.value?.some(row => row.id === 'reversible-only'));
+  assert.ok(Buffer.byteLength(JSON.stringify(compact)) < Buffer.byteLength(JSON.stringify(view)));
+  const requiredBytes = Buffer.byteLength(JSON.stringify(compact));
+  assert.deepEqual(compactReadResult(view, { maxBytes: requiredBytes }), compact);
+  assert.throws(() => compactReadResult(view, { maxBytes: requiredBytes - 1 }), { code: 'READ_BUDGET_INSUFFICIENT', requiredBytes });
+  assert.equal(host.calls(), calls);
+});
+
+test('compact view preserves source associations and leaves a rejection intact', async () => {
+  const { result } = await readFull('simple', 'exact_selection', ({ payload }) => {
+    payload.sources.push({ id: 'statement-source', identity: 'Recorded author interview.' });
+    payload.source_uses.push({ id: 'statement-source-use', role: 'support', source_ref: 'statement-source', target_kind: 'judgment', target_ref: payload.judgments[0].id });
+  });
+  const view = projectModelView(result, { mode: 'exact_selection' });
+  const compact = compactReadResult(view);
+  const sourceUses = view.content.closure.filter(row => row.role === 'source_use').map(row => row.value);
+  assert.ok(sourceUses.length > 0);
+  assert.deepEqual(compact.source_uses, sourceUses);
+  assert.ok(compact.sources.length > 0);
+  const failure = { channel: 'no_body_control', control: { code: 'READ_SCOPE_DENIED' } };
+  assert.strictEqual(compactReadResult(failure, { maxBytes: 0 }), failure);
+});
 function thaw(value){return JSON.parse(JSON.stringify(value));}
 // The sections/retained reader the native CLI consumes emits the same envelope
 // with two extra contract fields, and answers a catalog read with
