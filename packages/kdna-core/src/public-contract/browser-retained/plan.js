@@ -1,6 +1,6 @@
 'use strict';
 const C = require('./common.js');
-const {selectedContext} = require('../selected-context.generated.js');
+const {selectedContext,hasUnresolvedReadDependencies} = require('../selected-context.generated.js');
 const same = (a,b) => C.strict.canonicalJson(a) === C.strict.canonicalJson(b);
 function need(value, code) { C.need(value, code); }
 function normalize(request, view) {
@@ -88,8 +88,8 @@ function plan(request, view) {
     x.target.kind==='judgment'&&!selectedIds.has(x.target.id);
   const deferred=index.filter(x=>!supplied.has(x.node_ref)||reducibleMember(x));
   const issued=deferred.map(x=>byTarget.get(C.strict.canonicalJson(x.target)));
-  const typed = new Set(ir.nodes.filter(n=>supplied.has(n.id)).map(n=>C.strict.canonicalJson(n.target)));
+  const suppliedNodes = ir.nodes.filter(n=>supplied.has(n.id));
   return {node_ids:ids,descriptor_ids:[...new Set([...catalog,...index].map(x=>x.node_ref))],targets:issued,
-    unresolved:(ir.unresolved_external??[]).some(x=>x.mandatory&&typed.has(C.strict.canonicalJson(x.source))),index};
+    unresolved:hasUnresolvedReadDependencies(ir.unresolved_external,suppliedNodes),index};
 }
 module.exports = {normalize,plan,same};

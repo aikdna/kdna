@@ -1,5 +1,5 @@
 'use strict';
-const { selectedContext } = require('./selected-context.generated.js');
+const { selectedContext, hasUnresolvedReadDependencies } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
 const { jcs, clone, assessment, buildCatalogOverview } = require('./util.js');
 function selectionBase(request, view) {
@@ -55,8 +55,8 @@ function project(request, view) {
     }
     // Preserve the original projectionFailure rule for the complete normalized
     // selection/expansion closure, rather than only checking each single anchor.
-    const supplied = new Set(ir.nodes.filter(n => ids.has(n.id)).map(n => jcs(n.target)));
-    if ((ir.unresolved_external ?? []).some(ref => ref.mandatory && supplied.has(jcs(ref.source))))
+    const supplied = ir.nodes.filter(n => ids.has(n.id));
+    if (hasUnresolvedReadDependencies(ir.unresolved_external, supplied))
         throw Error('READ_UNRESOLVED_EXTERNAL');
     const ordered = ir.nodes.filter(n => ids.has(n.id)).map(n => n.id), scoped = selectedContext(ir, ordered), declarations = scoped.closure.filter(n => n.role === 'asset_declaration'), claims = scoped.closure.filter(n => n.role === 'actor' || n.role === 'source' || n.role === 'source_use' || n.role === 'asset_declaration' && (n.value.creator || n.value.attributions?.state === 'provided'));
     const optional = new Map(targets.map(t => [jcs(t.target), t])), nodes = new Map(ir.nodes.map(n => [n.id, n])), index = [];

@@ -39,3 +39,20 @@ export function selectedContext(ir, orderedNodeIds) {
   const relationships=ir.relationships.filter(relation=>relationIds.has(relation.id)).map(clone);
   return {closure,catalog,references,relationships,omissions};
 }
+export function hasUnresolvedReadDependencies(references, suppliedNodes) {
+  if (!references?.some(ref => ref.mandatory)) return false;
+  const assetKey = asset => asset ? [asset.asset_id, asset.asset_version, asset.judgment_version] : null;
+  const refKey = ref => JSON.stringify([ref.kind, ref.id, assetKey(ref.asset)]);
+  const sources = new Map(suppliedNodes.map(node => [refKey(node.target), node]));
+  return references.some(ref => {
+    if (!ref.mandatory) return false;
+    const source = sources.get(refKey(ref.source));
+    if (!source) return false;
+    // Existing containers attest the original canonical IR. Classify a
+    // lifecycle link when reading, after verifying those exact bytes.
+    if (source.role !== 'judgment' || ref.target.kind !== 'judgment' || !ref.target.asset) return true;
+    const replacement = refKey(ref.target);
+    return !source.value.lifecycle?.superseded_by?.some(target => target.asset &&
+      refKey({ kind: 'judgment', id: target.judgment_id, asset: target.asset }) === replacement);
+  });
+}

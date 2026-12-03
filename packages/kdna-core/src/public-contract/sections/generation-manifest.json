@@ -30,8 +30,8 @@
       },
       {
         "path": "scripts/public-contract/generate.mjs",
-        "bytes": 74766,
-        "sha256": "99db45f9a55ef01466af3cb47dba8960429de1341c5400231da9d285f39a3668"
+        "bytes": 74872,
+        "sha256": "e75db0619d933a322b51b64f353c92a5defc3e1e099b9419141900187c352b87"
       },
       {
         "path": "scripts/public-contract/validator-emitter.mjs",

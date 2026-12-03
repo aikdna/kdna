@@ -2,7 +2,7 @@
 const {inspectSnapshot}=require('@aikdna/kdna-core/read-boundary');
 const {requests}=require('./brands.js');
 const {foldOmissions}=require('./omissions.js');
-const {selectedContext}=require('./selected-context.generated.js');
+const {selectedContext,hasUnresolvedReadDependencies}=require('./selected-context.generated.js');
 const {sameInstallation}=require('./installation.js');
 const {tuple,clone,freeze,diagnostic,assessment,jcs,anchorFor}=require('./util.js');
 const CAPABILITIES=require('../schema/read-contract-0.6.4.schema.json').$defs.AssetCapability.enum;
@@ -62,8 +62,8 @@ function closureFor(request,view){
 function projectionFailure(request,view){
   const closure=closureFor(request,view);
   if(!closure)return 'READ_PROJECTION_INVALID';
-  const supplied=new Set(view.ir.nodes.filter(node=>closure.node_ids.includes(node.id)).map(node=>jcs(node.target)));
-  if((view.ir.unresolved_external??[]).some(ref=>ref.mandatory&&supplied.has(jcs(ref.source))))return 'READ_UNRESOLVED_EXTERNAL';
+  const supplied=view.ir.nodes.filter(node=>closure.node_ids.includes(node.id));
+  if(hasUnresolvedReadDependencies(view.ir.unresolved_external,supplied))return 'READ_UNRESOLVED_EXTERNAL';
   return null;
 }
 function bodyFor(request,view,options={}){

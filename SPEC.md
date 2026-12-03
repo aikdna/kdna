@@ -107,12 +107,14 @@ Compatible runtimes disclose judgment content progressively under explicit Host 
 1. **`catalog`** (`status: "catalog_only"`): Returns `catalog` (judgment IDs, `focus` questions, `node_ref`, optional `lifecycle`) and `asset_index` without returning judgment bodies (`digests: null`).
 2. **`exact_selection`**: Given `selection: { asset_id, asset_version, judgment_ids }`, returns the requested judgment bodies together with their deterministic **mandatory closure**:
    - applicable asset-level `shared_declarations`, `foundation`/`premise` materials, and global `boundaries`;
-   - judgment-local `boundaries`, `exceptions` (including `replace_limit` replacements), `misuse` warnings, `lifecycle.superseded_by` replacement judgments, and required `dependencies` (`dependency.required === true`, including required `judgment_result` producer judgments or `source` producers);
+   - judgment-local `boundaries`, `exceptions` (including `replace_limit` replacements), `misuse` warnings, local `lifecycle.superseded_by` replacement judgments, and required `dependencies` (`dependency.required === true`, including required `judgment_result` producer judgments or `source` producers);
    - supporting (`support`) and qualifying (`qualify`) judgments whenever the target (`claim` / `qualified`) judgment is selected;
    - both sides of any `conflict` relationship involving a selected judgment;
    - relationship declaration nodes (including `complement` declarations) attached to a selected judgment; any participant judgment referenced by an included relationship whose body is not in the supplied closure appears in the response `catalog` and is explicitly marked in `omissions` with reason `outside_selection`, with minted `expansion_handles` for deferred optional targets.
 3. **`expand`**: Resolves a minted `expansion_handle` bound to the same `snapshot_id`, `host_id`, and `host_epoch` within its expiry window (`<= 3,600,000 ms`).
 4. **`whole_asset`**: Admits and verifies the full container (`A`, `C`, `E`, `ir_digest`) and returns the asset overview, global declarations, and deferred `expansion_handles` (without dumping judgment bodies inline).
+
+An external `lifecycle.superseded_by` target remains an authored coordinate on the historical judgment. The original judgment stays readable offline. Resolving the replacement requires a separate authorized read. Required external content dependencies still block a complete selected read when unresolved.
 
 Reading a `.kdna` file delivers structured judgment text only. It never grants permission to write files, access networks, or trigger external actions.
 

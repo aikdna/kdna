@@ -72,12 +72,37 @@ test('budget shortage fails rather than truncating required semantic closure',as
   assert.equal(response.envelope?.diagnostics[0]?.code??response.control?.semantic_cause,'READ_BUDGET_INSUFFICIENT');
 });
 test('fixed external qualification remains visible in IR but blocks complete selected Read until its required body resolves',async()=>{
-  const {asset,admitted}=prepared('simple',a=>{a.payload.judgments[0].core_expression={kind:'authored',statement:'An expressly qualified preference.',qualification_refs:[{kind:'material',id:'external-condition',asset:{asset_id:'asset:external',asset_version:'1',judgment_version:'1'}}]};});
+  const {asset,admitted}=prepared('simple',a=>{
+    const judgment = a.payload.judgments[0], external = { asset_id: 'asset:external', asset_version: '1', judgment_version: '1' };
+    judgment.core_expression={kind:'authored',statement:'An expressly qualified preference.',qualification_refs:[{kind:'material',id:'external-condition',asset:external}]};
+    judgment.lifecycle = { status: 'superseded', statement: 'A newer judgment supersedes this preference.', superseded_by: [{ asset: external, judgment_id: 'new-preference' }] };
+  });
   assert.equal(admitted.status,'accepted',JSON.stringify(admitted));
   const view=inspectSnapshot(admitted.snapshot);assert.ok(view.ir.unresolved_external.some(r=>r.target.id==='external-condition'));
   const host=allowedHost();ready(await readBrowser(admitted.snapshot,request(asset,'catalog'),control,host));
   const response=await readBrowser(admitted.snapshot,request(asset,'exact_selection'),control,host);
   assert.equal(response.envelope.status,'rejected');assert.equal(response.envelope.content,null);assert.equal(response.envelope.diagnostics[0].code,'READ_UNRESOLVED_EXTERNAL');
+});
+test('a historical judgment with an external replacement can still be read offline', async () => {
+  const replacement = { asset: { asset_id: 'asset:replacement', asset_version: '2', judgment_version: '2' }, judgment_id: 'next' };
+  const { asset, admitted } = prepared('simple', ({ payload }) => {
+    payload.judgments[0].lifecycle = { status: 'superseded', superseded_by: [replacement], statement: 'Use the newer judgment for new work.' };
+  });
+  assert.equal(admitted.status, 'accepted', JSON.stringify(admitted));
+  const host = allowedHost();
+  const whole = ready(await readBrowser(admitted.snapshot, request(asset, 'whole_asset'), control, host));
+  assert.deepEqual(whole.catalog[0].lifecycle.superseded_by, [replacement]);
+  assert.ok(!whole.closure.some(node => node.role === 'judgment'));
+  const handle = whole.expansion_handles.find(entry => entry.target.kind === 'judgment');
+  assert.ok(handle);
+  const exact = request(asset, 'exact_selection');
+  for (const selection of [exact, { ...request(asset), mode: 'expand', handle }]) {
+    const content = ready(await readBrowser(admitted.snapshot, selection, control, host));
+    const judgment = content.closure.find(node => node.role === 'judgment');
+    assert.equal(judgment.value.id, asset.payload.judgments[0].id);
+    assert.deepEqual(judgment.value.lifecycle.superseded_by, [replacement]);
+    assert.ok(!content.closure.some(node => node.target.id === replacement.judgment_id));
+  }
 });
 test('unknown critical semantics reject all four Read modes before any Host observation',async()=>{
   const healthy=prepared('complex'),host=allowedHost();const body=ready(await readBrowser(healthy.admitted.snapshot,request(healthy.asset),control,host));

@@ -1,5 +1,6 @@
 'use strict';
 const core=require('@aikdna/kdna-core/sections-node');
+const {hasUnresolvedReadDependencies}=require('./selected-context.generated.js');
 const {bodyFor,folded,projectionFailure}=require('./project.js');
 const {observeSectionHost,canonicalDigest}=require('./section-host-gate.js');
 const {selectedBody,scopeSelectedBody}=require('./section-selected-project.js');
@@ -34,7 +35,7 @@ async function readSectionNode(input,candidate,authority,host){
    if(catalog&&['exact_selection','expand'].includes(catalog.verification.mode)){
     const normalized=core.inspectSectionRequest(coreResult.request);if(!normalized||normalized.mode!==request.mode||normalized.request_id!==request.request_id||normalized.budget_bytes!==request.budget_bytes||jcs(normalized.tuple)!==jcs(request.tuple)||jcs(normalized.handle)!==jcs(request.handle)||((request.selection===null)!==(normalized.selection===null))||request.selection&&(normalized.selection.asset_id!==request.selection.asset_id||normalized.selection.asset_version!==request.selection.asset_version||jcs([...new Set(normalized.selection.judgment_ids)].sort())!==jcs([...new Set(request.selection.judgment_ids)].sort()))||canonicalDigest(normalized)!==catalog.request_digest)throw new TypeError('SECTION_NORMALIZED_REQUEST_BINDING');request=normalized;
     const failureFor=code=>{if(code==='READ_HOST_DENIED')state.read_permission='denied';return fail(code);};
-    if(catalog.unresolved_external.some(x=>x.mandatory))prepared=failureFor('READ_UNRESOLVED_EXTERNAL');else{
+    if(hasUnresolvedReadDependencies(catalog.unresolved_external,catalog.nodes))prepared=failureFor('READ_UNRESOLVED_EXTERNAL');else{
      const body=selectedBody(request,catalog),first=await observeSectionHost(host,request,coreResult.snapshot,catalog);
      if(first.error)prepared=failureFor(first.error);else if(!scopeSelectedBody(body,first.value)||request.mode==='exact_selection'&&!sectionHandles.scopeTargets(body,catalog,first.value))prepared=failureFor('READ_SCOPE_DENIED');else{
       const fresh=await observeSectionHost(host,request,coreResult.snapshot,catalog);if(fresh.error)prepared=failureFor(fresh.error);else if(!scopeSelectedBody(body,fresh.value)||request.mode==='exact_selection'&&!sectionHandles.scopeTargets(body,catalog,fresh.value))prepared=failureFor('READ_SCOPE_DENIED');else{

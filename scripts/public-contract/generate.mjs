@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {registeredCaseIds} from './proof-inventory.mjs';
 import {IMPLEMENTED_RULE_IDS} from './cross-entry-check.mjs';
-import {selectedContext} from './selected-context.mjs';
+import {selectedContext,hasUnresolvedReadDependencies} from './selected-context.mjs';
 import navigation from '../check-current-r2-navigation.cjs';
 import {compareOutputs,writeOutputs,UniqueOutputMap} from './generation-writer.mjs';
 import {emitSelfContainedValidators,emitLinkedValidators,emitProtectionValidators} from './validator-emitter.mjs';
@@ -457,7 +457,7 @@ declarations.push('export declare function admitBytes(input: Uint8Array): CoreAd
 outputs.set('packages/kdna-core/src/public-contract/types.d.ts',Buffer.from(declarations.join('\n')+'\n'));
 const contextRule=source.r2_semantics?.selected_context;
 if(contextRule?.authority!=='S12-D009'||JSON.stringify(contextRule.asset_projection_fields)!==JSON.stringify(['reading_order','kernel.foundation_refs'])||contextRule.omission_authority?.expandable!==false||contextRule.omission_authority?.handle_id!==null)fail('SOURCE','selected context rule differs from the named R2 projection');
-const contextCode=Buffer.from('// Generated from specs/public-semantic-source.json and its selected-context algorithm; do not edit.\n'+"'use strict';\n"+selectedContext.toString()+'\nmodule.exports={selectedContext};\n');
+const contextCode=Buffer.from('// Generated from specs/public-semantic-source.json and its selected-context algorithm; do not edit.\n'+"'use strict';\n"+selectedContext.toString()+'\n'+hasUnresolvedReadDependencies.toString()+'\nmodule.exports={selectedContext,hasUnresolvedReadDependencies};\n');
 if(source.engineering.read_installation_guard?.decision!=='S12-D011 revision2 plus S12-D012, S12-D013 and S12-D016'||source.engineering.read_installation_guard?.failure!=='READ_CORE_CAPABILITY_UNAVAILABLE')fail('SOURCE','Read installation guard rule missing');
 outputs.set('packages/kdna-read/src/installation.generated.json',bytes({core_version:source.engineering.package_versions.core,read_version:source.engineering.package_versions.read}));
 for(const file of ['packages/kdna-core/src/public-contract/selected-context.generated.js','packages/kdna-read/src/selected-context.generated.js'])outputs.set(file,contextCode);
