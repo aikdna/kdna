@@ -2,7 +2,7 @@
 
 Updated: `2026-12-04`. The machine-readable source of truth for all published npm versions, SHA-256 digests, and preserved preview tags is [`release-coordinates.json`](./release-coordinates.json).
 
-Compatibility and conformance checks use the source snapshots recorded in [`ecosystem-manifest.json`](../ecosystem-manifest.json).
+Compatibility and conformance checks use the frozen source snapshots recorded in [`ecosystem-manifest.json`](../ecosystem-manifest.json). The active release table follows the separately verified registry coordinates above.
 
 ## Active Stable Line (Container `0.6.0`)
 
@@ -12,15 +12,15 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | --- | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `0.37.13` | `latest` | Node `>=20` | Container `0.6.0` & `0.5.0` admission, Canonical IR, packing, local encryption |
 | `@aikdna/kdna-read` | `0.13.7` | `latest` | Node `>=20` | Selective Read protocol (`catalog`, `exact_selection`, `expand`, unlock) |
-| `@aikdna/kdna-cli` | `0.47.2` | `latest` | Node `>=22` | Official CLI (`init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
-| `@aikdna/kdna-mcp-server` | `0.8.7` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
+| `@aikdna/kdna-cli` | `0.47.3` | `latest` | Node `>=22` | Official CLI (`init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
+| `@aikdna/kdna-mcp-server` | `0.8.8` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 
 ## Preserved Legacy Packages (Container `0.5.0` & Compatibility)
 
 | Package | Version | npm tag | Status |
 | --- | --- | --- | --- |
 | `@aikdna/kdna-studio-core` | `4.1.0` | `latest` | Archived Container `0.5.0` Studio session SDK (not used for `0.6.0`) |
-| `@aikdna/kdna-studio-cli` | `0.14.0` | `latest` | Archived Container `0.5.0` Studio CLI (use `@aikdna/kdna-cli@0.47.2` instead) |
+| `@aikdna/kdna-studio-cli` | `0.14.0` | `latest` | Archived Container `0.5.0` Studio CLI (use `@aikdna/kdna-cli@0.47.3` instead) |
 | `@aikdna/kdna-conformance` | `0.2.0` | `latest` | Archived `0.1.0`/`0.36.1` `planLoad` conformance package (for Container `0.6.0` use `npm run conformance:container-0.6`; for the `kdna.core/0.8.2` / `0.5.1` / base `0.5.0` public semantic contract use `npm run conformance:public-obligations` and the 94-vector suite) |
 | `@aikdna/kdna` | `0.14.0` | `latest` | Legacy compatibility alias (`0.36.1` line) |
 
