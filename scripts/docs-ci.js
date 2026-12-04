@@ -139,22 +139,37 @@ console.log('── Package published and reachable');
 const ecosystemManifest = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '..', 'ecosystem-manifest.json'), 'utf8'),
 );
-const packages = currentPublishedPackages(ecosystemManifest).map(({ packageRecord }) => ({
-  name: packageRecord.npm_package,
-  version: packageRecord.version,
-}));
+const releaseCoordinates = JSON.parse(
+  fs.readFileSync(path.join(DOCS_DIR, 'release-coordinates.json'), 'utf8'),
+);
+const packages = new Map(
+  currentPublishedPackages(ecosystemManifest).map(({ packageRecord }) => [
+    packageRecord.npm_package,
+    packageRecord.version,
+  ]),
+);
+for (const { name, version } of releaseCoordinates.packages) {
+  packages.set(name, version);
+}
+for (const { mcp_package, mcp_version } of releaseCoordinates.git_only) {
+  if (mcp_package && mcp_version) packages.set(mcp_package, mcp_version);
+}
 
-for (const { name, version } of packages) {
+for (const [name, version] of packages) {
   try {
-    const actual = execFileSync('npm', ['view', name, 'version'], {
-      encoding: 'utf8',
-      timeout: 15000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    const actual = execFileSync(
+      'npm',
+      ['view', name, 'version', `--registry=${releaseCoordinates.registry}`],
+      {
+        encoding: 'utf8',
+        timeout: 15000,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    ).trim();
     check(
-      `${name} manifest=${version} npm=${actual}`,
+      `${name} release=${version} npm=${actual}`,
       actual === version,
-      'registry latest must equal the manifest version',
+      'registry latest must equal the recorded published version',
     );
   } catch (e) {
     check(`${name} is published`, false, e.message.slice(0, 80));

@@ -2,6 +2,8 @@
 
 Updated: `2026-12-04`. The machine-readable source of truth for all published npm versions, SHA-256 digests, and preserved preview tags is [`release-coordinates.json`](./release-coordinates.json).
 
+Compatibility and conformance checks use the source snapshots recorded in [`ecosystem-manifest.json`](../ecosystem-manifest.json).
+
 ## Active Stable Line (Container `0.6.0`)
 
 Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK integrations:

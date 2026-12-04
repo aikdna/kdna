@@ -3,7 +3,6 @@
   "scope": "historical-root-package-inputs",
   "repository": "aikdna/kdna",
   "manifest_sha256": "1ddb528cbc6e187a354eff3d6dbcbbaf982b923bd26b96e34ccbe2f9cd0e0ea8",
-  "manifest_snapshot_commit": "955a98d961e0d4a548394d7204e519f48b77dbc2",
   "manifest_source_commit": "32aa3ff8e633291d4bb9e01de5a70181c8415d93",
   "package_source_commit": "5dc42ee1dfc5b5e41710c2b5c8ca2f0f1f34e7a0",
   "package_source_tree": "792aabd8d3ad404721c29389855cac12022a19b3",
