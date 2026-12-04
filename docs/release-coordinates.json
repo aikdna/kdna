@@ -78,7 +78,7 @@
     {
       "unit": "skills",
       "name": "aikdna/kdna-skills",
-      "main_commit": "55b3e6bb66c782465f9d1885445a29444f35a916",
+      "main_commit": "6a90926c45869016ef5235947c7c46eb3938e47d",
       "mcp_package": "@aikdna/kdna-mcp-server",
       "mcp_version": "0.8.7",
       "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.7",
