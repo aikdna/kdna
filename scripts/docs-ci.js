@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { currentPublishedPackages } = require('./ecosystem-manifest');
+const { currentPublishedPackages, publishedReleaseVersions } = require('./ecosystem-manifest');
 
 const DOCS_DIR = path.resolve(__dirname, '..', 'docs');
 let failures = 0;
@@ -148,11 +148,8 @@ const packages = new Map(
     packageRecord.version,
   ]),
 );
-for (const { name, version } of releaseCoordinates.packages) {
+for (const [name, version] of publishedReleaseVersions(releaseCoordinates)) {
   packages.set(name, version);
-}
-for (const { mcp_package, mcp_version } of releaseCoordinates.git_only) {
-  if (mcp_package && mcp_version) packages.set(mcp_package, mcp_version);
 }
 
 for (const [name, version] of packages) {

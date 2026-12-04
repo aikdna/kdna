@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { publishableSourcePackages } = require('./ecosystem-manifest');
+const { publishableSourcePackages, publishedReleaseVersions } = require('./ecosystem-manifest');
 const { historicalRootPackageReader } = require('./historical-root-package-evidence');
 
 let failures = 0;
@@ -23,12 +23,12 @@ const REPOS_ROOT = path.resolve(__dirname, '..', '..');
 const manifest = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '..', 'ecosystem-manifest.json'), 'utf8'),
 );
-// Every record with an npm coordinate is compared on its published source
-// coordinate. An `active` or `compatibility` record publishes its own version,
-// while a `candidate` record keeps an unpublished source coordinate above the
-// registry incumbent; that incumbent stays audited by the release-health
-// policy (see release-health-policy.json and scripts/publish-health.mjs), so
-// recording an unpublished prerelease candidate narrows nothing here.
+const releaseCoordinates = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '..', 'docs/release-coordinates.json'), 'utf8'),
+);
+const publishedVersions = publishedReleaseVersions(releaseCoordinates);
+// Registry checks use the public release coordinates. Source and compatibility
+// checks use the accepted manifest and its historical root package evidence.
 const PACKAGES = publishableSourcePackages(manifest).map(({ component, packageRecord }) => {
   const componentRoot = path.resolve(__dirname, '..', component.local_path || '.');
   return {
@@ -40,8 +40,11 @@ const PACKAGES = publishableSourcePackages(manifest).map(({ component, packageRe
     packageRecord,
     pkg: packageRecord.npm_package,
     sourceVersion: packageRecord.version,
-    publishedVersion: packageRecord.published_version || packageRecord.version,
+    publishedVersion:
+      publishedVersions.get(packageRecord.npm_package) ??
+      (packageRecord.published_version || packageRecord.version),
     candidate: packageRecord.release_status === 'candidate',
+    hasReleaseCoordinate: publishedVersions.has(packageRecord.npm_package),
   };
 });
 
@@ -54,6 +57,7 @@ for (const {
   sourceVersion,
   publishedVersion,
   candidate,
+  hasReleaseCoordinate,
   component,
   packageRecord,
 } of PACKAGES) {
@@ -79,7 +83,7 @@ for (const {
     repoVersion = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8')).version;
   }
 
-  if (candidate) {
+  if (candidate && !hasReleaseCoordinate) {
     console.log(
       `  NOTE: ${pkg} candidate source=${sourceVersion} incumbent=${publishedVersion}` +
         ' — the incumbent registry coordinate is audited by the release-health policy',
@@ -87,11 +91,15 @@ for (const {
   } else {
     let npmVersion;
     try {
-      npmVersion = execFileSync('npm', ['view', pkg, 'version'], {
-        encoding: 'utf8',
-        timeout: 15000,
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
+      npmVersion = execFileSync(
+        'npm',
+        ['view', pkg, 'version', `--registry=${releaseCoordinates.registry}`],
+        {
+          encoding: 'utf8',
+          timeout: 15000,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        },
+      ).trim();
     } catch {
       npmVersion = null;
     }
@@ -102,16 +110,17 @@ for (const {
     }
 
     check(
-      `${pkg} manifest=${publishedVersion} npm=${npmVersion}`,
+      `${pkg} release=${publishedVersion} npm=${npmVersion}`,
       npmVersion === publishedVersion,
-      'registry latest must equal the manifest version',
+      'registry latest must equal the published coordinate',
     );
   }
   if (repoVersion) {
+    const expectedSourceVersion = historicalRoot || candidate ? sourceVersion : publishedVersion;
     check(
-      `${pkg} ${historicalRoot ? 'historical-root' : 'repo'}=${repoVersion} manifest=${sourceVersion}`,
-      repoVersion === sourceVersion,
-      'recorded source package version must equal the manifest version',
+      `${pkg} ${historicalRoot ? 'historical-root' : 'repo'}=${repoVersion} expected=${expectedSourceVersion}`,
+      repoVersion === expectedSourceVersion,
+      'source package version differs from its recorded coordinate',
     );
   }
 
@@ -128,9 +137,9 @@ for (const {
       );
       if (latestClaim) {
         check(
-          `${pkg} ${readmeName} latest-claim=${latestClaim[1]} manifest=${publishedVersion}`,
+          `${pkg} ${readmeName} latest-claim=${latestClaim[1]} release=${publishedVersion}`,
           latestClaim[1] === publishedVersion,
-          `${readmeName} latest-version claim must equal the manifest version`,
+          `${readmeName} latest-version claim must equal the published coordinate`,
         );
       }
     }
