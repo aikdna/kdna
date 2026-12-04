@@ -302,10 +302,11 @@ test('explicit historical root inputs preserve the default current dependency sc
   const historical = readPeer(scan(true));
   assert.equal(current.declared, '0.37.13');
   assert.deepEqual(explicitlyCurrent, current);
-  // Frozen root inputs continue to describe the published pair. The
-  // current workspace declares the successor independently.
+  // The frozen input keeps the dependency recorded in its own manifest.
+  // Both scans use the current published baseline.
   assert.equal(historical.declared, '0.37.12');
-  assert.equal(historical.expected, '0.37.12');
+  assert.equal(current.expected, current.declared);
+  assert.equal(historical.expected, current.expected);
 
   // The existing exact tuple shares this independently authenticated blob.
   // It does not accept a new stable dependency or alias another version.
@@ -319,12 +320,14 @@ test('explicit historical root inputs preserve the default current dependency sc
   assert.equal(binding.manifest_sha256, source.sha256);
   assert.equal(binding.declared, historical.declared);
   const compatibility = new Map([[bindingKey(binding), binding]]);
+  assert.equal(evaluateConsumers([historical])[0].ok, false);
   assert.equal(evaluateConsumers([historical], compatibility)[0].ok, true);
-  const candidate = require('../docs/release-coordinates.json').packages.find(
+  const published = require('../docs/release-coordinates.json').packages.find(
     (row) => row.name === current.packageName,
   );
-  assert.equal(candidate.candidate_version, current.declared);
-  assert.equal(evaluateConsumers([current], compatibility)[0].ok, false);
+  assert.equal(published.version, current.declared);
+  assert.equal(published.candidate_version, undefined);
+  assert.equal(evaluateConsumers([current])[0].ok, true);
   // A declaration that differs from its baseline is refused unless an accepted
   // compatibility binding covers it. The counterexample is constructed here
   // instead of borrowed from the data: a drifted peer version has no accepted
