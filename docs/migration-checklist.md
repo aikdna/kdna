@@ -12,7 +12,7 @@ and read it directly.
 ## Prerequisites
 
 - Node 22 or later;
-- `@aikdna/kdna-cli@0.47.1` with its exact Core `0.37.12` / Read `0.13.6`
+- `@aikdna/kdna-cli@0.47.2` with its exact Core `0.37.13` / Read `0.13.7`
   companion graph;
 - an explicit destination filename that does not already exist;
 - permission to write a new file and to disclose the result for this task.

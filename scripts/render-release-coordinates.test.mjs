@@ -53,10 +53,13 @@ test('the committed entry is in sync with the matrix', () => {
 
 test('a matrix coordinate that the entry does not state is refused', () => {
   const { entry } = rendererCopy({
-    mutate: (text) =>
-      text
-        .replace('"version": "0.37.12"', '"version": "0.38.0"')
-        .replace('"artifact_sha256": "55735b9f', '"artifact_sha256": "0000000000'),
+    mutate: (text) => {
+      const matrix = JSON.parse(text);
+      const core = matrix.packages.find((row) => row.unit === 'core');
+      core.version = '0.38.0';
+      core.artifact_sha256 = '0'.repeat(64);
+      return JSON.stringify(matrix);
+    },
   });
   const result = runRenderer(entry);
   assert.notEqual(result.status, 0, 'a drifted matrix must fail the check');

@@ -14,6 +14,10 @@ const {
 } = require('./check-current-r2-navigation.cjs');
 
 const root = path.resolve(__dirname, '..');
+const matrixPath = path.join(root, 'docs/release-coordinates.json');
+const published = Object.fromEntries(
+  JSON.parse(fs.readFileSync(matrixPath, 'utf8')).packages.map((row) => [row.unit, row.version]),
+);
 const source = JSON.parse(
   fs.readFileSync(path.join(root, 'specs/public-semantic-source.json'), 'utf8'),
 );
@@ -133,22 +137,27 @@ test('generator refuses duplicate owning roots even when a lookup would overwrit
   }));
 
 const mutations = [
-  ['root README coordinate block', 'README.md', '`0.37.12`', '`0.36.0-rc.r2.1`'],
+  ['root README coordinate block', 'README.md', `\`${published.core}\``, '`0.36.0-rc.r2.1`'],
   [
     'Chinese README CLI coordinate',
     'README.zh.md',
-    '@aikdna/kdna-cli@0.47.1',
+    `@aikdna/kdna-cli@${published.cli}`,
     '@aikdna/kdna-cli@0.36.1',
   ],
   [
     'Start Here CLI coordinate',
     'docs/start-here.md',
-    '@aikdna/kdna-cli@0.47.1',
+    `@aikdna/kdna-cli@${published.cli}`,
     '@aikdna/kdna-cli@0.36.1',
   ],
-  ['status Core coordinate', 'docs/status.md', '`0.37.12`', '`0.36.0`'],
-  ['Chinese status Read coordinate', 'docs/status.zh.md', '`0.13.6`', '`0.11.0`'],
-  ['current release support Core row', 'docs/current-release-support.md', '`0.37.12`', '`0.36.0`'],
+  ['status Core coordinate', 'docs/status.md', `\`${published.core}\``, '`0.36.0`'],
+  ['Chinese status Read coordinate', 'docs/status.zh.md', `\`${published.read}\``, '`0.11.0`'],
+  [
+    'current release support Core row',
+    'docs/current-release-support.md',
+    `\`${published.core}\``,
+    '`0.36.0`',
+  ],
   [
     'SPEC-INDEX Read schema',
     'SPEC-INDEX.md',
@@ -224,7 +233,7 @@ test('assigning a valid package coordinate to the wrong current owner is refused
   const result = checkCurrentNavigation(root, {
     compiled: false,
     readText: readWith({
-      'docs/status.md': `${original}\nCurrent Read 0.37.12\n`,
+      'docs/status.md': `${original}\nCurrent Read ${published.core}\n`,
     }),
   });
   assert.equal(result.status, 'FAIL');
@@ -313,10 +322,12 @@ test('declared source candidate rendered as published artifact is refused', () =
     fs.readFileSync(path.join(root, 'docs/release-coordinates.json'), 'utf8'),
   );
   const coreRow = matrix.packages.find((row) => row.unit === 'core');
-  coreRow.candidate_version = '0.37.13';
+  const [major, minor, patch] = coreRow.version.split('.').map(Number);
+  coreRow.candidate_version = [major, minor, patch + 1].join('.');
+  const prefix = `\`${coreRow.name}\` | \``;
   const readme = fs
     .readFileSync(path.join(root, 'README.md'), 'utf8')
-    .replace('`@aikdna/kdna-core` | `0.37.12`', '`@aikdna/kdna-core` | `0.37.13`');
+    .replace(`${prefix}${coreRow.version}`, `${prefix}${coreRow.candidate_version}`);
   const result = checkCurrentNavigation(root, {
     compiled: false,
     readText: readWith({

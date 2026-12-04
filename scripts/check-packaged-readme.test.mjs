@@ -26,6 +26,9 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const matrix = loadMatrix(read);
+const coreVersion = matrix.packages.find((row) => row.unit === 'core').version;
+const readVersion = matrix.packages.find((row) => row.unit === 'read').version;
+const coreTarball = `https://registry.test/core-${coreVersion}.tgz`;
 
 // The README bytes the registry served inside @aikdna/kdna-core@0.37.7. They
 // name 0.37.6 as stable and 0.37.7 as an unpublished candidate, inside the
@@ -70,8 +73,8 @@ test('source mode covers every non-private workspace package, not a hand-kept li
   const privatePackages = new Set(['artifact-engine']);
   const manifests = {
     kdna: { name: '@aikdna/kdna', version: '0.14.0' },
-    'kdna-core': { name: '@aikdna/kdna-core', version: '0.37.12' },
-    'kdna-read': { name: '@aikdna/kdna-read', version: '0.13.6' },
+    'kdna-core': { name: '@aikdna/kdna-core', version: coreVersion },
+    'kdna-read': { name: '@aikdna/kdna-read', version: readVersion },
     'artifact-engine': { name: '@aikdna/kdna-artifact-engine', version: '0.1.0', private: true },
   };
   const findings = checkSource({
@@ -99,8 +102,8 @@ test('source mode covers every non-private workspace package, not a hand-kept li
 test('source mode accepts the published pair and refuses a mismatched matrix row', () => {
   const packages = ['kdna-core', 'kdna-read'];
   const manifests = {
-    'kdna-core': { name: '@aikdna/kdna-core', version: '0.37.12' },
-    'kdna-read': { name: '@aikdna/kdna-read', version: '0.13.6' },
+    'kdna-core': { name: '@aikdna/kdna-core', version: coreVersion },
+    'kdna-read': { name: '@aikdna/kdna-read', version: readVersion },
   };
   const findings = checkSource({
     readText: (path) => {
@@ -232,7 +235,7 @@ test('a stale legacy entry is a finding, never an exemption', () => {
   );
   assert.ok(
     findings.some((finding) =>
-      finding.detail.includes('@aikdna/kdna-core@0.37.6: the matrix serves 0.37.12'),
+      finding.detail.includes(`@aikdna/kdna-core@0.37.6: the matrix serves ${coreVersion}`),
     ),
   );
   assert.ok(findings.some((finding) => finding.detail.includes('duplicate legacy entry')));
@@ -248,15 +251,18 @@ test('published mode reads the tarball it is given and reports an unreadable coo
       Buffer.from(
         JSON.stringify({
           versions: {
-            '0.37.12': { dist: { tarball: 'https://registry.test/core-0.37.12.tgz' } },
+            [coreVersion]: { dist: { tarball: coreTarball } },
           },
         }),
       ),
     ],
     [
-      'https://registry.test/core-0.37.12.tgz',
+      coreTarball,
       packedTarball([
-        ['package/README.md', '# KDNA Core\n\nPackage `@aikdna/kdna-core` version `0.37.12`.\n'],
+        [
+          'package/README.md',
+          `# KDNA Core\n\nPackage \`@aikdna/kdna-core\` version \`${coreVersion}\`.\n`,
+        ],
       ]),
     ],
   ]);
@@ -269,13 +275,15 @@ test('published mode reads the tarball it is given and reports an unreadable coo
     },
   });
   assert.deepEqual(
-    findings.filter((finding) => finding.label === '@aikdna/kdna-core@0.37.12 tarball README'),
+    findings.filter(
+      (finding) => finding.label === `@aikdna/kdna-core@${coreVersion} tarball README`,
+    ),
     [],
   );
   assert.deepEqual(findings, [
     {
       rule: 'published',
-      label: '@aikdna/kdna-read@0.13.6',
+      label: `@aikdna/kdna-read@${readVersion}`,
       detail: 'unreadable: https://registry.npmjs.org/@aikdna%2Fkdna-read: HTTP 404',
     },
   ]);
@@ -290,7 +298,7 @@ test('published mode refuses a stale tarball README instead of trusting the sour
         : Buffer.from(
             JSON.stringify({
               versions: {
-                '0.37.12': { dist: { tarball: 'https://registry.test/core-0.37.12.tgz' } },
+                [coreVersion]: { dist: { tarball: coreTarball } },
               },
             }),
           ),
