@@ -84,6 +84,14 @@ function currentPublishedPackages(manifest) {
   );
 }
 
+function publishedReleaseVersions(releaseCoordinates) {
+  const versions = new Map(releaseCoordinates.packages.map(({ name, version }) => [name, version]));
+  for (const { mcp_package, mcp_version } of releaseCoordinates.git_only) {
+    if (mcp_package && mcp_version) versions.set(mcp_package, mcp_version);
+  }
+  return versions;
+}
+
 function publishableSourcePackages(manifest) {
   return packageRecords(manifest).filter(
     ({ packageRecord }) =>
@@ -281,6 +289,7 @@ module.exports = {
   manifestArtifactInventory,
   packageRecords,
   publishableSourcePackages,
+  publishedReleaseVersions,
   requireComponent,
   requireNpmPackage,
   resolveComponentPath,
