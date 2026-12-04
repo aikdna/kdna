@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const registeredProof = require('./historical-root-package-evidence.json');
@@ -30,7 +31,6 @@ function historicalRootPackageReader(root, proof = registeredProof) {
     'scope',
     'repository',
     'manifest_sha256',
-    'manifest_snapshot_commit',
     'manifest_source_commit',
     'package_source_commit',
     'package_source_tree',
@@ -39,19 +39,11 @@ function historicalRootPackageReader(root, proof = registeredProof) {
   assert.equal(proof.schema_version, '1.0.0');
   assert.equal(proof.scope, 'historical-root-package-inputs');
   assert.equal(proof.repository, 'aikdna/kdna');
-  for (const key of [
-    'manifest_snapshot_commit',
-    'manifest_source_commit',
-    'package_source_commit',
-    'package_source_tree',
-  ]) {
+  for (const key of ['manifest_source_commit', 'package_source_commit', 'package_source_tree']) {
     assert.match(proof[key], /^[a-f0-9]{40}$/u, `historical root evidence ${key} is not exact`);
   }
   assert.match(proof.manifest_sha256, /^[a-f0-9]{64}$/u);
-  // The active publication matrix can advance without changing these frozen inputs.
-  assert.equal(git(['cat-file', '-t', proof.manifest_snapshot_commit]).toString().trim(), 'commit');
-  git(['merge-base', '--is-ancestor', proof.manifest_snapshot_commit, 'HEAD']);
-  const manifestBytes = git(['show', `${proof.manifest_snapshot_commit}:ecosystem-manifest.json`]);
+  const manifestBytes = fs.readFileSync(path.join(root, 'ecosystem-manifest.json'));
   assert.equal(
     sha256(manifestBytes),
     proof.manifest_sha256,
