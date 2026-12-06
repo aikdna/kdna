@@ -4,36 +4,36 @@ Current entry reviewed on 2026-11-18. This page describes one local route for an
 Agent that already has a tool-capable Host. It is not a Host certification, a
 human-confirmation record or an action authorization.
 
-## Quickest path (`@aikdna/kdna-cli@0.47.3`)
+## Quickest path (`@aikdna/kdna-cli@0.47.5`)
 
 For everyday Agent tasks (Claude Code, Cursor, Codex, OpenCode, Antigravity, etc. on Node.js `>=22`), `kdna read` already performs full container admission and digest verification on every invocation. You only need **two graded CLI calls**:
 
-1. **Browse the catalog in plain text (`--mode catalog --format human --allow-read`)** to inspect all available judgment IDs and question titles (~1,100 tokens even for a 45-judgment work).
+1. **Browse the catalog in plain text (`--mode catalog --format human --allow-read`)** to inspect all available judgment IDs and question titles (~1,100 tokens even for a 40-judgment work).
 2. **Read only the 1–5 relevant judgments (`--mode exact_selection --judgment-id <id1,id2> --format human --allow-read`, or `--compact` when compact JSON is needed)**—mandatory supporting and qualifying premises travel automatically with your selection (~1,000–3,000 tokens).
 
 > **Copyable starter prompt for your Agent:**
 >
-> Use `@aikdna/kdna-cli@0.47.3` to consult `<path-or-downloaded-file.kdna>` for `<your-question>`. First run `npx -y @aikdna/kdna-cli@0.47.3 read <file.kdna> --mode catalog --format human --allow-read` to browse the catalog; then run `npx -y @aikdna/kdna-cli@0.47.3 read <file.kdna> --mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (or `--compact`) for only the judgments relevant to my task, and cite the asset version, judgment IDs, applicable conditions, and boundaries. Never call `--mode whole_asset` expecting judgment prose inline, never omit `--format human` / `--compact` on multi-judgment works, and do not unzip or binary-probe `.kdna` files. `--allow-read` permits local disclosure only and never authorizes external actions.
+> Use `@aikdna/kdna-cli@0.47.5` to consult `<path-or-downloaded-file.kdna>` for `<your-question>`. First run `npx -y @aikdna/kdna-cli@0.47.5 read <file.kdna> --mode catalog --format human --allow-read` to browse the catalog; then run `npx -y @aikdna/kdna-cli@0.47.5 read <file.kdna> --mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (or `--compact`) for only the judgments relevant to my task, and cite the asset version, judgment IDs, applicable conditions, and boundaries. Never call `--mode whole_asset` expecting judgment prose inline, never omit `--format human` / `--compact` on multi-judgment works, and do not unzip or binary-probe `.kdna` files. `--allow-read` permits local disclosure only and never authorizes external actions.
 
 ```sh
-# Optional: download the official KDNA Whitepaper v1.0.2 (.kdna, CC-BY-4.0)
-# English edition (2,843,386 bytes, container 0.6.0):
-curl -fsSLo kdna-whitepaper-1.0.2.en.kdna \
-  https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna
-# (Chinese edition: https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna)
+# Optional: download the official AIKDNA Whitepaper 2.1.0 (.kdna, CC-BY-4.0)
+# English edition (4,056,299 bytes, container 0.6.0):
+curl -fsSLo kdna-whitepaper-2.1.0.en.kdna \
+  https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna
+# (Chinese edition: https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna)
 
-# Step 1: Browse the 45-judgment catalog (~1,100 tokens)
-npx -y @aikdna/kdna-cli@0.47.3 read kdna-whitepaper-1.0.2.en.kdna \
+# Step 1: Browse the 40-judgment catalog (~1,100 tokens)
+npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.en.kdna \
   --mode catalog --format human --allow-read
 
 # Step 2: Selectively read specific judgments with mandatory closure intact
-npx -y @aikdna/kdna-cli@0.47.3 read kdna-whitepaper-1.0.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.en.kdna \
   --mode exact_selection \
   --judgment-id judgment:origins,judgment:work-itself \
   --format human --allow-read
 
 # Need compact structured JSON instead of human Markdown? Pass --compact:
-npx -y @aikdna/kdna-cli@0.47.3 read kdna-whitepaper-1.0.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.en.kdna \
   --mode exact_selection \
   --judgment-id judgment:origins,judgment:work-itself \
   --compact --allow-read
@@ -59,7 +59,7 @@ request text and the command route must travel together; the sentence alone is
 not a sufficient entry.
 
 > Use the KDNA asset at `<absolute-path>` for this task: `<task>`. Install the
-> published `@aikdna/kdna-cli@0.47.3` and follow the copyable route below:
+> published `@aikdna/kdna-cli@0.47.5` and follow the copyable route below:
 > inspect and validate the file, read the catalog, select every judgment the
 > task needs in one `selection.judgment_ids` request in one session, expand any
 > needed handles in that same session, and report the asset version, CLI version
@@ -80,7 +80,7 @@ values from that asset's catalog.
 mkdir -p kdna-agent-entry && cd kdna-agent-entry
 npm init -y
 npm install --save-exact --ignore-scripts --omit=optional --no-audit --no-fund \
-  @aikdna/kdna-cli@0.47.3
+  @aikdna/kdna-cli@0.47.5
 
 curl -fsSLo team-update-1.0.0.kdna \
   https://raw.githubusercontent.com/aikdna/kdna/main/examples/native-team-update/team-update-1.0.0.kdna
@@ -221,8 +221,8 @@ permission to act.
 ## Optional MCP adapter
 
 The `kdna-skills` repository also provides an optional local stdio MCP adapter
-`@aikdna/kdna-mcp-server@0.8.8` pinned to CLI `0.47.3`, Core `0.37.13`, and
-Read `0.13.7` (published on `latest` and available in Git source). A local
+`@aikdna/kdna-mcp-server@0.8.9` compatible with `@aikdna/kdna-cli@0.47.5`, Core
+`0.37.15`, and Read `0.13.9` (published on `latest` and available in Git source). A local
 operator selects the files through explicit `--asset` arguments at Host
 startup. [The MCP guide](https://github.com/aikdna/kdna-skills/blob/main/mcp-server/README.md)
 covers credentials for each protected file. The direct CLI above is the primary route, and named Host

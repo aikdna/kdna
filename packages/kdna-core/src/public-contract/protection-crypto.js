@@ -37,7 +37,7 @@ function decryptGcm(envelope, cek, aad, url = false) {
   finally { unauthenticated?.fill(0); }
 }
 function decryptPassword(envelope, credential, manifest) {
-  if (credential.slotIndex >= envelope.key_slots.length) fail('ENVELOPE_INVALID','envelope');
+  if (!Number.isInteger(credential.slotIndex) || credential.slotIndex < 0 || credential.slotIndex >= envelope.key_slots.length) fail('ENVELOPE_INVALID','envelope');
   const slot = envelope.key_slots[credential.slotIndex], kek = deriveKek(credential.password,slot);
   let cek;
   try { try { cek = aesUnwrap(kek,decode64(slot.wrapped_key,40)); } catch { fail('AUTHENTICATION_FAILED','authentication'); }

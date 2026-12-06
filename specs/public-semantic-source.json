@@ -35650,8 +35650,8 @@
       },
       {
         "path": "rfcs/RFC-0018-envelope-aead.md",
-        "bytes": 23173,
-        "sha256": "7ffd215c7d2167f4c301218c6a2823d8699dc202105241aafc606965bb66a8de"
+        "bytes": 23298,
+        "sha256": "d4c9392f718eef88118f4b3ded32b64a82b2111b26269cd90de46d7f82080673"
       },
       {
         "path": "rfcs/RFC-0019-account-device-external-key-grant.md",
@@ -40678,8 +40678,8 @@
       },
       {
         "path": "rfcs/RFC-0018-envelope-aead.md",
-        "bytes": 23173,
-        "sha256": "7ffd215c7d2167f4c301218c6a2823d8699dc202105241aafc606965bb66a8de"
+        "bytes": 23298,
+        "sha256": "d4c9392f718eef88118f4b3ded32b64a82b2111b26269cd90de46d7f82080673"
       },
       {
         "path": "rfcs/RFC-0019-account-device-external-key-grant.md",

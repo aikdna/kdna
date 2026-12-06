@@ -8,6 +8,54 @@ const repositoryRoot = path.resolve(__dirname, '..');
 const SHA_PATTERN = /^[0-9a-f]{40}$/u;
 const SIGN_OFF_PATTERN = /^Signed-off-by:\s*(.+?)\s*<([^<>]+)>\s*$/iu;
 
+const BLOCKED_PERSONAL_EMAIL_DOMAINS = new Set([
+  'qq.com',
+  'vip.qq.com',
+  'foxmail.com',
+  'gmail.com',
+  'googlemail.com',
+  '163.com',
+  '126.com',
+  'yeah.net',
+  'sina.com',
+  'sina.cn',
+  'sohu.com',
+  'aliyun.com',
+  '139.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'yahoo.com',
+  'yahoo.co.jp',
+  'proton.me',
+  'protonmail.com',
+  'pm.me',
+  'aol.com',
+  'yandex.com',
+  'mail.com',
+  'gmx.com',
+  'fastmail.com',
+]);
+
+function evaluateCommitEmail(rawEmail) {
+  const email = String(rawEmail || '')
+    .trim()
+    .toLowerCase();
+  const at = email.lastIndexOf('@');
+  if (at <= 0 || at === email.length - 1 || /\s/u.test(email)) {
+    return { ok: false, reason: 'invalid_email', email };
+  }
+  const domain = email.slice(at + 1);
+  if (BLOCKED_PERSONAL_EMAIL_DOMAINS.has(domain)) {
+    return { ok: false, reason: `blocked_personal_domain:${domain}`, email };
+  }
+  return { ok: true, email };
+}
+
 function commitHasMatchingSignOff({ authorName, authorEmail, message }) {
   const expectedName = String(authorName).trim();
   const expectedEmail = String(authorEmail).trim().toLowerCase();
@@ -29,7 +77,30 @@ function git(args) {
   }).trim();
 }
 
+function verifyCommitEmails(records) {
+  const emailFailures = [];
+  for (const record of records) {
+    const roles = [['author', record.authorEmail]];
+    if (record.committerEmail !== undefined) {
+      roles.push(['committer', record.committerEmail]);
+    }
+    for (const [role, rawEmail] of roles) {
+      const verdict = evaluateCommitEmail(rawEmail);
+      if (!verdict.ok) {
+        emailFailures.push(`${record.sha} ${role} <${verdict.email}> (${verdict.reason})`);
+      }
+    }
+  }
+  if (emailFailures.length > 0) {
+    throw new Error(
+      `commits use a blocked personal or invalid email address: ${emailFailures.join(', ')}. ` +
+        'Use a GitHub noreply address (*@users.noreply.github.com) or an org email (@aikdna.com).',
+    );
+  }
+}
+
 function verifyCommitRecords(records) {
+  verifyCommitEmails(records);
   const failures = records.filter((record) => !commitHasMatchingSignOff(record));
   if (failures.length > 0) {
     const summary = failures
@@ -51,15 +122,16 @@ function main() {
   const commits = git(['rev-list', '--reverse', `${base}..${head}`])
     .split(/\r?\n/u)
     .filter(Boolean);
-  if (commits.length === 0) throw new Error('pull request commit range is empty');
+  if (commits.length === 0) throw new Error('commit range is empty');
   const records = commits.map((sha) => ({
     sha,
     authorName: git(['show', '-s', '--format=%an', sha]),
     authorEmail: git(['show', '-s', '--format=%ae', sha]),
+    committerEmail: git(['show', '-s', '--format=%ce', sha]),
     message: git(['show', '-s', '--format=%B', sha]),
   }));
   verifyCommitRecords(records);
-  console.log(`DCO verified for ${records.length} pull request commit(s).`);
+  console.log(`DCO and commit email hygiene verified for ${records.length} commit(s).`);
 }
 
 if (require.main === module) {
@@ -71,4 +143,10 @@ if (require.main === module) {
   }
 }
 
-module.exports = { commitHasMatchingSignOff, verifyCommitRecords };
+module.exports = {
+  BLOCKED_PERSONAL_EMAIL_DOMAINS,
+  commitHasMatchingSignOff,
+  evaluateCommitEmail,
+  verifyCommitEmails,
+  verifyCommitRecords,
+};

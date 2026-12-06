@@ -68,3 +68,10 @@ test('native hkdfSha256 matches official RFC 5869 Appendix A.1 test vector and t
  assert.equal(legacy.timingSafeEqualString('short','longer-string'),false);
  assert.equal(legacy.timingSafeEqualString(null,'sha256:abc'),false);
 });
+test('decryptPassword rejects negative, non-integer, NaN, and out-of-range slotIndex with PROTECTION_ENVELOPE_INVALID',()=>{
+ const v=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../conformance/envelope-aead/envelope-aead-vector-01-scrypt-basic.json'))).expected.envelope;
+ const manifest={asset_id:'asset:slot-guard',asset_version:'1.0.0',container_version:'0.6.0'};
+ for(const badSlotIndex of [-1,Number.NaN,0.5,Number.POSITIVE_INFINITY,undefined,v.key_slots.length]){
+  assert.throws(()=>crypt.decryptPassword(v,{password:Buffer.from('pw'),slotIndex:badSlotIndex},manifest),(error)=>error.code==='PROTECTION_ENVELOPE_INVALID'&&error.stage==='envelope',`expected PROTECTION_ENVELOPE_INVALID for slotIndex=${String(badSlotIndex)}`);
+ }
+});

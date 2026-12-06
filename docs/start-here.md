@@ -2,43 +2,43 @@
 
 English | [简体中文](./start-here.zh.md) · [README](../README.md) · [KDNA Reader (macOS)](https://aikdna.com/en/downloads) · [Agent Entry](./agent-entry.md)
 
-Get hands-on with KDNA in a few minutes using **KDNA Reader** and the official CLI **`@aikdna/kdna-cli@0.47.4`** (Container `0.6.0`, Node.js `>=22`, permanently account-free).
+Get hands-on with KDNA in a few minutes using **KDNA Reader** and the official CLI **`@aikdna/kdna-cli@0.47.5`** (Container `0.6.0`, Node.js `>=22`, permanently account-free).
 
 ---
 
 ## 1. Read a Real `.kdna` Work First
 
-Start by opening our first official bilingual work, **KDNA Whitepaper `v1.0.2`** (*《KDNA白皮书》*, authored by Zhang Ling · `CC BY 4.0` · `45` connected judgments):
+Start by opening our first official bilingual work, **AIKDNA Whitepaper `2.1.0`** (*《AIKDNA白皮书》*, authored by Zhang Ling · `CC BY 4.0` · `40` connected judgments):
 
-- **macOS Desktop App (Apple Silicon, free, Apple-notarized):** [Download KDNA Reader](https://aikdna.com/en/downloads) (GitHub Releases mirror: [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — opens the built-in bilingual *KDNA Whitepaper* and local public or password-protected `.kdna` files offline without signing in, with optional free `AIKDNA ID` sign-in for multi-tab comparison. Additional bilingual exemplar `.kdna` works are available account-free at [aikdna.com/en/explore](https://aikdna.com/en/explore) and [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases). (No hosted Web Reader; non-Mac users can use `@aikdna/kdna-cli`, `@aikdna/kdna-mcp-server`, or [aikdna.com/en/explore](https://aikdna.com/en/explore).)
-- **Direct `.kdna` Downloads:**
-  - English (`en`): [`kdna-whitepaper-1.0.2.en.kdna`](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna) (`2,843,386` bytes · SHA-256 `6da515820eed210508d72a4ddbf68f7052cb180afe592c64e85e9a3fbb60c49e`)
-  - Chinese (`zh-CN`): [`kdna-whitepaper-1.0.2.zh-CN.kdna`](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna) (`2,725,359` bytes · SHA-256 `e344944a53f8d4bb2ca40a8d42bcd3c104e3067bfa92dce99e327cbc5aed40aa`)
+- **macOS Desktop App (Apple Silicon, free, Apple-notarized):** [Download KDNA Reader](https://aikdna.com/en/downloads) (GitHub Releases mirror: [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — opens the built-in bilingual *AIKDNA Whitepaper* and local public or password-protected `.kdna` files offline without signing in, with optional free `AIKDNA ID` sign-in for multi-tab comparison. Additional bilingual exemplar `.kdna` works are available account-free at [aikdna.com/en/explore](https://aikdna.com/en/explore) and [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases). (No hosted Web Reader; non-Mac users can use `@aikdna/kdna-cli`, `@aikdna/kdna-mcp-server`, or [aikdna.com/en/explore](https://aikdna.com/en/explore).)
+- **Direct `.kdna` Downloads (GitHub Release `kdna-whitepaper-2.1.0`):**
+  - English (`en`): [`kdna-whitepaper-2.1.0.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna) (`4,056,299` bytes · SHA-256 `16fce819610990dfb9a01000804ca241728098878120cfe6d9f90adc35640c3b`)
+  - Chinese (`zh-CN`): [`kdna-whitepaper-2.1.0.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna) (`3,983,067` bytes · SHA-256 `d62152e349ead0380d2becaac28a70cab787623e8f57daab984d650355d2ed24`)
 
 ---
 
-## 2. Try the CLI in 30 Seconds (`@aikdna/kdna-cli@0.47.4`)
+## 2. Try the CLI in 30 Seconds (`@aikdna/kdna-cli@0.47.5`)
 
 Everything below runs locally on **Node.js `>=22`** with zero online accounts:
 
 ```bash
 # 1. Create a starter draft, validate it, and build a Container 0.6.0 .kdna work
-npx -y @aikdna/kdna-cli@0.47.4 init --example --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.47.4 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.47.4 create --draft draft.json --output my-judgments.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.47.5 init --example --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.47.5 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.47.5 create --draft draft.json --output my-judgments.kdna --allow-create
 
 # 2. Validate and read selectively (catalog first, then exact_selection with intact premises)
-npx -y @aikdna/kdna-cli@0.47.4 validate my-judgments.kdna
-npx -y @aikdna/kdna-cli@0.47.4 read my-judgments.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.4 read my-judgments.kdna \
+npx -y @aikdna/kdna-cli@0.47.5 validate my-judgments.kdna
+npx -y @aikdna/kdna-cli@0.47.5 read my-judgments.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.5 read my-judgments.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --compact
 
 # 3. Export a one-page author review sheet & protect locally with a password (offline RFC-0018 AEAD; interactive --password-prompt or --password-env)
-npx -y @aikdna/kdna-cli@0.47.4 review my-judgments.kdna --allow-read --output my-judgments-review.md
-npx -y @aikdna/kdna-cli@0.47.4 protect my-judgments.kdna --output locked.kdna --password-prompt
-KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.4 read locked.kdna \
+npx -y @aikdna/kdna-cli@0.47.5 review my-judgments.kdna --allow-read --output my-judgments-review.md
+npx -y @aikdna/kdna-cli@0.47.5 protect my-judgments.kdna --output locked.kdna --password-prompt
+KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.5 read locked.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --password-env KDNA_PASS --format human
@@ -70,7 +70,8 @@ Key tips:
 | Repository / App | Purpose |
 | --- | --- |
 | [`aikdna/kdna`](https://github.com/aikdna/kdna) | Open protocol specification, schemas, conformance suites, `@aikdna/kdna-core`, and `@aikdna/kdna-read` |
-| [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | Official CLI (`@aikdna/kdna-cli@0.47.4`) for `init`, `validate-input`, `create`, `protect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, and `convert` |
-| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter |
-| [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | Official public `.kdna` works (including bilingual *KDNA Whitepaper* `v1.0.2`) |
+| [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | Official CLI (`@aikdna/kdna-cli@0.47.5`) for `init`, `validate-input`, `create`, `protect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, and `convert` |
+| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.9`) |
+| [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | Open-source desktop workspace (`Apache-2.0`, public preview) for using local `.kdna` works in AI-assisted tasks |
+| [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0`) |
 | [KDNA Reader](https://aikdna.com/en/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | Free macOS (Apple Silicon) desktop app (offline zero-login built-in Whitepaper & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages) |
