@@ -14,8 +14,8 @@
 
 | 工具 | 版本 | 状态 |
 | --- | --- | :---: |
-| `@aikdna/kdna-core` | `0.37.13`（Container `0.6.0` & `0.5.0`） | 活跃 |
-| `@aikdna/kdna-read` | `0.13.7`（按需读取协议） | 活跃 |
+| `@aikdna/kdna-core` | `0.37.14`（Container `0.6.0` & `0.5.0`） | 活跃 |
+| `@aikdna/kdna-read` | `0.13.8`（按需读取协议） | 活跃 |
 | `@aikdna/kdna-cli` | `0.47.x`（Container `0.6.0`） | 活跃 |
 | `@aikdna/kdna-mcp-server` | `0.8.x`（Container `0.6.0`） | 活跃 |
 | `@aikdna/kdna-studio-cli` / `@aikdna/kdna-studio-core` | `0.14.0` / `4.1.0`（旧版 `0.5.0` 归档线） | 历史归档 |

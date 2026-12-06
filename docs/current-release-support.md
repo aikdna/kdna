@@ -10,8 +10,8 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 
 | Package | Version | npm tag | Runtime | Role |
 | --- | --- | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.37.13` | `latest` | Node `>=20` | Container `0.6.0` & `0.5.0` admission, Canonical IR, packing, local encryption |
-| `@aikdna/kdna-read` | `0.13.7` | `latest` | Node `>=20` | Selective Read protocol (`catalog`, `exact_selection`, `expand`, unlock) |
+| `@aikdna/kdna-core` | `0.37.14` | `latest` | Node `>=20` | Container `0.6.0` & `0.5.0` admission, Canonical IR, packing, local encryption |
+| `@aikdna/kdna-read` | `0.13.8` | `latest` | Node `>=20` | Selective Read protocol (`catalog`, `exact_selection`, `expand`, unlock) |
 | `@aikdna/kdna-cli` | `0.47.3` | `latest` | Node `>=22` | Official CLI (`init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
 | `@aikdna/kdna-mcp-server` | `0.8.8` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 
@@ -24,7 +24,7 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `@aikdna/kdna-conformance` | `0.2.0` | `latest` | Archived `0.1.0`/`0.36.1` `planLoad` conformance package (for Container `0.6.0` use `npm run conformance:container-0.6`; for the `kdna.core/0.8.2` / `0.5.1` / base `0.5.0` public semantic contract use `npm run conformance:public-obligations` and the 94-vector suite) |
 | `@aikdna/kdna` | `0.14.0` | `latest` | Legacy compatibility alias (`0.36.1` line) |
 
-Retired private packages kept in source history only (not published to npm): `@aikdna/agent`, `@aikdna/kdna-artifact-engine`, and `@aikdna/kdna-fidelity-core`. Use `@aikdna/kdna-core@0.37.13` and `@aikdna/kdna-read@0.13.7` for all current integrations.
+Retired private packages kept in source history only (not published to npm): `@aikdna/agent`, `@aikdna/kdna-artifact-engine`, and `@aikdna/kdna-fidelity-core`. Use `@aikdna/kdna-core@0.37.14` and `@aikdna/kdna-read@0.13.8` for all current integrations.
 
 ## Published channel history
 

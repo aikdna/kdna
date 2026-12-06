@@ -120,8 +120,8 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.3 read locked.kdna \
 
 | npm 包 | 版本 | 标签 | 说明 |
 | --- | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.37.13` | `latest` | Container `0.6.0` & `0.5.0` 准入、Canonical IR、摘要与离线口令加密 |
-| `@aikdna/kdna-read` | `0.13.7` | `latest` | 按需读取协议（`catalog`、`exact_selection` 必需闭包、`expand`） |
+| `@aikdna/kdna-core` | `0.37.14` | `latest` | Container `0.6.0` & `0.5.0` 准入、Canonical IR、摘要与离线口令加密 |
+| `@aikdna/kdna-read` | `0.13.8` | `latest` | 按需读取协议（`catalog`、`exact_selection` 必需闭包、`expand`） |
 | `@aikdna/kdna-cli` | `0.47.3` | `latest` | 官方 CLI（Node.js `>=22`，永久无需在线账号） |
 | `@aikdna/kdna-mcp-server` | `0.8.8` | `latest` | 可选本地 stdio MCP 适配器（来自 [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)） |
 

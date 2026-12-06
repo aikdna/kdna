@@ -319,10 +319,11 @@ test('explicit historical root inputs preserve the default current dependency sc
   assert.equal(binding.declared, historical.declared);
   const compatibility = new Map([[bindingKey(binding), binding]]);
   assert.equal(evaluateConsumers([historical], compatibility)[0].ok, true);
-  const candidate = require('../docs/release-coordinates.json').packages.find(
+  const published = require('../docs/release-coordinates.json').packages.find(
     (row) => row.name === current.packageName,
   );
-  assert.equal(candidate.candidate_version, current.declared);
+  assert.equal(published.version, current.declared);
+  assert.equal(published.candidate_version, undefined);
   // A new registry release does not update the separately accepted dependency snapshot.
   assert.equal(evaluateConsumers([current], compatibility)[0].ok, false);
   // A declaration that differs from its baseline is refused unless an accepted
