@@ -11,7 +11,7 @@
 // module computes. That keeps the module free of any platform binding, which
 // the root entry requires: it is loaded in a browser sandbox with no Node
 // builtins and no WebCrypto.
-const {clone, freeze, jcs, buildCatalogOverview, normalizeDeferredDisplayName, extractTrustSummary, getCatalogOrientation, setCatalogOrientation} = require('./util.js');
+const {clone, freeze, jcs, buildCatalogOverview, normalizeDeferredDisplayName, extractTrustSummary, getCatalogOrientation, setCatalogOrientation, getAssetOverviewMetadata, setAssetOverviewMetadata} = require('./util.js');
 const {measure} = require('./budget.js');
 
 const MODEL_VIEW_CONTRACT = 'kdna.read.model-view/0.2.0';
@@ -200,6 +200,11 @@ function buildDeferredSummary(rawContent, projectedContent) {
       exampleMeta.set(node.value.id, node.value);
     }
   }
+  const overviewExampleMeta = new Map();
+  const attachedOverview = getAssetOverviewMetadata(rawContent);
+  for (const ex of attachedOverview?.examples ?? []) {
+    if (isObject(ex) && isText(ex.id)) overviewExampleMeta.set(ex.id, ex);
+  }
   const items = selectedRows.map(d => {
     const item = {
       id: d.target.id,
@@ -209,13 +214,17 @@ function buildDeferredSummary(rawContent, projectedContent) {
     if (d.owner?.kind === 'judgment' && isText(d.owner.id)) item.owner_judgment_id = d.owner.id;
     if (d.target.kind === 'example') {
       const ex = exampleMeta.get(d.target.id);
-      const exKind = isText(d.example_kind) ? d.example_kind : isText(ex?.kind) ? ex.kind : null;
+      const ovEx = overviewExampleMeta.get(d.target.id);
+      if (!item.owner_judgment_id && isText(ovEx?.owner_judgment_id)) item.owner_judgment_id = ovEx.owner_judgment_id;
+      const exKind = isText(d.example_kind) ? d.example_kind : isText(ex?.kind) ? ex.kind : isText(ovEx?.example_kind) ? ovEx.example_kind : null;
       if (exKind) item.example_kind = exKind;
       const adopted = Array.isArray(d.adopted_judgment_ids)
         ? d.adopted_judgment_ids.filter(isText)
         : Array.isArray(ex?.adopted_judgments)
           ? ex.adopted_judgments.map(a => a?.judgment_id ?? a?.judgment_ref).filter(isText)
-          : [];
+          : Array.isArray(ovEx?.adopted_judgment_ids)
+            ? ovEx.adopted_judgment_ids.filter(isText)
+            : [];
       if (adopted.length) item.adopted_judgment_ids = [...new Set(adopted)];
     }
     if (isText(d.handle_id)) item.handle_id = d.handle_id;
@@ -389,6 +398,8 @@ function projectModelView(result, options = {}) {
   });
   const catalogOrientation = getCatalogOrientation(envelope.content);
   if (catalogOrientation) setCatalogOrientation(out, catalogOrientation);
+  const overviewMeta = getAssetOverviewMetadata(envelope.content);
+  if (overviewMeta) setAssetOverviewMetadata(out, overviewMeta);
   return out;
 }
 module.exports = {

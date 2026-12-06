@@ -1,7 +1,7 @@
 'use strict';
 const {selectedContext}=require('./selected-context.generated.js');
 const {assetCapability,folded}=require('./project.js');
-const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation}=require('./util.js');
+const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
 function project(record) {
   const {view,request,plan}=record, ir=view.ir;
   if (request.mode==='catalog') {
@@ -13,6 +13,10 @@ function project(record) {
     const content={catalog,asset_index,...(catalog_overview?{catalog_overview}:{})};
     const orientation=extractAssetOrientationFields({assetDecl:declarations?.[0]??null,asset_index,shared_declarations,revisions});
     if(Object.keys(orientation).length)setCatalogOrientation(content,freeze(orientation));
+    if(ir){
+      const overviewMeta=extractAssetOverviewMetadata({ir,asset_index});
+      if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(content,freeze(overviewMeta));
+    }
     return {content,omissions:[],diagnostics:[],assessment:assessment()};
   }
   const selected=request.mode==='exact_selection'||request.mode==='expand';
@@ -44,7 +48,12 @@ function project(record) {
     relationships:scoped?.relationships??ir.relationships.filter(x=>relations.has(x.id)),missing:[],
     provenance:{declarations:claims,confirmation:claims.length?'claimed_unverified':'not_evaluated',verifier_id:null,evidence_ref:null},
     asset_capability:assetCapability(view),asset_index:index,expansion_handles:[]};
-  return clone({content,omissions,diagnostics:[],assessment:assessment()});
+  const out=clone({content,omissions,diagnostics:[],assessment:assessment()});
+  if(ir&&(request.mode==='whole_asset'||request.mode==='exact_selection')){
+    const overviewMeta=extractAssetOverviewMetadata({ir,asset_index:ir.asset_index});
+    if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(out.content,freeze(overviewMeta));
+  }
+  return out;
 }
 function mint(body,record,context,id) {
   const {request,data,plan,view}=record;

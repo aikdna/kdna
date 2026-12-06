@@ -1,14 +1,14 @@
 # KDNA Read
 
-Package `@aikdna/kdna-read` version `0.13.8`, declaring the exact peer
-`@aikdna/kdna-core@0.37.14`. The browser/Node contract remains
+Package `@aikdna/kdna-read` version `0.13.9`, declaring the exact peer
+`@aikdna/kdna-core@0.37.15`. The browser/Node contract remains
 `kdna.read/0.6.4`, Core `kdna.core/0.8.2` and Canonical IR `0.6.1`;
 the native section route separately uses `kdna.read/0.7.0-candidate`.
 This version uses the strict-CSP zero-eval schema runtime, preserves
 mandatory-closure `scope`, `boundaries`, `exceptions`, and `misuse` fields in
 body view, surfaces `deferred_summary` and `catalog_overview`, forwards
 `READ_UNSUPPORTED_VERSION` compatibility diagnostics, and declares exact peer
-`@aikdna/kdna-core@0.37.14`.
+`@aikdna/kdna-core@0.37.15`.
 Read consumes a genuine private Core snapshot and preserves authored focus,
 form, answer kind, method, core expression, typed Plan/policy and reference
 closures. It does not parse containers or recreate an IR. Source availability
@@ -20,7 +20,7 @@ registry serves, and how to obtain it, is rendered from
 [top-level entry](../../README.md); this package README makes no such claim, so
 it stays true for this artifact after later versions appear.
 
-Read `0.13.7` with exact Core `0.37.13`, Read `0.13.6` with exact Core `0.37.12`, Read `0.13.5` with exact Core `0.37.11`, Read `0.13.4` with exact Core `0.37.10`, Read `0.13.3` with exact Core `0.37.9`, Read `0.13.2` with exact Core `0.37.8`, Read `0.13.1` with exact Core `0.37.7`,
+Read `0.13.8` with exact Core `0.37.14`, Read `0.13.7` with exact Core `0.37.13`, Read `0.13.6` with exact Core `0.37.12`, Read `0.13.5` with exact Core `0.37.11`, Read `0.13.4` with exact Core `0.37.10`, Read `0.13.3` with exact Core `0.37.9`, Read `0.13.2` with exact Core `0.37.8`, Read `0.13.1` with exact Core `0.37.7`,
 Read `0.13.0` with exact Core `0.37.6`, Read `0.12.1` with exact Core `0.37.4`,
 Read `0.12.0` with exact Core `0.37.3` and Read `0.11.3` with exact Core
 `0.37.2` are earlier coordinates that remain installable under their own
@@ -38,7 +38,7 @@ Use the manifest and member inventory delivered with the exact installed graph.
 | root | `admitReadRequest`, `project`, `projectModelView` |
 | `/node` | `readNode` |
 | `/browser` | `readBrowser` |
-| `/compact-view` | `compactReadResult`, `COMPACT_READ_CONTRACT` |
+| `/compact-view` | `compactReadResult`, `COMPACT_READ_CONTRACT`, `projectAssetOverview`, `OVERVIEW_READ_CONTRACT` |
 | `/embedding` | `createTrustedReadControlProvider`, `createTrustedHostReadProvider` |
 | `/transport` | `admitReadTransportResponse` |
 | `/package-set-node` | `getPackageReadContract`, `createTrustedPackageReadProvider`, `readPackageSetNode`, `sealPackageSetHandoff`, `admitPackageSetHandoff` |
@@ -116,13 +116,21 @@ const compact = compactReadResult(body, {
 ```
 
 The `kdna.read.compact/1.2.0` JSON groups the selected judgments in the requested
-order, keeps related judgments separate, eliminates duplicate local restriction
+order, keeps related judgments separate, emits deterministic `loaded_judgment_ids`
+(selected union related judgments, updated dynamically if Tier-2 degradation drops
+support-only peers), eliminates duplicate local restriction
 mirrors and verbatim `result` copies already present in judgment bodies, scopes
 peer-only attachments to the selected judgments, preserves expanded `revisions`,
 and surfaces lightweight asset orientation (`asset_uid`, `summary`, `purpose`,
 `creator`, `license`, `history`) plus `trust` (`action_authorization`,
 `confirmation`, signature/checksum status). Passing `target: { kind, id }` on an
 `expand` result emits a focused target-only projection with its direct support.
+`projectAssetOverview` (`kdna.read.overview/1.0.0`) projects a single-call bounded
+asset overview (orientation, trust, sections/catalog, worldview, `value_order`,
+asset boundaries/misuse, conflicts, and lightweight metadata headers for revisions,
+shared declarations, sources, and examples including `adopted_judgment_ids`) with
+parity across plaintext and unlocked protected assets under a hard `maxBytes`
+budget (`reject` or RFC-0005 safety-first `degrade`).
 Rejected or withheld reads pass through unchanged.
 
 The optional `maxBytes` caps the compact JSON after projection. With the default

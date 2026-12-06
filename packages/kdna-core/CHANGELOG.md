@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.37.15 (2026-12-06)
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.13.9`
+  (single-call bounded `projectAssetOverview`, deterministic `loaded_judgment_ids`,
+  and plaintext/protected overview metadata parity).
+
 ## 0.37.14 (2026-12-06)
 
 - Pre-indexes mandatory reference adjacency maps in retained closure planning

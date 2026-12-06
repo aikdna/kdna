@@ -4,7 +4,7 @@ const F=require('../../../conformance/public-contract/test/r2-fixtures.cjs');
 const runtime=process.env.KDNA_PUBLIC_RUNTIME??path.resolve(__dirname,'../../..'),{req,coreDir}=F.runtime(runtime);
 const {admitBrowser}=req('@aikdna/kdna-core/browser'),{inspectSnapshot}=req('@aikdna/kdna-core/read-boundary');
 const {readBrowser}=req('@aikdna/kdna-read/browser'),embedding=req('@aikdna/kdna-read/embedding');
-const {compactReadResult, COMPACT_READ_CONTRACT}=req('@aikdna/kdna-read/compact-view');
+const {compactReadResult, COMPACT_READ_CONTRACT, projectAssetOverview, OVERVIEW_READ_CONTRACT}=req('@aikdna/kdna-read/compact-view');
 const modelView=require('../src/model-view.js');
 const {projectModelView,MODEL_VIEW_CONTRACT,PIPELINE_ENVELOPE_KEYS,RETAINED_ENVELOPE_KEYS,CONTENT_KEYS,BODY_KEYS,AUDIT_KEYS}=modelView;
 const tuple=require(path.join(coreDir,'src/public-contract/generated-contract.json')).versionTuple;
@@ -805,6 +805,9 @@ test('compact 1.2.0 RFC-0005 budgetStrategy degrade preserves Tier-0 safety floo
   assert.ok(!degraded.related_judgments.some(r => r.id === 'qB'), 'support-only peer qB degraded in Tier 2');
   assert.ok(degraded.relationships.some(r => r.kind.term === 'conflict'));
   assert.ok(!degraded.relationships.some(r => r.kind.term === 'support'));
+  // loaded_judgment_ids stays exact before and after Tier-2 degradation
+  assert.deepEqual(fullCompact.loaded_judgment_ids, ['qA', 'qB', 'qC']);
+  assert.deepEqual(degraded.loaded_judgment_ids, ['qA', 'qC']);
 });
 test('compact 1.2.0 preserves expanded revisions and supports focused target-only expand projection', async () => {
   const { asset, admitted, host, result } = await readMembers({ edit: a => {
@@ -939,4 +942,174 @@ test('fingerprint.trust, enriched catalog orientation, and retained-plan equival
   assert.deepEqual(catCompact.value_order, ['Integrity first', 'Clarity second']);
   assert.equal(catCompact.trust?.action_authorization, 'not_evaluated');
   assert.equal(catCompact.trust?.signature_status, 'absent');
+});
+test('projectAssetOverview delivers single-call bounded overview with plaintext and protected parity', async () => {
+  const crypto = require('node:crypto');
+  const migration = req('@aikdna/kdna-core/source-migration-node');
+  const bn = req('@aikdna/kdna-core/sections-bytes-node');
+  const snCore = req('@aikdna/kdna-core/sections-node');
+  const rnCore = req('@aikdna/kdna-core/retained-sections-node');
+  const rnRead = req('@aikdna/kdna-read/retained-sections-node');
+  const protCore = req('@aikdna/kdna-core/protection-node');
+  const protBrowserCore = req('@aikdna/kdna-core/protected-browser');
+  const protSecBrowserCore = req('@aikdna/kdna-core/protected-sections-browser');
+  const protSecBrowserRead = req('@aikdna/kdna-read/protected-sections-browser');
+  const protCrypto = require(path.join(coreDir, 'src/public-contract/protection-crypto.js'));
+  const containerMod = require(path.join(coreDir, 'src/public-contract/container.js'));
+  const envCodec = require(path.join(coreDir, 'src/public-contract/protection-envelope-codec.js'));
+  const nativeTuple = require(path.join(coreDir, 'src/public-contract/sections/contract.json')).module.versionTuple;
+
+  const { asset, bytes } = prepared('complex', a => {
+    a.manifest.summary = 'Comprehensive overview parity test asset.';
+    a.manifest.creator = { id: a.payload.actors[0].id, name: 'Overview Author', kind: 'person' };
+    a.manifest.license = { identifier: 'Apache-2.0', uri: 'https://www.apache.org/licenses/LICENSE-2.0' };
+    a.payload.kernel.purpose = { kind: 'authored', statement: 'Verify single-call overview parity across plaintext and protected assets.' };
+    a.payload.shared_declarations.push(
+      { id: 'sd-wv-ov', kind: 'worldview', name: 'Systems View', subject: { actor_ids: [a.payload.actors[0].id], statement: 'Worldview framing.' }, applies_to: { kind: 'asset' }, value: ['First principles over cargo culting.'] },
+      { id: 'sd-vo-ov', kind: 'value_order', name: 'Priority Order', subject: { actor_ids: [a.payload.actors[0].id], statement: 'Priority rule.' }, applies_to: { kind: 'asset' }, value: ['Safety before speed', 'Clarity before brevity'] },
+    );
+    a.payload.relationships.push({
+      id: 'rel-conflict-ov', kind: { term: 'conflict' }, direction: 'undirected',
+      participants: [{ judgment_ref: 'qA', role: { term: 'side_a' } }, { judgment_ref: 'qC', role: { term: 'side_b' } }],
+      operator: { term: 'conflicts_with' }, effect: { term: 'preserves_disagreement' }, statement: 'qA and qC pull in opposite directions.',
+    });
+    if (a.payload.examples?.length) {
+      a.payload.examples[0].adopted_judgments = [{ kind: 'local', judgment_id: 'qA' }, { kind: 'local', judgment_id: 'qC' }];
+    }
+  });
+
+  // 1. Plaintext Container 0.6.0 single-call whole_asset + catalog overview
+  const expectedA = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  const migReq = migration.admitSourceMigrationRequest({
+    request_id: 'mig:overview', tuple: structuredClone(nativeTuple), operation: 'migrate_public_source',
+    source_expected_A: expectedA, timeout_ms: 60000, signature_policy: { requireSignature: false, expectedPublicKeyHex: null },
+  });
+  const migrated = await migration.migratePublicSourceNode(bytes, migReq.request, migration.createNativeSourceMigrationAuthority(() => true));
+  const bytes06 = new Uint8Array(migrated.bytes);
+  const wholeCand = { request_id: 'admit:ov', tuple: nativeTuple, budget_bytes: 8000000, mode: 'whole_asset', selection: null, handle: null };
+  const nodeAdmitted = await bn.admitSectionBytesNode(bytes06, snCore.admitSectionRequest(wholeCand), bn.createNativeSectionByteReadAuthority(() => true));
+  assert.equal(nodeAdmitted.status, 'accepted');
+  const wholePrep = await rnCore.prepareRetainedSectionRead(nodeAdmitted.snapshot, rnCore.admitRetainedSectionRequest(wholeCand).request, rnCore.createRetainedSectionReadAuthority(() => true));
+  const plainView = snCore.inspectWholeSectionSnapshot(nodeAdmitted.snapshot);
+  const plainHost = rnRead.createTrustedHostReadProvider({
+    observe: ({ request: reqObj, preparation }) => ({
+      host_id: 'host:ov', host_epoch: 'epoch:1', decision_id: 'dec:ov',
+      operation_id: preparation.intent.operation_id, request_id: reqObj.request_id,
+      request_digest: preparation.request_digest, origin: preparation.origin,
+      intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+      scope: plainView.ir.nodes.map(n => n.id),
+      issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:ov',
+    }),
+    deliver: () => true,
+  });
+  const plainWhole = await rnRead.readRetainedSection(wholePrep.prepared, plainHost);
+  assert.equal(plainWhole.envelope.status, 'ready');
+  const plainOverview = projectAssetOverview(plainWhole);
+  assert.equal(plainOverview.overview, OVERVIEW_READ_CONTRACT);
+  assert.equal(plainOverview.status, 'ready');
+  assert.equal(plainOverview.asset.creator?.name, 'Overview Author');
+  assert.equal(plainOverview.asset.license?.identifier, 'Apache-2.0');
+  assert.deepEqual(plainOverview.worldview, ['First principles over cargo culting.']);
+  assert.deepEqual(plainOverview.value_order, ['Safety before speed', 'Clarity before brevity']);
+  assert.ok(plainOverview.conflicts?.some(c => c.id === 'rel-conflict-ov' && c.participants.includes('qA') && c.participants.includes('qC')));
+  assert.ok(plainOverview.revisions?.length >= 1 && plainOverview.revisions.every(r => typeof r.id === 'string'));
+  assert.ok(plainOverview.shared_declarations?.some(sd => sd.id === 'sd-wv-ov' && sd.name === 'Systems View'));
+  assert.ok(plainOverview.sources?.length >= 1);
+  assert.ok(plainOverview.examples?.length >= 1);
+  assert.deepEqual(plainOverview.examples[0].adopted_judgment_ids, ['qA', 'qC']);
+  assert.ok(plainOverview.revisions.some(r => typeof r.handle_id === 'string'), 'includeHandles default preserves whole_asset handles');
+  const plainNoHandles = projectAssetOverview(plainWhole, { includeHandles: false });
+  assert.ok(plainNoHandles.revisions.every(r => r.handle_id === undefined));
+  assert.ok(plainNoHandles.examples.every(e => e.handle_id === undefined));
+  // ModelViewBody input also preserves attached overview metadata
+  const plainFromBody = projectAssetOverview(projectModelView(plainWhole, { mode: 'whole_asset' }), { includeHandles: false });
+  assert.deepEqual(plainFromBody.worldview, plainNoHandles.worldview);
+  assert.deepEqual(plainFromBody.value_order, plainNoHandles.value_order);
+  assert.deepEqual(plainFromBody.examples, plainNoHandles.examples);
+
+  // 2. Password-protected container single-call parity (0 expand calls!)
+  const password = Buffer.from('overview-parity-pass');
+  const produced = await protCore.protectSourceBytes(bytes, {
+    kind: 'password', asset_uid: asset.manifest.asset_uid,
+    entitlement: { profile: 'password' }, slots: [{ slot: 'primary', kdf_profile: 'scrypt-sha256' }],
+    checksums: true, signature: 'none',
+  }, { passwords: [{ slot: 'primary', password }] });
+  assert.equal(produced.status, 'produced');
+  const entries = containerMod.parseContainer(produced.bytes);
+  const protManifest = JSON.parse(Buffer.from(entries['kdna.json']));
+  const protEnv = envCodec.decodeEnvelope(entries['payload.kdnab']);
+  const plaintext = protCrypto.decryptPassword(protEnv, { kind: 'password', password, slotIndex: 0 }, protManifest);
+  const unlockObs = { kind: 'consumer_unlock_observation', proof: 'observation_not_authority', checked_at_ms: 1000, selection: { slotIndex: 0, slot: 'primary', kdf_profile: 'scrypt-sha256' } };
+  const protAdmitted = await protBrowserCore.admitProtectedBrowser({ bytes: produced.bytes, plaintextPayload: plaintext, observation: unlockObs }, { kind: 'local', clock: () => 1000 });
+  assert.equal(protAdmitted.status, 'accepted');
+  const protAuth = protSecBrowserCore.createProtectedPayloadReadAuthorityJson(() => true);
+  const protReqJson = JSON.stringify({ request_id: 'prot:ov', tuple, budget_bytes: 8000000, mode: 'whole_asset', selection: null, handle: null });
+  const protStart = await protSecBrowserCore.admitProtectedSectionBrowser(protAdmitted.snapshot, protSecBrowserCore.admitProtectedPayloadRequestJson(protReqJson).request, protAuth);
+  assert.equal(protStart.status, 'accepted');
+  const protObserve = context => {
+    const b = context.binding;
+    return JSON.stringify({
+      host_id: 'host:prot-ov', host_epoch: 'epoch:1', decision_id: 'dec:prot-ov',
+      ...Object.fromEntries(['operation_id', 'capture_id', 'request_digest', 'read_intent_digest', 'request_id', 'snapshot_id', 'A', 'C', 'E', 'tuple', 'asset'].map(k => [k, b[k]])),
+      scope: context.projection_scope, issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:prot-ov',
+    });
+  };
+  let protDeliveries = 0;
+  const protHost = protSecBrowserRead.createTrustedProtectedPayloadHostJson(protObserve, async (_body, token) => {
+    const committed = await protSecBrowserRead.commitProtectedSectionTransport(protStart.operation, token, protObserve, () => { protDeliveries++; return true; });
+    return committed.status === 'committed';
+  });
+  const protWhole = await protSecBrowserRead.readProtectedSectionBrowser(protStart.operation, protStart.request, protAuth, protHost);
+  assert.equal(protWhole.status, 'read_result');
+  assert.equal(protDeliveries, 1, 'single round-trip read without any expand calls');
+  const protOverview = projectAssetOverview(protWhole.result, { includeHandles: false });
+  assert.equal(protOverview.overview, OVERVIEW_READ_CONTRACT);
+  assert.deepEqual(protOverview.worldview, plainNoHandles.worldview);
+  assert.deepEqual(protOverview.value_order, plainNoHandles.value_order);
+  assert.deepEqual(protOverview.conflicts, plainNoHandles.conflicts);
+  assert.deepEqual(protOverview.revisions, plainNoHandles.revisions);
+  assert.deepEqual(protOverview.shared_declarations, plainNoHandles.shared_declarations);
+  assert.deepEqual(protOverview.sources, plainNoHandles.sources);
+  assert.deepEqual(protOverview.examples, plainNoHandles.examples);
+  assert.deepEqual(protOverview.counts, plainNoHandles.counts);
+  // Protected deferred_summary also carries adopted_judgment_ids & example_kind with 0 expand calls
+  const protBody = projectModelView(protWhole.result, { mode: 'whole_asset' });
+  const protExDeferred = protBody.content.deferred_summary?.items?.find(i => i.kind === 'example');
+  assert.ok(protExDeferred, 'protected whole_asset surfaces deferred example summary');
+  assert.deepEqual(protExDeferred.adopted_judgment_ids, ['qA', 'qC']);
+  protSecBrowserCore.disposeProtectedSectionOperation(protStart.operation);
+
+  // 3. Hard byte budget: reject + RFC-0005 safety-first degrade + fixed-point floorBytes retry
+  const fullOvBytes = Buffer.byteLength(JSON.stringify(plainOverview), 'utf8');
+  assert.throws(
+    () => projectAssetOverview(plainWhole, { maxBytes: fullOvBytes - 1, budgetStrategy: 'reject' }),
+    err => err.code === 'READ_BUDGET_INSUFFICIENT' && err.requiredBytes === fullOvBytes,
+  );
+  let floorBytes;
+  assert.throws(
+    () => projectAssetOverview(plainWhole, { maxBytes: 100, budgetStrategy: 'degrade' }),
+    err => {
+      assert.equal(err.code, 'READ_BUDGET_INSUFFICIENT');
+      assert.ok(Number.isSafeInteger(err.floorBytes) && err.floorBytes > 100 && err.floorBytes < fullOvBytes);
+      assert.equal(err.truncation_diagnostic?.code, 'READ_COMPACT_DEGRADED');
+      assert.equal(err.truncation_diagnostic?.safety_floor_preserved, true);
+      floorBytes = err.floorBytes;
+      return true;
+    },
+  );
+  const degradedOv = projectAssetOverview(plainWhole, { maxBytes: floorBytes, budgetStrategy: 'degrade' });
+  const degBytes = Buffer.byteLength(JSON.stringify(degradedOv), 'utf8');
+  assert.ok(degBytes <= floorBytes, `degraded overview ${degBytes} must fit ${floorBytes}`);
+  assert.equal(degradedOv.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+  assert.equal(degradedOv.truncation_diagnostic.safety_floor_preserved, true);
+  assert.deepEqual(degradedOv.value_order, ['Safety before speed', 'Clarity before brevity']);
+  assert.ok(degradedOv.conflicts.some(c => c.id === 'rel-conflict-ov'));
+  assert.equal(degradedOv.counts.examples, plainOverview.counts.examples, 'counts stay accurate after auxiliary header degradation');
+
+  // 4. Pass-through on rejected envelope + ESM parity
+  const rej = { channel: 'read_envelope', envelope: { status: 'rejected', content: null } };
+  assert.strictEqual(projectAssetOverview(rej), rej);
+  const esm = await import('../src/compact-view.mjs');
+  assert.equal(esm.OVERVIEW_READ_CONTRACT, OVERVIEW_READ_CONTRACT);
+  assert.equal(typeof esm.projectAssetOverview, 'function');
 });
