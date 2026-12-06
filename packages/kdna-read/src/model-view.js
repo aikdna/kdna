@@ -11,7 +11,7 @@
 // module computes. That keeps the module free of any platform binding, which
 // the root entry requires: it is loaded in a browser sandbox with no Node
 // builtins and no WebCrypto.
-const {clone, freeze, jcs, buildCatalogOverview} = require('./util.js');
+const {clone, freeze, jcs, buildCatalogOverview, normalizeDeferredDisplayName, extractTrustSummary, getCatalogOrientation, setCatalogOrientation} = require('./util.js');
 const {measure} = require('./budget.js');
 
 const MODEL_VIEW_CONTRACT = 'kdna.read.model-view/0.2.0';
@@ -140,6 +140,8 @@ function fingerprintOf(envelope, variant, carried, options, mode) {
   };
   const attested = observedDigests(envelope);
   if (attested) fingerprint.attested = attested;
+  const trust = extractTrustSummary(envelope);
+  if (trust) fingerprint.trust = trust;
   return fingerprint;
 }
 function isText(value) {
@@ -192,13 +194,30 @@ function buildDeferredSummary(rawContent, projectedContent) {
         MAX_DEFERRED_SUMMARY_ITEMS,
       )
     : deferred;
+  const exampleMeta = new Map();
+  for (const node of [...(rawContent.declarations ?? []), ...(rawContent.closure ?? [])]) {
+    if (node?.role === 'example' && isObject(node.value) && isText(node.value.id)) {
+      exampleMeta.set(node.value.id, node.value);
+    }
+  }
   const items = selectedRows.map(d => {
     const item = {
       id: d.target.id,
       kind: d.target.kind,
-      display_name: d.display_name,
+      display_name: normalizeDeferredDisplayName(d.target.kind, d.target.id, d.display_name),
     };
     if (d.owner?.kind === 'judgment' && isText(d.owner.id)) item.owner_judgment_id = d.owner.id;
+    if (d.target.kind === 'example') {
+      const ex = exampleMeta.get(d.target.id);
+      const exKind = isText(d.example_kind) ? d.example_kind : isText(ex?.kind) ? ex.kind : null;
+      if (exKind) item.example_kind = exKind;
+      const adopted = Array.isArray(d.adopted_judgment_ids)
+        ? d.adopted_judgment_ids.filter(isText)
+        : Array.isArray(ex?.adopted_judgments)
+          ? ex.adopted_judgments.map(a => a?.judgment_id ?? a?.judgment_ref).filter(isText)
+          : [];
+      if (adopted.length) item.adopted_judgment_ids = [...new Set(adopted)];
+    }
     if (isText(d.handle_id)) item.handle_id = d.handle_id;
     return item;
   });
@@ -346,16 +365,20 @@ function projectModelView(result, options = {}) {
     !Object.hasOwn(content, 'catalog_overview') &&
     (carried.includes('asset_index') || carried.includes('declarations'))
   ) {
+    const rawNodes = [...(envelope.content.declarations ?? []), ...(envelope.content.closure ?? [])];
     const overview = buildCatalogOverview({
       asset: envelope.asset,
       asset_index: envelope.content.asset_index,
       declarations: envelope.content.declarations,
+      shared_declarations: rawNodes.filter(n => n?.role === 'shared_declaration'),
+      revisions: rawNodes.filter(n => n?.role === 'revision'),
+      enriched: Array.isArray(envelope.content.declarations) && envelope.content.declarations.length > 0,
     });
     if (overview) content.catalog_overview = overview;
   }
   const deferredSummary = buildDeferredSummary(envelope.content, content);
   if (deferredSummary) content.deferred_summary = deferredSummary;
-  return freeze({
+  const out = freeze({
     // Named view_contract so it cannot be mistaken for the read contract
     // coordinate the full envelope carries in `contract`.
     view_contract: MODEL_VIEW_CONTRACT,
@@ -364,6 +387,9 @@ function projectModelView(result, options = {}) {
     fingerprint: fingerprintOf(envelope, variant, carried, options, mode),
     content,
   });
+  const catalogOrientation = getCatalogOrientation(envelope.content);
+  if (catalogOrientation) setCatalogOrientation(out, catalogOrientation);
+  return out;
 }
 module.exports = {
   projectModelView,

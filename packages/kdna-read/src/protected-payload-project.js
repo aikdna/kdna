@@ -1,7 +1,7 @@
 'use strict';
 const { selectedContext, hasUnresolvedReadDependencies } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
-const { jcs, clone, assessment, buildCatalogOverview } = require('./util.js');
+const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation } = require('./util.js');
 function selectionBase(request, view) {
     if (request.selection === null)
         return new Set(view.ir.asset_closure);
@@ -27,11 +27,14 @@ function project(request, view) {
     if (request.mode === 'catalog') {
         const catalog = clone(ir.catalog), asset_index = clone(ir.asset_index);
         const declarations = Array.isArray(ir.nodes) ? ir.nodes.filter(n => n.role === 'asset_declaration') : null;
+        const shared_declarations = Array.isArray(ir.nodes) ? ir.nodes.filter(n => n.role === 'shared_declaration') : null;
+        const revisions = Array.isArray(ir.nodes) ? ir.nodes.filter(n => n.role === 'revision') : null;
         const catalog_overview = buildCatalogOverview({ asset: view.asset, asset_index, declarations });
+        const content = { catalog, asset_index, ...(catalog_overview ? { catalog_overview } : {}) };
+        const orientation = extractAssetOrientationFields({ assetDecl: declarations?.[0] ?? null, asset_index, shared_declarations, revisions });
+        if (Object.keys(orientation).length) setCatalogOrientation(content, freeze(orientation));
         return {
-            content: {
-                catalog, asset_index, ...(catalog_overview ? { catalog_overview } : {})
-            }, diagnostics: [], omissions: [], assessment: assessment(), targets: []
+            content, diagnostics: [], omissions: [], assessment: assessment(), targets: []
         };
     }
     const targets = availableTargets(request, view);
@@ -60,6 +63,7 @@ function project(request, view) {
         throw Error('READ_UNRESOLVED_EXTERNAL');
     const ordered = ir.nodes.filter(n => ids.has(n.id)).map(n => n.id), scoped = selectedContext(ir, ordered), declarations = scoped.closure.filter(n => n.role === 'asset_declaration'), claims = scoped.closure.filter(n => n.role === 'actor' || n.role === 'source' || n.role === 'source_use' || n.role === 'asset_declaration' && (n.value.creator || n.value.attributions?.state === 'provided'));
     const optional = new Map(targets.map(t => [jcs(t.target), t])), nodes = new Map(ir.nodes.map(n => [n.id, n])), index = [];
+    const selectedIds = new Set(request.mode === 'exact_selection' ? (request.selection?.judgment_ids ?? []) : []);
     for (const d of ir.asset_index) {
         const n = nodes.get(d.node_ref), supplied = ids.has(n.id);
         if (request.mode === 'expand' && !supplied)
@@ -68,8 +72,10 @@ function project(request, view) {
             continue;
         if (!supplied && !optional.has(jcs(d.target)))
             continue;
+        const reducibleMember = request.mode === 'exact_selection' && supplied &&
+            d.target.kind === 'judgment' && !selectedIds.has(d.target.id) && optional.has(jcs(d.target));
         index.push({
-            target: clone(d.target), owner: clone(d.owner), display_name: d.display_name, body_delivery: supplied ? 'inline' : 'deferred'
+            target: clone(d.target), owner: clone(d.owner), display_name: d.display_name, body_delivery: supplied && !reducibleMember ? 'inline' : 'deferred'
         });
     }
     const body = {

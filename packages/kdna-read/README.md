@@ -108,20 +108,43 @@ import { projectModelView } from '@aikdna/kdna-read';
 import { compactReadResult } from '@aikdna/kdna-read/compact-view';
 
 const body = projectModelView(readResult, { mode: 'exact_selection' });
-const compact = compactReadResult(body, { maxBytes: 64 * 1024 });
+const compact = compactReadResult(body, {
+  maxBytes: 64 * 1024,
+  budgetStrategy: 'degrade',
+  includeHandles: false,
+});
 ```
 
-The `kdna.read.compact/1.1.0` JSON groups the selected judgments in the requested
-order, keeps related judgments separate, and retains supplied restrictions,
-exceptions, misuse warnings, sources, source uses and dependencies. Rejected
-or withheld reads pass through unchanged. The optional `maxBytes` caps the
-compact JSON after projection. If it is too small, the function throws a
-`RangeError` with `code: 'READ_BUDGET_INSUFFICIENT'` and `requiredBytes`, so a
-client can request fewer judgments without silently dropping their conditions.
-The original Read result remains available for full contract and audit detail.
-Consumers that require the exact `kdna.read.compact/1` JSON should continue to
-use the CLI at their pinned coordinate. Adopt `1.1.0` by its explicit contract
-identifier when migrating clients that consume the added closure fields.
+The `kdna.read.compact/1.2.0` JSON groups the selected judgments in the requested
+order, keeps related judgments separate, eliminates duplicate local restriction
+mirrors and verbatim `result` copies already present in judgment bodies, scopes
+peer-only attachments to the selected judgments, preserves expanded `revisions`,
+and surfaces lightweight asset orientation (`asset_uid`, `summary`, `purpose`,
+`creator`, `license`, `history`) plus `trust` (`action_authorization`,
+`confirmation`, signature/checksum status). Passing `target: { kind, id }` on an
+`expand` result emits a focused target-only projection with its direct support.
+Rejected or withheld reads pass through unchanged.
+
+The optional `maxBytes` caps the compact JSON after projection. With the default
+`budgetStrategy: 'reject'`, exceeding `maxBytes` throws a `RangeError` with
+`code: 'READ_BUDGET_INSUFFICIENT'` and `requiredBytes`. With
+`budgetStrategy: 'degrade'`, compression follows RFC-0005 priority order
+(dropping auxiliary metadata, examples/background materials, prose reasons,
+support-only peers, and worldview prose before touching any safety constraint)
+and emits `truncation_diagnostic`; an unbreakable safety floor preserves
+selected core expressions, boundaries, conditional exceptions and their
+conditions, misuse warnings, `value_order`/`role` declarations, and
+`conflict`/`qualify` brakes, throwing `READ_BUDGET_INSUFFICIENT` with
+`floorBytes` if that floor still exceeds `maxBytes`.
+
+For concurrent multi-asset or multi-edition reads (for example, localized
+editions sharing an `asset_id` and `asset_version`), bind one isolated Host
+provider per open artifact and disambiguate handles with `artifact_digest` in
+`resolveExpansionHandle`. The original Read result remains available for full
+contract and audit detail. Consumers that require the exact
+`kdna.read.compact/1` JSON should continue to use the CLI at their pinned
+coordinate. Adopt `1.2.0` by its explicit contract identifier when migrating
+clients that consume the compact projection.
 
 ## Protected browser Read candidate
 

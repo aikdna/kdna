@@ -33,7 +33,7 @@ async function readFull(name,mode,edit){
   assert.equal(result.envelope.status,'ready',JSON.stringify(result));
   return {result,host};
 }
-test('compact model view keeps supplied authored constraints and respects a UTF-8 budget', async () => {
+test('compact model view keeps supplied authored constraints, deduplicates local mirrors, and respects a UTF-8 budget', async () => {
   const { result, host } = await readFull('complex', 'exact_selection', ({ payload }) => {
     const judgment = payload.judgments[0];
     const applies_to = { kind: 'judgments', judgment_refs: [judgment.id] };
@@ -49,13 +49,20 @@ test('compact model view keeps supplied authored constraints and respects a UTF-
   assert.deepEqual(compact.attested, view.fingerprint.attested);
   assert.deepEqual(compact.judgments.map(row => row.id), [view.content.selected.judgment_id]);
   assert.equal(compact.judgments[0].body.core_expression.statement, view.content.closure.find(row => row.role === 'judgment').value.core_expression.statement);
-  assert.ok(compact.local_restrictions.length > 0);
-  assert.ok(compact.local_restrictions.some(row => row.role === 'boundary'));
-  assert.ok(compact.local_restrictions.some(row => row.role === 'exception'));
-  const replacement = compact.local_restrictions.find(row => row.value.id === 'reversible-only');
-  assert.equal(replacement.activation.kind, 'exception');
-  assert.deepEqual(replacement.owner, { kind: 'exception', id: 'urgent' });
+  // Embedded judgment boundaries, exceptions, and conditional replace_limit replacements
+  // stay inside judgments[].body without duplicating into local_restrictions or asset declarations.
+  assert.equal(compact.judgments[0].body.boundaries.value[0].id, 'confirmed-only');
+  assert.equal(compact.judgments[0].body.exceptions.value[0].id, 'urgent');
+  assert.equal(compact.judgments[0].body.exceptions.value[0].effect.replacement.id, 'reversible-only');
+  assert.equal(compact.local_restrictions, undefined);
   assert.ok(!compact.declarations?.boundaries?.value?.some(row => row.id === 'reversible-only'));
+  assert.ok(compact.declarations?.conditions?.some(row => row.id === 'needs-urgent-action'));
+  // Lightweight orientation & trust metadata are surfaced directly.
+  assert.equal(typeof compact.asset.asset_uid, 'string');
+  assert.equal(typeof compact.asset.summary, 'string');
+  assert.equal(compact.trust?.action_authorization, 'not_evaluated');
+  assert.equal(compact.judgments[0].body.id, undefined);
+  assert.equal(compact.judgments[0].body.focus, undefined);
   assert.ok(Buffer.byteLength(JSON.stringify(compact)) < Buffer.byteLength(JSON.stringify(view)));
   const requiredBytes = Buffer.byteLength(JSON.stringify(compact));
   assert.deepEqual(compactReadResult(view, { maxBytes: requiredBytes }), compact);
@@ -692,4 +699,244 @@ test('L0 catalog enriches raw and body with display_name, title, version, highes
   assert.deepEqual(body.content.catalog_overview,rawOverview);
   const bodyBytes=Buffer.byteLength(JSON.stringify(body),'utf8');
   assert.ok(bodyBytes<10240,`30-judgment catalog body must stay < 10 KB (observed ${bodyBytes} bytes)`);
+});
+test('compact 1.2.0 retains standalone unembedded restrictions, omits verbatim result copy, and scopes peer attachments', async () => {
+  const { result: simpleRes } = await readFull('simple', 'exact_selection', ({ payload }) => {
+    const j0 = payload.judgments[0];
+    j0.core_expression = { kind: 'authored', statement: j0.result.value.value, qualification_refs: [] };
+  });
+  const simpleCompact = compactReadResult(projectModelView(simpleRes, { mode: 'exact_selection' }));
+  assert.equal(simpleCompact.judgments[0].body.result, undefined, 'verbatim result copy of core_expression.statement is omitted');
+  const { result } = await readMembers({ edit: asset => {
+    addMemberGraph(asset);
+    const qa = asset.payload.judgments.find(j => j.id === 'qA');
+    const qb = asset.payload.judgments.find(j => j.id === 'qB');
+    asset.payload.reasons.push(
+      { id: 'r-qa', role: 'support', judgment_ref: 'qA', statement: 'Selected judgment reason.', component_refs: [] },
+      { id: 'r-qb', role: 'support', judgment_ref: 'qB', statement: 'Peer judgment reason that belongs behind qB handle.', component_refs: [] },
+    );
+    qa.reason_refs.push('r-qa');
+    qb.reason_refs.push('r-qb');
+  }});
+  const view = projectModelView(result, { mode: 'exact_selection' });
+  const compact = compactReadResult(view);
+  assert.ok(compact.reasons.some(r => r.id === 'r-qa'), 'selected judgment reason is kept');
+  assert.ok(!compact.reasons.some(r => r.id === 'r-qb'), 'reduced peer reason is scoped out of compact exact_selection');
+  // Standalone non-asset restriction whose owner is not embedded stays in local_restrictions.
+  const synthetic = thaw(view);
+  synthetic.content.closure.push({
+    id: 'boundary:standalone-replacement',
+    role: 'boundary',
+    target: { kind: 'boundary', id: 'standalone-replacement' },
+    owner: { kind: 'exception', id: 'unembedded-exc' },
+    owner_judgment_id: 'qA',
+    activation: { kind: 'exception', exception_ref: { kind: 'exception', id: 'unembedded-exc' } },
+    value: { id: 'standalone-replacement', effect: 'limit', statement: 'Standalone conditional limit.' },
+  });
+  const withStandalone = compactReadResult(synthetic);
+  assert.equal(withStandalone.local_restrictions?.length, 1);
+  assert.equal(withStandalone.local_restrictions[0].value.id, 'standalone-replacement');
+  assert.equal(withStandalone.local_restrictions[0].activation.kind, 'exception');
+  // includeHandles: false strips handle_id strings from related_judgments and deferred_summary.
+  const modelOnly = compactReadResult(view, { includeHandles: false });
+  assert.ok(modelOnly.related_judgments.every(r => r.handle_id === undefined));
+  if (modelOnly.deferred_summary) {
+    assert.ok(modelOnly.deferred_summary.items.every(i => i.handle_id === undefined));
+  }
+});
+test('compact 1.2.0 RFC-0005 budgetStrategy degrade preserves Tier-0 safety floor and emits truncation_diagnostic', async () => {
+  const { result } = await readMembers({ edit: asset => {
+    asset.manifest.summary = 'Detailed asset summary for degradation tier testing. '.repeat(8).trim();
+    asset.payload.kernel.purpose = { kind: 'authored', statement: 'Authored purpose statement for degradation testing. '.repeat(6).trim() };
+    asset.payload.relationships.push(
+      { id: 'rel-support-qb', kind: { term: 'support' }, direction: 'directed',
+        participants: [{ judgment_ref: 'qB', role: { term: 'supporter' } }, { judgment_ref: 'qA', role: { term: 'claim' } }],
+        operator: { term: 'supports' }, effect: { term: 'offers_support' }, statement: 'qB supports qA with background reasoning.' },
+      { id: 'rel-conflict-qc', kind: { term: 'conflict' }, direction: 'undirected',
+        participants: [{ judgment_ref: 'qA', role: { term: 'side_a' } }, { judgment_ref: 'qC', role: { term: 'side_b' } }],
+        operator: { term: 'conflicts_with' }, effect: { term: 'preserves_disagreement' }, statement: 'qA conflicts with qC; must surface counterweight.' });
+    asset.payload.shared_declarations.push(
+      { id: 'sd-wv', kind: 'worldview', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'Test author worldview.' }, applies_to: { kind: 'asset' }, value: ['Worldview prose '.repeat(30).trim()] },
+      { id: 'sd-vo', kind: 'value_order', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'Test author values.' }, applies_to: { kind: 'asset' }, value: ['Safety before speed', 'Explicit consent before automation'] });
+    const qa = asset.payload.judgments.find(j => j.id === 'qA');
+    const applies_to = { kind: 'judgments', judgment_refs: ['qA'] };
+    asset.payload.conditions.push({ id: 'cond-stop', owner_ref: { kind: 'judgment', id: 'qA' }, expression: { kind: 'interpreted', statement: 'When harm exceeds stop-loss threshold.' } });
+    qa.boundaries = { state: 'provided', value: [{ id: 'b-qa', effect: 'limit', statement: 'Never bypass safety gate.', declared_by: qa.subject.actor_ids[0], applies_to, exception_refs: ['ex-qa'] }] };
+    qa.exceptions = { state: 'provided', value: [{ id: 'ex-qa', statement: 'Emergency stop-loss override.', boundary_ref: 'b-qa', applies_to, when: { kind: 'condition', id: 'cond-stop' }, effect: { kind: 'replace_limit', replacement: { id: 'b-qa-rep', effect: 'limit', statement: 'Only reversible containment actions.', declared_by: qa.subject.actor_ids[0], applies_to, exception_refs: [] } } }] };
+    qa.misuse = { state: 'provided', value: [{ id: 'm-qa', statement: 'Do not invoke without audit log.' }] };
+    asset.payload.reasons.push({ id: 'r-qa-long', role: 'support', judgment_ref: 'qA', statement: 'Long supporting rationale prose. '.repeat(25).trim(), component_refs: [] });
+    qa.reason_refs.push('r-qa-long');
+  }});
+  const view = projectModelView(result, { mode: 'exact_selection' });
+  const fullCompact = compactReadResult(view);
+  const fullBytes = Buffer.byteLength(JSON.stringify(fullCompact), 'utf8');
+  // Budget forcing degradation past Tier 5..2 into Tier 1 while still fitting Tier-0 safety floor.
+  let floorBytes;
+  assert.throws(
+    () => compactReadResult(view, { maxBytes: 100, budgetStrategy: 'degrade' }),
+    err => {
+      assert.equal(err.code, 'READ_BUDGET_INSUFFICIENT');
+      assert.equal(err.requiredBytes, fullBytes);
+      assert.ok(Number.isSafeInteger(err.floorBytes) && err.floorBytes > 100 && err.floorBytes < fullBytes);
+      assert.equal(err.truncation_diagnostic?.code, 'READ_COMPACT_DEGRADED');
+      assert.equal(err.truncation_diagnostic?.safety_floor_preserved, true);
+      floorBytes = err.floorBytes;
+      return true;
+    },
+  );
+  // Exact floor budget succeeds and preserves every Tier-0 safety constraint!
+  const degraded = compactReadResult(view, { maxBytes: floorBytes, budgetStrategy: 'degrade' });
+  const actualBytes = Buffer.byteLength(JSON.stringify(degraded), 'utf8');
+  assert.ok(actualBytes <= floorBytes, `degraded bytes ${actualBytes} must fit ${floorBytes}`);
+  assert.equal(degraded.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+  assert.equal(degraded.truncation_diagnostic.policy, 'rfc-0005-safety-first');
+  assert.equal(degraded.truncation_diagnostic.actual_bytes, actualBytes);
+  assert.equal(degraded.truncation_diagnostic.untruncated_bytes, fullBytes);
+  assert.equal(degraded.truncation_diagnostic.safety_floor_preserved, true);
+  assert.ok(degraded.truncation_diagnostic.tiers_applied.includes('tier2_support_and_complement_peers'));
+  // Tier-0 invariants preserved verbatim:
+  assert.equal(degraded.judgments[0].body.boundaries.value[0].id, 'b-qa');
+  assert.equal(degraded.judgments[0].body.exceptions.value[0].effect.replacement.id, 'b-qa-rep');
+  assert.equal(degraded.judgments[0].body.misuse.value[0].id, 'm-qa');
+  assert.ok(degraded.declarations.conditions.some(c => c.id === 'cond-stop'));
+  assert.ok(degraded.declarations.shared_declarations.some(sd => sd.kind === 'value_order'));
+  assert.ok(!degraded.declarations.shared_declarations.some(sd => sd.kind === 'worldview'), 'worldview dropped in Tier 1 while value_order preserved');
+  assert.ok(degraded.related_judgments.some(r => r.id === 'qC'), 'conflict brake peer qC preserved');
+  assert.ok(!degraded.related_judgments.some(r => r.id === 'qB'), 'support-only peer qB degraded in Tier 2');
+  assert.ok(degraded.relationships.some(r => r.kind.term === 'conflict'));
+  assert.ok(!degraded.relationships.some(r => r.kind.term === 'support'));
+});
+test('compact 1.2.0 preserves expanded revisions and supports focused target-only expand projection', async () => {
+  const { asset, admitted, host, result } = await readMembers({ edit: a => {
+    addMemberGraph(a);
+    a.payload.examples[0].adopted_judgments = [{ kind: 'local', judgment_id: 'qA' }];
+  }});
+  const exHandle = result.envelope.content.expansion_handles.find(h => h.target.kind === 'example');
+  assert.ok(exHandle);
+  const expEx = await readBrowser(admitted.snapshot, { ...F.candidate(tuple, asset, 'whole_asset', 'x', 8000000), mode: 'expand', selection: result.envelope.content.selected, handle: exHandle }, control, host.provider);
+  assert.equal(expEx.envelope.status, 'ready');
+  const expExView = projectModelView(expEx, { mode: 'expand' });
+  const fullExpCompact = compactReadResult(expExView);
+  const targetOnly = compactReadResult(expExView, { target: exHandle.target });
+  assert.deepEqual(targetOnly.expanded_target, exHandle.target);
+  assert.equal(targetOnly.examples.length, 1);
+  assert.equal(targetOnly.examples[0].id, exHandle.target.id);
+  assert.equal(targetOnly.judgments, undefined);
+  assert.equal(targetOnly.related_judgments, undefined);
+  assert.ok(Buffer.byteLength(JSON.stringify(targetOnly), 'utf8') < Buffer.byteLength(JSON.stringify(fullExpCompact), 'utf8'));
+  // Revision expansion via whole_asset handle preserves compact.revisions (previously dropped)
+  const whole = await readBrowser(admitted.snapshot, request(asset, 'whole_asset'), control, host.provider);
+  const revHandle = whole.envelope.content.expansion_handles.find(h => h.target.kind === 'revision');
+  assert.ok(revHandle);
+  const expRev = await readBrowser(admitted.snapshot, { ...F.candidate(tuple, asset, 'whole_asset', 'x', 8000000), mode: 'expand', selection: null, handle: revHandle }, control, host.provider);
+  assert.equal(expRev.envelope.status, 'ready');
+  const expRevView = projectModelView(expRev, { mode: 'expand' });
+  const revCompact = compactReadResult(expRevView);
+  assert.equal(revCompact.revisions?.length, 1);
+  assert.equal(revCompact.revisions[0].id, revHandle.target.id);
+  const revFocused = compactReadResult(expRevView, { target: revHandle.target });
+  assert.equal(revFocused.revisions?.length, 1);
+  assert.equal(revFocused.judgments, undefined);
+  // Display name normalization strips double revision:revision: prefix in deferred_summary
+  const wholeView = projectModelView(whole, { mode: 'whole_asset' });
+  for (const item of wholeView.content.deferred_summary?.items ?? []) {
+    assert.ok(!item.display_name.startsWith(`${item.kind}:${item.kind}:`), `no double prefix: ${item.display_name}`);
+  }
+});
+test('fingerprint.trust, enriched catalog orientation, and retained-plan equivalence/speed across 40-judgment graph', async () => {
+  const crypto = require('node:crypto');
+  const migration = req('@aikdna/kdna-core/source-migration-node');
+  const bn = req('@aikdna/kdna-core/sections-bytes-node');
+  const bb = req('@aikdna/kdna-core/sections-bytes-browser');
+  const rnCore = req('@aikdna/kdna-core/retained-sections-node');
+  const rbCore = req('@aikdna/kdna-core/retained-sections-browser');
+  const { buildCatalogOverview } = require('../src/util.js');
+  const nativeTuple = require(path.join(coreDir, 'src/public-contract/sections/contract.json')).module.versionTuple;
+  const { asset, bytes } = prepared('complex', a => {
+    a.manifest.creator = { id: a.payload.actors[0].id, name: 'Test Author', kind: 'person' };
+    a.manifest.license = { identifier: 'CC-BY-4.0', uri: 'https://creativecommons.org/licenses/by/4.0/' };
+    a.payload.shared_declarations.push({ id: 'sd-order', kind: 'value_order', subject: { actor_ids: [a.payload.actors[0].id], statement: 'Test author value order.' }, applies_to: { kind: 'asset' }, value: ['Integrity first', 'Clarity second'] });
+    const template = structuredClone(a.payload.judgments.find(j => j.id === 'qC'));
+    template.parent_ref = null;
+    for (let i = a.payload.judgments.length; i < 40; i++) {
+      const id = 'q' + String(i + 1).padStart(2, '0');
+      const j = structuredClone(template);
+      j.id = id;
+      j.focus = `Question ${i + 1}`;
+      j.result_contract = { ...structuredClone(j.result_contract), id: `out-${id}` };
+      j.result = { ...structuredClone(j.result), contract_ref: `out-${id}` };
+      j.method = { ...structuredClone(j.method), components: j.method.components.map((c, idx) => ({ ...c, id: `${id}-c${idx}` })) };
+      j.ports = []; j.inputs = []; j.content_uses = []; j.reason_refs = [];
+      a.payload.judgments.push(j);
+      a.payload.reading_order.push(id);
+    }
+    for (let i = 5; i < 35; i++) {
+      a.payload.relationships.push({
+        id: `rel-chain-${i}`, kind: { term: 'support' }, direction: 'directed',
+        participants: [{ judgment_ref: a.payload.judgments[i - 1].id, role: { term: 'supporter' } }, { judgment_ref: a.payload.judgments[i].id, role: { term: 'claim' } }],
+        operator: { term: 'supports' }, effect: { term: 'offers_support' }, statement: `Chain link ${i}`,
+      });
+    }
+  });
+  const expectedA = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  const migReq = migration.admitSourceMigrationRequest({
+    request_id: 'mig:perf40', tuple: structuredClone(nativeTuple), operation: 'migrate_public_source',
+    source_expected_A: expectedA, timeout_ms: 60000, signature_policy: { requireSignature: false, expectedPublicKeyHex: null },
+  });
+  const migrated = await migration.migratePublicSourceNode(bytes, migReq.request, migration.createNativeSourceMigrationAuthority(() => true));
+  const bytes06 = new Uint8Array(migrated.bytes);
+  const wholeCand = { request_id: 'admit:perf40', tuple: nativeTuple, budget_bytes: 8000000, mode: 'whole_asset', selection: null, handle: null };
+  const nodeAdmitted = await bn.admitSectionBytesNode(bytes06, req('@aikdna/kdna-core/sections-node').admitSectionRequest(wholeCand), bn.createNativeSectionByteReadAuthority(() => true));
+  const browserAdmitted = await bb.admitSectionBytesBrowser(bytes06, bb.admitBrowserSectionRequestJson(JSON.stringify(wholeCand)), bb.createNativeBrowserSectionReadAuthority(() => true));
+  const selCand = { request_id: 'sel:perf40', tuple: nativeTuple, budget_bytes: 8000000, mode: 'exact_selection', selection: { asset_id: asset.manifest.asset_id, asset_version: asset.manifest.version, judgment_ids: ['q10', 'q20', 'q30', 'q35', 'q39'] }, handle: null };
+  const t0 = Date.now();
+  const nodePrep = await rnCore.prepareRetainedSectionRead(nodeAdmitted.snapshot, rnCore.admitRetainedSectionRequest(selCand).request, rnCore.createRetainedSectionReadAuthority(() => true));
+  const browserPrep = await rbCore.prepareRetainedSectionRead(browserAdmitted.snapshot, rbCore.admitRetainedSectionRequestJson(JSON.stringify(selCand)).request, rbCore.createRetainedSectionReadAuthorityJson(() => true));
+  const elapsedMs = Date.now() - t0;
+  assert.equal(nodePrep.status, 'prepared');
+  assert.equal(browserPrep.status, 'prepared');
+  const nData = rnCore.inspectRetainedSectionPreparation(nodePrep.prepared);
+  const bData = rbCore.inspectRetainedSectionPreparation(browserPrep.prepared);
+  assert.deepEqual(nData.intent.projection_node_ids, bData.intent.projection_node_ids);
+  assert.deepEqual(nData.intent.issuable_handle_scopes, bData.intent.issuable_handle_scopes);
+  assert.ok(elapsedMs < 1500, `pre-indexed retained-plan should stay fast on 40-judgment 5-tuple (observed ${elapsedMs} ms)`);
+  // Enriched buildCatalogOverview exposes orientation while default stays closed-schema.
+  const view = req('@aikdna/kdna-core/sections-node').inspectWholeSectionSnapshot(nodeAdmitted.snapshot);
+  const decls = view.ir.nodes.filter(n => n.role === 'asset_declaration');
+  const sds = view.ir.nodes.filter(n => n.role === 'shared_declaration');
+  const revs = view.ir.nodes.filter(n => n.role === 'revision');
+  const closedOv = buildCatalogOverview({ asset: view.asset, asset_index: view.ir.asset_index, declarations: decls });
+  assert.equal(closedOv.summary, undefined);
+  const enrichedOv = buildCatalogOverview({ asset: view.asset, asset_index: view.ir.asset_index, declarations: decls, shared_declarations: sds, revisions: revs, enriched: true });
+  assert.equal(enrichedOv.creator.name, 'Test Author');
+  assert.equal(enrichedOv.license.identifier, 'CC-BY-4.0');
+  assert.deepEqual(enrichedOv.value_order, ['Integrity first', 'Clarity second']);
+  assert.equal(enrichedOv.history.coverage, asset.manifest.history.coverage);
+  assert.equal(enrichedOv.history.revision_count, revs.length);
+  assert.equal(enrichedOv.history.latest_revision?.id, revs[revs.length - 1]?.value?.id);
+  // Real retained catalog read preserves closed-schema catalog_overview while surfacing
+  // full orientation + trust through compactReadResult automatically.
+  const rnRead = req('@aikdna/kdna-read/retained-sections-node');
+  const catCand = { request_id: 'cat:perf40', tuple: nativeTuple, budget_bytes: 8000000, mode: 'catalog', selection: null, handle: null };
+  const catPrep = await rnCore.prepareRetainedSectionRead(nodeAdmitted.snapshot, rnCore.admitRetainedSectionRequest(catCand).request, rnCore.createRetainedSectionReadAuthority(() => true));
+  const catHost = rnRead.createTrustedHostReadProvider({
+    observe: ({ request: reqObj, preparation }) => ({
+      host_id: 'host:perf40', host_epoch: 'epoch:1', decision_id: 'dec:cat40',
+      operation_id: preparation.intent.operation_id, request_id: reqObj.request_id,
+      request_digest: preparation.request_digest, origin: preparation.origin,
+      intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+      scope: [...new Set([...preparation.intent.projection_node_ids, ...preparation.intent.descriptor_node_ids])].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
+      issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:perf40',
+    }),
+    deliver: () => true,
+  });
+  const catOut = await rnRead.readRetainedSection(catPrep.prepared, catHost);
+  assert.equal(catOut.envelope.status, 'catalog_only');
+  assert.equal(catOut.envelope.content.catalog_overview.creator, undefined, 'wire catalog_overview remains closed-schema');
+  const catCompact = compactReadResult(projectModelView(catOut, { mode: 'catalog' }));
+  assert.equal(catCompact.asset.creator?.name, 'Test Author');
+  assert.equal(catCompact.asset.license?.identifier, 'CC-BY-4.0');
+  assert.deepEqual(catCompact.value_order, ['Integrity first', 'Clarity second']);
+  assert.equal(catCompact.trust?.action_authorization, 'not_evaluated');
+  assert.equal(catCompact.trust?.signature_status, 'absent');
 });

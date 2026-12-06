@@ -316,3 +316,51 @@ test('browser retained section route enforces exact origin-to-request tuple equa
   const mixedAdmitted = C.admitProtectedPayloadRequestJson(JSON.stringify({ request_id: 'req:mixed06', tuple: mixed06, budget_bytes: 1000000, mode: 'catalog', selection: null, handle: null }));
   assert.equal(mixedAdmitted.envelope.diagnostics[0].code, 'READ_MIXED_VERSION_TUPLE');
 });
+test('protected browser exact_selection reduces non-selected closure peers behind expansion handles matching unprotected Read parity', async () => {
+  const { projectModelView } = req('@aikdna/kdna-read');
+  const a = asset();
+  a.payload.actors = [{ id: 'actor:peer-test', kind: 'person', name: 'Synthetic Author' }];
+  const j0 = a.payload.judgments[0], j1 = a.payload.judgments[1];
+  j1.subject = { actor_ids: ['actor:peer-test'], statement: j1.subject.statement };
+  j1.boundaries = { state: 'provided', value: [{ id: 'b-j1-peer', effect: 'limit', statement: 'Peer boundary preserved in reduced view.', declared_by: 'actor:peer-test', applies_to: { kind: 'judgments', judgment_refs: [j1.id] }, exception_refs: [] }] };
+  a.payload.relationships = [{
+    id: 'rel-qualify-j1', kind: { term: 'qualify' }, direction: 'directed',
+    participants: [{ judgment_ref: j1.id, role: { term: 'qualifier' } }, { judgment_ref: j0.id, role: { term: 'qualified' } }],
+    operator: { term: 'qualifies' }, effect: { term: 'limits_interpretation' },
+    statement: 'j1 qualifies j0.',
+  }];
+  const source = F.encode(a, req), password = Buffer.from('synthetic-peer-parity');
+  const produced = await core.protectSourceBytes(source, { kind: 'password', asset_uid: a.manifest.asset_uid,
+    entitlement: { profile: 'password' }, slots: [{ slot: 'primary', kdf_profile: 'scrypt-sha256' }], checksums: true, signature: 'none' },
+  { passwords: [{ slot: 'primary', password }] });
+  assert.equal(produced.status, 'produced');
+  const entries = require(path.join(coreDir, 'src/public-contract/container.js')).parseContainer(produced.bytes);
+  const manifest = JSON.parse(Buffer.from(entries['kdna.json']));
+  const envelope = require(path.join(coreDir, 'src/public-contract/protection-envelope-codec.js')).decodeEnvelope(entries['payload.kdnab']);
+  const plaintext = crypto.decryptPassword(envelope, { kind: 'password', password, slotIndex: 0 }, manifest);
+  const original = await B.admitProtectedBrowser({ bytes: produced.bytes, plaintextPayload: plaintext, observation }, { kind: 'local', clock: () => 1000 });
+  assert.equal(original.status, 'accepted', JSON.stringify(original));
+  const authority = C.createProtectedPayloadReadAuthorityJson(() => true);
+  const admitted = C.admitProtectedPayloadRequestJson(request('exact_selection', { asset_id: a.manifest.asset_id, asset_version: a.manifest.version, judgment_ids: [j0.id] }));
+  const start = await C.admitProtectedSectionBrowser(original.snapshot, admitted.request, authority);
+  assert.equal(start.status, 'accepted', JSON.stringify(start));
+  const full = { ...start, authority }, { host } = hostFor(full);
+  const out = await read(full, host);
+  assert.equal(out.result.envelope.status, 'ready', JSON.stringify(out));
+  const peerDescriptor = out.result.envelope.content.asset_index.find(d => d.target.kind === 'judgment' && d.target.id === j1.id);
+  assert.equal(peerDescriptor?.body_delivery, 'deferred', 'non-selected closure peer must be marked deferred for model-view reduction');
+  assert.equal(typeof peerDescriptor?.handle_id, 'string');
+  const body = projectModelView(out.result, { mode: 'exact_selection' });
+  const reducedPeer = body.content.closure.find(e => e.role === 'judgment' && e.target.id === j1.id);
+  assert.equal(reducedPeer?.state, 'reduced');
+  assert.equal(reducedPeer.handle_id, peerDescriptor.handle_id);
+  assert.equal(reducedPeer.value.boundaries.value[0].id, 'b-j1-peer');
+  assert.equal(Object.hasOwn(reducedPeer.value, 'method'), false);
+  const peerHandle = out.result.envelope.content.expansion_handles.find(h => h.handle_id === peerDescriptor.handle_id);
+  assert.ok(peerHandle);
+  const expReq = C.bindProtectedPayloadRequest(start.operation, request('expand', peerHandle.anchor.selection, peerHandle));
+  const expOut = await read(full, host, expReq.request);
+  assert.equal(expOut.result.envelope.status, 'ready', JSON.stringify(expOut));
+  assert.ok(expOut.result.envelope.content.closure.some(e => e.role === 'judgment' && e.target.id === j1.id && e.value.method));
+  C.disposeProtectedSectionOperation(start.operation);
+});

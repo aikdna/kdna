@@ -1,14 +1,19 @@
 'use strict';
 const {selectedContext}=require('./selected-context.generated.js');
 const {assetCapability,folded}=require('./project.js');
-const {clone,jcs,assessment,buildCatalogOverview}=require('./util.js');
+const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation}=require('./util.js');
 function project(record) {
   const {view,request,plan}=record, ir=view.ir;
   if (request.mode==='catalog') {
     const catalog=clone(ir?.catalog??view.catalog), asset_index=clone(ir?.asset_index??view.asset_index);
     const declarations=Array.isArray(ir?.nodes)?ir.nodes.filter(n=>n.role==='asset_declaration'):null;
+    const shared_declarations=Array.isArray(ir?.nodes)?ir.nodes.filter(n=>n.role==='shared_declaration'):null;
+    const revisions=Array.isArray(ir?.nodes)?ir.nodes.filter(n=>n.role==='revision'):null;
     const catalog_overview=buildCatalogOverview({asset:view.asset,asset_index,declarations});
-    return {content:{catalog,asset_index,...(catalog_overview?{catalog_overview}:{})},omissions:[],diagnostics:[],assessment:assessment()};
+    const content={catalog,asset_index,...(catalog_overview?{catalog_overview}:{})};
+    const orientation=extractAssetOrientationFields({assetDecl:declarations?.[0]??null,asset_index,shared_declarations,revisions});
+    if(Object.keys(orientation).length)setCatalogOrientation(content,freeze(orientation));
+    return {content,omissions:[],diagnostics:[],assessment:assessment()};
   }
   const selected=request.mode==='exact_selection'||request.mode==='expand';
   const scoped=selected?selectedContext(ir,plan.node_ids):null;
