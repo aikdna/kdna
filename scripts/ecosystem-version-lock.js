@@ -39,11 +39,6 @@ const EXPECTED_BINDINGS = Object.freeze(
     ['kdna-skills', 'mcp-server/package.json', 'dependencies', '@aikdna/kdna-cli'],
     ['kdna-skills', 'mcp-server/package.json', 'dependencies', '@aikdna/kdna-core'],
     ['kdna-skills', 'mcp-server/package.json', 'dependencies', '@aikdna/kdna-read'],
-    ['kdna-studio-cli', 'package.json', 'dependencies', '@aikdna/kdna-core'],
-    ['kdna-studio-cli', 'package.json', 'dependencies', '@aikdna/kdna-read'],
-    ['kdna-studio-cli', 'package.json', 'dependencies', '@aikdna/kdna-studio-core'],
-    ['kdna-studio-core', 'package.json', 'dependencies', '@aikdna/kdna-core'],
-    ['kdna-studio-core', 'package.json', 'dependencies', '@aikdna/kdna-read'],
   ].map(([repository, manifest, section, packageName]) => ({
     repository,
     manifest,

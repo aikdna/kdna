@@ -240,7 +240,7 @@
     },
     {
       "repository": "aikdna/kdna-studio-core",
-      "local_path": "../kdna-studio-core",
+      "local_path": null,
       "source_commit": "ea2840ad4e7fb96c3225c7d1f6b1e9305debfa4c",
       "conformance_commit": null,
       "component_version": null,
@@ -275,7 +275,7 @@
     },
     {
       "repository": "aikdna/kdna-studio-cli",
-      "local_path": "../kdna-studio-cli",
+      "local_path": null,
       "source_commit": "7df78cf49a45ad0e4df31bb81ae6e7bd941b14d9",
       "conformance_commit": null,
       "component_version": null,
@@ -310,7 +310,7 @@
     },
     {
       "repository": "aikdna/kdna-core-swift",
-      "local_path": "../kdna-core-swift",
+      "local_path": null,
       "source_commit": "c1f8495db5e5c094458ff62c295e28cd760fb166",
       "conformance_commit": null,
       "release_tag": "v0.21.0",
@@ -330,7 +330,7 @@
     },
     {
       "repository": "aikdna/kdna-app-shared",
-      "local_path": "../kdna-app-shared",
+      "local_path": null,
       "source_commit": "017e759efb448bf99b3384ccafa7f25172169ebb",
       "conformance_commit": null,
       "release_tag": "0.5.0",
@@ -350,7 +350,7 @@
     },
     {
       "repository": "aikdna/kdna-studio-swift",
-      "local_path": "../kdna-studio-swift",
+      "local_path": null,
       "source_commit": "c784a1262b2481ba4504548feac2bb782f5d70e5",
       "conformance_commit": null,
       "release_tag": "0.4.0",
