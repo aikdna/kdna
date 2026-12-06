@@ -43,6 +43,9 @@ on:
     - cron: '0 9 * * *'  # Daily 09:00 UTC
   workflow_dispatch:        # Manual trigger
 
+permissions:
+  contents: read
+
 jobs:
   drift-check:
     runs-on: ubuntu-latest

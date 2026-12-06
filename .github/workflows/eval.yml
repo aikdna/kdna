@@ -8,6 +8,9 @@ on:
     branches: [main]
     paths: ['.github/workflows/eval.yml', 'conformance/**', 'examples/**', 'packages/**', 'schema/**', 'scripts/**']
 
+permissions:
+  contents: read
+
 jobs:
   eval:
     runs-on: ubuntu-latest

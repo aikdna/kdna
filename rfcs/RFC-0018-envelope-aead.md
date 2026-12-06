@@ -60,9 +60,11 @@ KDNA needs a single canonical envelope profile that:
 
 The protocol must support both:
 
-- a **universal default** that works on every platform
-  (scrypt-sha256, available in Node.js's `crypto` and
-  Apple's CommonCrypto),
+- a **universal default** that works across platforms
+  (`scrypt-sha256`, built into Node.js's `crypto` and
+  implementable via standard audited `scrypt` libraries on
+  platforms such as Apple/Swift where CommonCrypto provides
+  PBKDF2 rather than `scrypt`),
 - a **stronger opt-in** for creators who want Argon2id's
   memory-hardness guarantees (argon2id, available in
   Node.js via `@noble/hashes/argon2.js` and in browsers via

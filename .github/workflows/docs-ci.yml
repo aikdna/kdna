@@ -27,6 +27,9 @@ on:
       - 'schema/ecosystem-manifest.schema.json'
       - '.github/workflows/docs-ci.yml'
 
+permissions:
+  contents: read
+
 jobs:
   docs-check:
     runs-on: ubuntu-latest

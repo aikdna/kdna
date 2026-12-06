@@ -3,6 +3,8 @@ name: DCO
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -20,8 +22,23 @@ jobs:
         with:
           node-version: '22.23.1'
           check-latest: false
-      - name: Verify every pull request commit
+      - name: Verify every new commit (DCO and email hygiene)
         env:
-          DCO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          DCO_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/check-dco.cjs "$DCO_BASE_SHA" "$DCO_HEAD_SHA"
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE_SHA="$PR_BASE_SHA"
+            HEAD_SHA="$PR_HEAD_SHA"
+          else
+            HEAD_SHA="$PUSH_HEAD_SHA"
+            if [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git merge-base --is-ancestor "$PUSH_BEFORE_SHA" "$HEAD_SHA" 2>/dev/null; then
+              BASE_SHA="$PUSH_BEFORE_SHA"
+            else
+              BASE_SHA="$(git rev-parse "${HEAD_SHA}^")"
+            fi
+          fi
+          node scripts/check-dco.cjs "$BASE_SHA" "$HEAD_SHA"

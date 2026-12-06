@@ -18,11 +18,11 @@ We actively support the latest release for security updates.
 
 | Component | Supported Versions |
 |-----------|-------------------|
-| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.14` / `0.13.8`, Container `0.6.0` & `0.5.0`) |
+| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.15` / `0.13.9`, Container `0.6.0` & `0.5.0`) |
 | Official CLI (`@aikdna/kdna-cli`) | Latest minor release (`0.47.x`, Container `0.6.0`) |
 | Official MCP Server (`@aikdna/kdna-mcp-server`) | Latest minor release (`0.8.x`, Container `0.6.0`) |
 | Legacy Studio CLI / Core (`@aikdna/kdna-studio-cli`, `@aikdna/kdna-studio-core`) | Archived Container `0.5.0` compatibility line (`0.14.0` / `4.1.0`; no new features) |
-| Public reference works (`aikdna/kdna-assets`) | *KDNA Whitepaper* `v1.0.2` (`kdna-whitepaper-1.0.2.{en,zh-CN}.kdna`, Container `0.6.0`) |
+| Public reference works (`aikdna/kdna-assets`) | *AIKDNA Whitepaper* `2.1.0` (`kdna-whitepaper-2.1.0.{en,zh-CN}.kdna`, Container `0.6.0`) |
 
 Older versions may receive critical security patches on a case-by-case basis.
 
@@ -41,8 +41,8 @@ Install official KDNA software only from these coordinates:
   in-repo `python-sdk` `0.8.0rc2` source candidate) targets the **retired
   historical Container `0.1.0` / Runtime Capsule line** (`kdna.json` +
   `payload.cbor` + `checksums.sha256`) and **cannot** create, validate, or
-  read current **Container `0.6.0`** `.kdna` works (such as *KDNA Whitepaper*
-  `v1.0.2`). For all Container `0.6.0` workflows, use the official Node.js
+  read current **Container `0.6.0`** `.kdna` works (such as *AIKDNA Whitepaper*
+  `2.1.0`). For all Container `0.6.0` workflows, use the official Node.js
   packages on npm (`@aikdna/kdna-cli`, `@aikdna/kdna-core`, `@aikdna/kdna-read`).
 
 If you find a package that impersonates these names or coordinates, please
