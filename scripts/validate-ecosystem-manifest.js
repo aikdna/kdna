@@ -331,6 +331,9 @@ function assertPackage(component, packageRecord, root) {
 
   const filePath = resolvedRecordPath(component, root, packageRecord.package_json, 'package_json');
   if (!filePath || !fs.existsSync(filePath)) {
+    if (component.local_path === null && component.lifecycle === 'Legacy') {
+      return;
+    }
     if (
       liveLifecycle.has(component.lifecycle) ||
       publishableReleaseStatuses.has(packageRecord.release_status)

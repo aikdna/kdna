@@ -30,12 +30,16 @@ const publishedVersions = publishedReleaseVersions(releaseCoordinates);
 // Registry checks use the public release coordinates. Source and compatibility
 // checks use the accepted manifest and its historical root package evidence.
 const PACKAGES = publishableSourcePackages(manifest).map(({ component, packageRecord }) => {
-  const componentRoot = path.resolve(__dirname, '..', component.local_path || '.');
+  const componentRoot = component.local_path
+    ? path.resolve(__dirname, '..', component.local_path)
+    : null;
   return {
-    repo: path.relative(
-      REPOS_ROOT,
-      path.dirname(path.join(componentRoot, packageRecord.package_json)),
-    ),
+    repo: componentRoot
+      ? path.relative(
+          REPOS_ROOT,
+          path.dirname(path.join(componentRoot, packageRecord.package_json)),
+        )
+      : null,
     component,
     packageRecord,
     pkg: packageRecord.npm_package,
@@ -61,8 +65,8 @@ for (const {
   component,
   packageRecord,
 } of PACKAGES) {
-  const repoPath = path.join(REPOS_ROOT, repo);
-  const pkgJsonPath = path.join(repoPath, 'package.json');
+  const repoPath = repo ? path.join(REPOS_ROOT, repo) : null;
+  const pkgJsonPath = repoPath ? path.join(repoPath, 'package.json') : null;
 
   let repoVersion = null;
   const historicalRoot = component.repository === 'aikdna/kdna' && component.local_path === '.';
@@ -79,7 +83,7 @@ for (const {
       check(`${pkg}: historical root package evidence`, false, error.message);
       continue;
     }
-  } else if (fs.existsSync(pkgJsonPath)) {
+  } else if (pkgJsonPath && fs.existsSync(pkgJsonPath)) {
     repoVersion = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8')).version;
   }
 
@@ -127,7 +131,7 @@ for (const {
   // Pre-publish narrative gate: the in-package README and its Chinese mirror
   // must not advertise a different "latest" version than the one being
   // published. A stale "latest is X" claim misleads installers.
-  if (!candidate) {
+  if (!candidate && repoPath) {
     for (const readmeName of ['README.md', 'README.zh.md']) {
       const readmePath = path.join(repoPath, readmeName);
       if (!fs.existsSync(readmePath)) continue;
