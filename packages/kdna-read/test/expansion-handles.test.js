@@ -102,3 +102,36 @@ test('a resolved handle expands through the reader, which still checks it fully'
   assert.equal(reply.envelope.status,'ready');
   assert.ok(reply.envelope.content.closure.some(e=>e.target.id==='qC'),'the expansion returns the member');
 });
+test('artifact_digest disambiguates handles across editions sharing identical asset_id and asset_version',async()=>{
+  const {result}=await readWithMembers();
+  const handles=collectExpansionHandles(result);
+  const handle=result.envelope.content.expansion_handles[0];
+  const ok=resolveExpansionHandle(handles,handle.handle_id,{
+    asset_id:handle.asset_id,
+    asset_version:handle.asset_version,
+    artifact_digest:handle.A,
+  });
+  assert.equal(ok.status,'ready');
+  const wrongEdition=resolveExpansionHandle(handles,handle.handle_id,{
+    asset_id:handle.asset_id,
+    asset_version:handle.asset_version,
+    artifact_digest:'sha256:'+'f'.repeat(64),
+  });
+  assert.equal(wrongEdition.status,'unavailable');
+  assert.equal(wrongEdition.code,'READ_HANDLE_ASSET_MISMATCH');
+  // Retained handles validate against origin.verification_digest when artifact_digest is supplied.
+  const retainedMap=new Map();
+  const retainedHandle={
+    binding_kind:'retained_section_snapshot',handle_id:'retained-handle:ed-a',
+    asset:{asset_id:'asset:bilingual',asset_version:'2.1.0',judgment_version:'2.1.0'},
+    tuple,
+    origin:{snapshot_id:'section-snapshot:ed-a',kind:'whole',capture_id:'cap:a',
+      admission_request_digest:'sha256:'+'1'.repeat(64),verification_digest:'sha256:'+'a'.repeat(64),
+      checked_sections_digest:'sha256:'+'2'.repeat(64)},
+    anchor:{kind:'asset'},target:{kind:'judgment',id:'qA'},scope:['judgment:a'],
+    issued_at:1000,expires_at:1900,host_id:'host:ed',host_epoch:'epoch:1',
+  };
+  collectExpansionHandles({envelope:{content:{expansion_handles:[retainedHandle]}}},retainedMap);
+  assert.equal(resolveExpansionHandle(retainedMap,'retained-handle:ed-a',{asset_id:'asset:bilingual',asset_version:'2.1.0',artifact_digest:'sha256:'+'a'.repeat(64)}).status,'ready');
+  assert.equal(resolveExpansionHandle(retainedMap,'retained-handle:ed-a',{asset_id:'asset:bilingual',asset_version:'2.1.0',artifact_digest:'sha256:'+'b'.repeat(64)}).code,'READ_HANDLE_ASSET_MISMATCH');
+});

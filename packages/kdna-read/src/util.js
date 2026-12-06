@@ -77,7 +77,98 @@ function extractReadingSections(extensions){
  }
  return sections.length?sections:null;
 }
-function buildCatalogOverview({asset,asset_index,declarations}={}){
+function normalizeDeferredDisplayName(kind,id,displayName){
+ if(!nonEmptyText(displayName))return nonEmptyText(kind)&&nonEmptyText(id)?(id.startsWith(kind+':')?id:kind+':'+id):displayName;
+ if(nonEmptyText(kind)&&displayName.startsWith(kind+':'+kind+':'))return displayName.slice(kind.length+1);
+ return displayName;
+}
+function extractTrustSummary(envelope){
+ if(!envelope||typeof envelope!=='object')return null;
+ const out={};
+ if(envelope.states&&typeof envelope.states==='object'){
+  if(nonEmptyText(envelope.states.action_authorization))out.action_authorization=envelope.states.action_authorization;
+  if(nonEmptyText(envelope.states.confirmation))out.confirmation=envelope.states.confirmation;
+ }
+ const ver=envelope.verification;
+ if(ver&&typeof ver==='object'){
+  const originVer=ver.origin_verification&&typeof ver.origin_verification==='object'?ver.origin_verification:ver;
+  const sig=originVer.signature_integrity?.status;
+  const chk=originVer.checksum_integrity?.status;
+  const sem=originVer.semantic_status;
+  if(nonEmptyText(sig))out.signature_status=sig;
+  if(nonEmptyText(chk))out.checksum_status=chk;
+  if(nonEmptyText(sem))out.semantic_status=sem;
+ }
+ return Object.keys(out).length?out:null;
+}
+function extractAssetOrientationFields({assetDecl,asset_index,shared_declarations,revisions}={}){
+ const out={};
+ const v=assetDecl&&typeof assetDecl==='object'?(assetDecl.role==='asset_declaration'?assetDecl.value:assetDecl):null;
+ if(v&&typeof v==='object'){
+  if(nonEmptyText(v.asset_uid))out.asset_uid=v.asset_uid;
+  if(nonEmptyText(v.summary))out.summary=v.summary;
+  const purpose=v.kernel?.purpose?.statement;
+  if(nonEmptyText(purpose))out.purpose=purpose;
+  const scopeStmt=v.scope?.statement;
+  if(nonEmptyText(scopeStmt))out.scope=scopeStmt;
+  if(Array.isArray(v.languages)){
+   const langs=v.languages.filter(l=>nonEmptyText(l));
+   if(langs.length)out.languages=langs;
+  }
+  if(v.creator&&typeof v.creator==='object'){
+   const creator={};
+   if(nonEmptyText(v.creator.id))creator.id=v.creator.id;
+   if(nonEmptyText(v.creator.name))creator.name=v.creator.name;
+   if(nonEmptyText(v.creator.kind))creator.kind=v.creator.kind;
+   if(Object.keys(creator).length)out.creator=creator;
+  }
+  if(v.license&&typeof v.license==='object'){
+   const lic={};
+   if(nonEmptyText(v.license.identifier))lic.identifier=v.license.identifier;
+   if(nonEmptyText(v.license.uri))lic.uri=v.license.uri;
+   if(Object.keys(lic).length)out.license=lic;
+  }
+  if(nonEmptyText(v.created_at))out.created_at=v.created_at;
+  if(nonEmptyText(v.updated_at))out.updated_at=v.updated_at;
+  if(v.history&&typeof v.history==='object'){
+   const history={};
+   if(nonEmptyText(v.history.coverage))history.coverage=v.history.coverage;
+   if(nonEmptyText(v.history.statement))history.statement=v.history.statement;
+   let revCount=0;
+   if(Array.isArray(asset_index)){
+    for(const row of asset_index)if(row?.target?.kind==='revision')revCount++;
+   }else if(Array.isArray(revisions)){
+    revCount=revisions.length;
+   }
+   if(revCount>0)history.revision_count=revCount;
+   if(Array.isArray(revisions)&&revisions.length){
+    const last=revisions[revisions.length-1];
+    const rv=last?.role==='revision'?last.value:last;
+    if(rv&&typeof rv==='object'){
+     const latest={};
+     if(nonEmptyText(rv.id))latest.id=rv.id;
+     if(nonEmptyText(rv.version))latest.version=rv.version;
+     if(nonEmptyText(rv.at))latest.at=rv.at;
+     if(nonEmptyText(rv.summary))latest.summary=rv.summary;
+     if(Object.keys(latest).length)history.latest_revision=latest;
+    }
+   }
+   if(Object.keys(history).length)out.history=history;
+  }
+ }
+ if(Array.isArray(shared_declarations)&&shared_declarations.length){
+  const order=[];
+  for(const item of shared_declarations){
+   const sd=item?.role==='shared_declaration'?item.value:item;
+   if(sd&&sd.kind==='value_order'&&sd.applies_to?.kind==='asset'&&Array.isArray(sd.value)){
+    for(const entry of sd.value)if(nonEmptyText(entry))order.push(entry);
+   }
+  }
+  if(order.length)out.value_order=order;
+ }
+ return out;
+}
+function buildCatalogOverview({asset,asset_index,declarations,shared_declarations,revisions,enriched=false}={}){
  const assetDecl=Array.isArray(declarations)?declarations.find(n=>n&&n.role==='asset_declaration'&&n.value&&typeof n.value==='object'):null;
  const assetEntry=Array.isArray(asset_index)?asset_index.find(d=>d?.target?.kind==='asset'):null;
  const title=nonEmptyText(assetDecl?.value?.title)?assetDecl.value.title:nonEmptyText(assetEntry?.display_name)?assetEntry.display_name:nonEmptyText(asset?.asset_id)?asset.asset_id:null;
@@ -86,17 +177,27 @@ function buildCatalogOverview({asset,asset_index,declarations}={}){
  const hqRaw=assetDecl?.value?.declarations?.highest_question;
  const highest_question=nonEmptyText(hqRaw)?hqRaw:hqRaw&&typeof hqRaw==='object'&&hqRaw.state==='provided'&&nonEmptyText(hqRaw.value)?hqRaw.value:null;
  const sections=extractReadingSections(assetDecl?.value?.extensions);
- let examples=0,revisions=0;
+ let examples=0,revisionsCount=0;
  if(Array.isArray(asset_index)){
   for(const row of asset_index){
    if(row?.target?.kind==='example')examples++;
-   else if(row?.target?.kind==='revision')revisions++;
+   else if(row?.target?.kind==='revision')revisionsCount++;
   }
  }
  const out={title,display_name:title,version};
  if(highest_question)out.highest_question=highest_question;
  if(sections)out.sections=sections;
- out.deferred_counts={total:examples+revisions,examples,revisions};
+ out.deferred_counts={total:examples+revisionsCount,examples,revisions:revisionsCount};
+ if(enriched){
+  Object.assign(out,extractAssetOrientationFields({assetDecl,asset_index,shared_declarations,revisions}));
+ }
  return out;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections};
+const catalogOrientations=new WeakMap();
+function setCatalogOrientation(target,orientation){
+ if(target&&typeof target==='object'&&orientation&&typeof orientation==='object')catalogOrientations.set(target,orientation);
+}
+function getCatalogOrientation(target){
+ return target&&typeof target==='object'?catalogOrientations.get(target)??null:null;
+}
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation};

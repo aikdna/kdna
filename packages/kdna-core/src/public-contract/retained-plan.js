@@ -30,12 +30,23 @@ function plan(request, view) {
   const anchor = request.selection === null ? {kind:'asset'} : {kind:'selection_set',selection:request.selection};
   const seeds = [asset.id];
   if (request.selection) for (const id of request.selection.judgment_ids) seeds.push(ir.catalog.find(x=>x.judgment_id===id).node_ref);
+  const mandatoryOut = new Map();
+  for (const edge of ir.references) {
+    if (!edge.mandatory) continue;
+    let list = mandatoryOut.get(edge.source_node);
+    if (!list) mandatoryOut.set(edge.source_node, list = []);
+    list.push(edge.target_node);
+  }
   function closure(input) {
     const found = new Set(input), queue = [...input];
-    for (let i=0;i<queue.length;i++) for (const edge of ir.references) {
-      if (edge.mandatory && edge.source_node===queue[i] && !found.has(edge.target_node)) {
-        need(nodes.has(edge.target_node), 'READ_PROJECTION_INVALID');
-        found.add(edge.target_node); queue.push(edge.target_node);
+    for (let i=0;i<queue.length;i++) {
+      const nexts = mandatoryOut.get(queue[i]);
+      if (!nexts) continue;
+      for (const target of nexts) {
+        if (!found.has(target)) {
+          need(nodes.has(target), 'READ_PROJECTION_INVALID');
+          found.add(target); queue.push(target);
+        }
       }
     }
     return ir.nodes.filter(n=>found.has(n.id)).map(n=>n.id);
