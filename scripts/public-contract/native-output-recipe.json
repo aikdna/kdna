@@ -1,7 +1,7 @@
 {
   "format": "kdna.native-output-recipe/1",
   "source": "specs/public-semantic-source.json",
-  "input_sha256": "7b23ce2bf1e0cb8aac70118ba018afd8e203f7f2d7fabb47ea07fc1ac4b9ca9d",
+  "input_sha256": "fca1bba4f0b161b3ca28a8ace1258d84ff14f17c27775cb9da237f693185edd8",
   "base_type_order": [
     "StaticPolicyCandidate",
     "StaticPolicyEntry",
@@ -2499,7 +2499,7 @@
     {
       "pointer": "/representation_candidate",
       "output": "packages/kdna-core/src/public-contract/sections/contract.json",
-      "input_digest": "sha256:8b50aa88865dd1183f8bf1453e031e3bebf85277d2f15a53c2f3f9c7f9b9e919",
+      "input_digest": "sha256:d5b37999a19607c1d2f636ce05b9f566ee3148ffdcf9defe8e2e9d682c9c2be3",
       "operations": [
         {
           "action": "replace",
@@ -2759,7 +2759,7 @@
         {
           "action": "delete",
           "pointer": "/a15_protection/browser_adapter",
-          "expected_before_sha256": "sha256:b356d5281b1ba8095bfcfec7280be838dc6d1324fe715c331fc2ce5965d9a3c5"
+          "expected_before_sha256": "sha256:8fcb67613684757b65db4ec603e81f21add3fe01da21549fa6da7d7db8aa0a0e"
         }
       ],
       "output_digest": "sha256:38373dc9112c9701cb20d4df23ab9d10e0e47d7ffb0859bf8205f346d0b81fed",
@@ -3131,9 +3131,9 @@
     {
       "pointer": "/representation_candidate/a15_protection/browser_adapter",
       "output": "packages/kdna-core/src/public-contract/protected-browser-contract/contract.json",
-      "input_digest": "sha256:b356d5281b1ba8095bfcfec7280be838dc6d1324fe715c331fc2ce5965d9a3c5",
+      "input_digest": "sha256:8fcb67613684757b65db4ec603e81f21add3fe01da21549fa6da7d7db8aa0a0e",
       "operations": [],
-      "output_digest": "sha256:b356d5281b1ba8095bfcfec7280be838dc6d1324fe715c331fc2ce5965d9a3c5",
+      "output_digest": "sha256:8fcb67613684757b65db4ec603e81f21add3fe01da21549fa6da7d7db8aa0a0e",
       "historical_original_source": {
         "scope": "new_browser_adapter_has_no_historical_original_contract",
         "coordinate": "urn:kdna:source:browser-protected-adapter"
@@ -3164,15 +3164,15 @@
     },
     {
       "pointer": "/protected_source",
-      "digest": "sha256:f2914edbf831fd51f04c96f4996e2f5ab8393057beaf1fc2628f26d4f4f914c6"
+      "digest": "sha256:fe22f7e711237f766b5f8ec81b323fcfe99fd0d8512d24206f377b602628713e"
     },
     {
       "pointer": "/protection_admission",
-      "digest": "sha256:b109d5384a6b8723e0f89c78cabccf5be9f61c7cec03224f4caca029e4207da0"
+      "digest": "sha256:73c3cbe89b8824ef6708fab789c686ac831818c57ee9e4ac28800fe84bbda4cb"
     },
     {
       "pointer": "/external_grant_issuer",
-      "digest": "sha256:9e81bc7129a12fdb0277a60cef71bb70cab111c42c24be15dd1f1e087b78e21d"
+      "digest": "sha256:77cf7d3dd127691a107a31d52e15ab1f707136d78c96f3d415e27cec4d37bc92"
     }
   ],
   "base_json_projections": [

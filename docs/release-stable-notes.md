@@ -4,6 +4,22 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.14
+
+- Replaces linear reference scans with pre-indexed mandatory adjacency maps in
+  Node and browser retained-plan closure resolution while preserving identical
+  canonical bytes. Pairs with exact Read `0.13.8`.
+
+## Read 0.13.8
+
+- Upgrades compact model projection (`kdna.read.compact/1.2.0`) with lossless
+  deduplication, scoped peer attachments, orientation/trust metadata, target-only
+  expand mode, and opt-in RFC-0005 safety-floor degradation (`budgetStrategy:
+  'degrade'`).
+- Restores `reducibleMember` parity for password-protected browser reads, fixes
+  `revision` node projection, and adds optional `artifact_digest` handle
+  disambiguation across multi-edition assets sharing `(asset_id, version)`.
+
 ## Core 0.37.13
 
 - Keeps historical cross-asset replacement coordinates in retained section

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.37.14 (2026-12-06)
+
+- Pre-indexes mandatory reference adjacency maps in retained closure planning
+  (Node and browser paths) to avoid quadratic scans while preserving identical
+  canonical bytes. Pairs with exact Read `0.13.8`.
+
 ## 0.37.13 (2026-12-04)
 
 - Preserves cross-asset replacement coordinates in historical judgment relations.
