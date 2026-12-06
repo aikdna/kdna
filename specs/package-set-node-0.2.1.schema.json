@@ -376,7 +376,7 @@
           "type": "array"
         },
         "core_version": {
-          "const": "0.37.13",
+          "const": "0.37.14",
           "type": "string"
         },
         "definition_digest": {
@@ -406,7 +406,7 @@
           "type": "array"
         },
         "read_version": {
-          "const": "0.13.7",
+          "const": "0.13.8",
           "type": "string"
         }
       },
