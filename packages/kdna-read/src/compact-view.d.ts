@@ -1,6 +1,7 @@
 import type { ModelViewBody, ModelViewCatalogSection, ModelViewDeferredSummary } from './index.js';
 
 export declare const COMPACT_READ_CONTRACT: 'kdna.read.compact/1.2.0';
+export declare const OVERVIEW_READ_CONTRACT: 'kdna.read.overview/1.0.0';
 export type CompactBudgetStrategy = 'reject' | 'degrade';
 export interface CompactTargetSelector {
   readonly kind: string;
@@ -90,6 +91,7 @@ export interface CompactReadView {
   readonly sections?: ReadonlyArray<CompactSectionHeader | (Omit<ModelViewCatalogSection, 'range'> & { readonly range: string | null })>;
   readonly judgments?: ReadonlyArray<CompactJudgment>;
   readonly related_judgments?: ReadonlyArray<CompactJudgment>;
+  readonly loaded_judgment_ids?: ReadonlyArray<string>;
   readonly declarations?: Readonly<Record<string, unknown>>;
   readonly relationships?: ReadonlyArray<unknown>;
   readonly reasons?: ReadonlyArray<unknown>;
@@ -105,4 +107,95 @@ export interface CompactReadView {
   readonly missing?: ReadonlyArray<unknown>;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
 }
+export interface OverviewBoundaryHeader {
+  readonly id?: string;
+  readonly effect?: string;
+  readonly statement?: string;
+}
+export interface OverviewMisuseHeader {
+  readonly id?: string;
+  readonly statement?: string;
+}
+export interface OverviewConflictHeader {
+  readonly id?: string;
+  readonly participants: ReadonlyArray<string>;
+  readonly statement?: string;
+  readonly effect?: string;
+}
+export interface OverviewRevisionHeader {
+  readonly id?: string;
+  readonly version?: string;
+  readonly judgment_version?: string;
+  readonly at?: string;
+  readonly summary?: string;
+  readonly handle_id?: string;
+}
+export interface OverviewSharedDeclarationHeader {
+  readonly id?: string;
+  readonly kind?: string;
+  readonly name?: string;
+  readonly applies_to?: Readonly<Record<string, unknown>>;
+  readonly summary?: string;
+  readonly item_count?: number;
+  readonly handle_id?: string;
+}
+export interface OverviewSourceHeader {
+  readonly id?: string;
+  readonly kind?: string;
+  readonly name?: string;
+  readonly identity?: string;
+  readonly version?: string;
+  readonly author?: string;
+  readonly uri?: string;
+  readonly published_at?: string;
+  readonly handle_id?: string;
+}
+export interface OverviewExampleHeader {
+  readonly id: string;
+  readonly display_name?: string;
+  readonly example_kind?: string;
+  readonly owner_judgment_id?: string;
+  readonly adopted_judgment_ids?: ReadonlyArray<string>;
+  readonly handle_id?: string;
+}
+export interface AssetOverviewOptions {
+  readonly maxBytes?: number;
+  readonly budgetStrategy?: CompactBudgetStrategy;
+  readonly includeHandles?: boolean;
+  readonly envelope?: unknown;
+  readonly orientation?: Readonly<Record<string, unknown>>;
+}
+export interface AssetOverviewView {
+  readonly overview: typeof OVERVIEW_READ_CONTRACT;
+  readonly status: 'ready' | 'catalog_only';
+  readonly request_id?: string;
+  readonly snapshot_id?: string;
+  readonly asset: CompactAssetOrientation;
+  readonly trust?: CompactTrustSummary;
+  readonly attested?: ModelViewBody['fingerprint']['attested'];
+  readonly highest_question?: string;
+  readonly sections?: ReadonlyArray<Omit<ModelViewCatalogSection, 'range'> & { readonly range: string | null }>;
+  readonly catalog: ReadonlyArray<{ readonly judgment_id: string; readonly focus?: string | null; readonly lifecycle?: unknown; }>;
+  readonly worldview?: ReadonlyArray<string>;
+  readonly value_order?: ReadonlyArray<string>;
+  readonly boundaries?: ReadonlyArray<OverviewBoundaryHeader>;
+  readonly misuse?: ReadonlyArray<OverviewMisuseHeader>;
+  readonly conflicts?: ReadonlyArray<OverviewConflictHeader>;
+  readonly revisions?: ReadonlyArray<OverviewRevisionHeader>;
+  readonly shared_declarations?: ReadonlyArray<OverviewSharedDeclarationHeader>;
+  readonly sources?: ReadonlyArray<OverviewSourceHeader>;
+  readonly examples?: ReadonlyArray<OverviewExampleHeader>;
+  readonly counts: {
+    readonly judgments: number;
+    readonly sections: number;
+    readonly revisions: number;
+    readonly shared_declarations: number;
+    readonly sources: number;
+    readonly examples: number;
+    readonly conflicts: number;
+  };
+  readonly deferred_counts?: { readonly total: number; readonly examples: number; readonly revisions: number; };
+  readonly truncation_diagnostic?: CompactTruncationDiagnostic;
+}
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
+export declare function projectAssetOverview<T>(input: T, options?: AssetOverviewOptions): T extends ModelViewBody ? AssetOverviewView : AssetOverviewView | T;

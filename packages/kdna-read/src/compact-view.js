@@ -5,12 +5,15 @@ const {
   extractReadingSections,
   extractTrustSummary,
   extractAssetOrientationFields,
+  extractAssetOverviewMetadata,
   getCatalogOrientation,
+  getAssetOverviewMetadata,
   normalizeDeferredDisplayName,
   uint,
 } = require('./util.js');
 
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
+const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
 const KIND_TO_ROLE = Object.freeze({
   asset: 'asset_declaration',
@@ -112,6 +115,21 @@ function collectReferencedConditionIds(judgments, assetExceptions) {
     for (const entry of j.body?.formation_rule?.policy?.entries ?? []) addRef(entry?.when);
   }
   for (const e of assetExceptions ?? []) addRef(e?.when);
+  return ids;
+}
+
+function computeLoadedJudgmentIds(judgments, relatedJudgments) {
+  const seen = new Set();
+  const ids = [];
+  for (const list of [judgments, relatedJudgments]) {
+    for (const item of list ?? []) {
+      const id = item?.id;
+      if (isNonEmptyText(id) && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+  }
   return ids;
 }
 
@@ -248,6 +266,9 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
       if (kept.length < before) {
         if (kept.length) degraded.related_judgments = kept;
         else delete degraded.related_judgments;
+        if (Array.isArray(degraded.loaded_judgment_ids)) {
+          degraded.loaded_judgment_ids = computeLoadedJudgmentIds(degraded.judgments, degraded.related_judgments);
+        }
         removed.push(`related_judgments:non_brake(${before - kept.length})`);
       }
     }
@@ -399,6 +420,20 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     return compact;
   }
 
+  if (target.kind === 'source') {
+    Object.assign(compact, prune({ sources: [match.value] }));
+    return compact;
+  }
+
+  if (target.kind === 'reason') {
+    const reason = match.value;
+    const sourceUses = allSourceUses.filter(su => su.target_kind === 'reason' && su.target_ref === reason.id);
+    const sourceIds = new Set(sourceUses.map(su => su.source_ref).filter(isNonEmptyText));
+    const sources = allSources.filter(s => sourceIds.has(s.id));
+    Object.assign(compact, prune({ reasons: [reason], sources, source_uses: sourceUses }));
+    return compact;
+  }
+
   if (target.kind === 'judgment') {
     const mapped = mapJudgmentNode(match, includeHandles);
     const jid = mapped.id;
@@ -435,6 +470,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     ]);
     const sources = allSources.filter(s => sourceIds.has(s.id));
     compact.judgments = [mapped];
+    compact.loaded_judgment_ids = [mapped.id];
     Object.assign(compact, prune({
       ...(conditions.length ? { declarations: { conditions } } : {}),
       reasons,
@@ -675,6 +711,8 @@ function compactReadResult(view, options = {}) {
   }
   if (sections.length) compact.sections = sections;
   if (relatedJudgments.length) compact.related_judgments = relatedJudgments;
+  const loadedJudgmentIds = computeLoadedJudgmentIds(judgments, relatedJudgments);
+  if (loadedJudgmentIds.length) compact.loaded_judgment_ids = loadedJudgmentIds;
 
   const semanticFields = {
     declarations,
@@ -709,4 +747,386 @@ function compactReadResult(view, options = {}) {
   return applyBudget(compact, maxBytes, budgetStrategy, null);
 }
 
-module.exports = { compactReadResult, COMPACT_READ_CONTRACT };
+function observedDigestsFrom(source) {
+  if (!isObject(source)) return undefined;
+  const out = {};
+  for (const key of ['A', 'C', 'E']) {
+    const raw = source[key];
+    const val = typeof raw === 'string' ? raw : (isObject(raw) && typeof raw.observed === 'string' ? raw.observed : null);
+    if (isNonEmptyText(val)) out[key] = val;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
+  if (maxBytes === undefined) return overviewObj;
+  const initialBytes = byteLen(overviewObj);
+  if (initialBytes <= maxBytes) return overviewObj;
+  if (budgetStrategy === 'reject') {
+    throw Object.assign(new RangeError('Asset overview exceeds maxBytes'), {
+      code: 'READ_BUDGET_INSUFFICIENT',
+      requiredBytes: initialBytes,
+      limitBytes: maxBytes,
+    });
+  }
+
+  const degraded = deepCopy(overviewObj);
+  const tiersApplied = [];
+  const omitted = [];
+  const makeDiag = () => ({
+    code: 'READ_COMPACT_DEGRADED',
+    policy: 'rfc-0005-safety-first',
+    budget_bytes: maxBytes,
+    untruncated_bytes: initialBytes,
+    tiers_applied: [...tiersApplied],
+    omitted: deepCopy(omitted),
+    safety_floor_preserved: true,
+  });
+  const checkFits = () => measureWithDiagnostic(degraded, makeDiag()) <= maxBytes;
+
+  // Tier 5: auxiliary headers (strip verbose fields first, then drop header lists while preserving counts)
+  {
+    const removed = [];
+    const stripHeaderFields = (list, fields, label) => {
+      if (!Array.isArray(list)) return false;
+      let changed = false;
+      for (const item of list) {
+        for (const f of fields) {
+          if (item[f] !== undefined) { delete item[f]; changed = true; }
+        }
+      }
+      if (changed) removed.push(label);
+      return changed;
+    };
+    stripHeaderFields(degraded.examples, ['handle_id', 'display_name'], 'examples[].auxiliary');
+    stripHeaderFields(degraded.sources, ['handle_id', 'identity', 'author', 'published_at'], 'sources[].auxiliary');
+    stripHeaderFields(degraded.revisions, ['handle_id', 'summary'], 'revisions[].auxiliary');
+    stripHeaderFields(degraded.shared_declarations, ['handle_id', 'summary'], 'shared_declarations[].auxiliary');
+    if (removed.length) {
+      tiersApplied.push('tier5_auxiliary_header_prose');
+      omitted.push({ tier: 5, fields: [...removed] });
+      if (checkFits()) return degraded;
+    }
+    const droppedLists = [];
+    for (const key of ['examples', 'sources', 'revisions', 'shared_declarations']) {
+      if (degraded[key] !== undefined) {
+        delete degraded[key];
+        droppedLists.push(key);
+        if (droppedLists.length === 1) {
+          tiersApplied.push('tier5_auxiliary_headers');
+          omitted.push({ tier: 5, fields: droppedLists });
+        }
+        if (checkFits()) return degraded;
+      }
+    }
+  }
+
+  // Tier 4: asset orientation prose & deferred counts
+  {
+    const removed = [];
+    for (const key of ['summary', 'purpose', 'created_at', 'updated_at']) {
+      if (degraded.asset?.[key] !== undefined) { delete degraded.asset[key]; removed.push(`asset.${key}`); }
+    }
+    if (degraded.asset?.history?.statement !== undefined) {
+      delete degraded.asset.history.statement;
+      removed.push('asset.history.statement');
+    }
+    if (degraded.asset?.history?.latest_revision !== undefined) {
+      delete degraded.asset.history.latest_revision;
+      removed.push('asset.history.latest_revision');
+    }
+    if (degraded.deferred_counts !== undefined) {
+      delete degraded.deferred_counts;
+      removed.push('deferred_counts');
+    }
+    if (removed.length) {
+      tiersApplied.push('tier4_asset_orientation_prose');
+      omitted.push({ tier: 4, fields: removed });
+      if (checkFits()) return degraded;
+    }
+  }
+
+  // Tier 3: worldview prose & highest_question (preserve value_order, boundaries, misuse, conflicts, sections, catalog)
+  {
+    const removed = [];
+    if (degraded.worldview !== undefined) { delete degraded.worldview; removed.push('worldview'); }
+    if (degraded.highest_question !== undefined) { delete degraded.highest_question; removed.push('highest_question'); }
+    if (removed.length) {
+      tiersApplied.push('tier3_worldview_and_question');
+      omitted.push({ tier: 3, fields: removed });
+      if (checkFits()) return degraded;
+    }
+  }
+
+  // Tier 2: reading sections, catalog lifecycle, and conflict prose (preserve conflict IDs/participants & safety brakes)
+  {
+    const removed = [];
+    if (degraded.sections !== undefined) { delete degraded.sections; removed.push('sections'); }
+    let strippedLifecycle = false;
+    for (const entry of degraded.catalog ?? []) {
+      if (entry.lifecycle !== undefined) { delete entry.lifecycle; strippedLifecycle = true; }
+    }
+    if (strippedLifecycle) removed.push('catalog[].lifecycle');
+    let strippedConflictProse = false;
+    for (const rel of degraded.conflicts ?? []) {
+      if (rel.statement !== undefined) { delete rel.statement; strippedConflictProse = true; }
+      if (rel.effect !== undefined) { delete rel.effect; strippedConflictProse = true; }
+    }
+    if (strippedConflictProse) removed.push('conflicts[].statement');
+    if (removed.length) {
+      tiersApplied.push('tier2_sections_and_conflict_prose');
+      omitted.push({ tier: 2, fields: removed });
+      if (checkFits()) return degraded;
+    }
+  }
+
+  // Tier 1: catalog focus text (preserve Tier-0 floor: identity, trust, catalog judgment_ids, value_order, boundaries, misuse, conflicts, counts)
+  {
+    const removed = [];
+    let strippedFocus = false;
+    for (const entry of degraded.catalog ?? []) {
+      if (entry.focus !== undefined) { delete entry.focus; strippedFocus = true; }
+    }
+    if (strippedFocus) removed.push('catalog[].focus');
+    if (removed.length) {
+      tiersApplied.push('tier1_catalog_focus');
+      omitted.push({ tier: 1, fields: removed });
+      if (checkFits()) return degraded;
+    }
+  }
+
+  let floorBytes = measureWithDiagnostic(degraded, makeDiag());
+  const floorProbe = deepCopy(degraded);
+  for (let i = 0; i < 4; i++) {
+    const next = measureWithDiagnostic(floorProbe, { ...makeDiag(), budget_bytes: floorBytes });
+    if (next === floorBytes) break;
+    floorBytes = next;
+  }
+  throw Object.assign(new RangeError('Asset overview safety floor exceeds maxBytes'), {
+    code: 'READ_BUDGET_INSUFFICIENT',
+    requiredBytes: initialBytes,
+    floorBytes,
+    limitBytes: maxBytes,
+    truncation_diagnostic: degraded.truncation_diagnostic,
+  });
+}
+
+function projectAssetOverview(input, options = {}) {
+  const {
+    maxBytes,
+    budgetStrategy = 'reject',
+    includeHandles = true,
+    envelope,
+    orientation,
+  } = options ?? {};
+
+  if (maxBytes !== undefined && !uint(maxBytes)) throw new TypeError('maxBytes must be a non-negative safe integer');
+  if (!BUDGET_STRATEGIES.includes(budgetStrategy)) throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
+  if (typeof includeHandles !== 'boolean') throw new TypeError('includeHandles must be a boolean');
+
+  if (!isObject(input)) return input;
+
+  // Normalize supported inputs: ModelViewBody, { channel: 'read_envelope', envelope }, bare envelope, or admitted snapshot view.
+  let modelView = null;
+  let rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
+  let snapshotView = null;
+
+  if (input.view_contract === MODEL_VIEW_CONTRACT && input.view === 'body') {
+    if (!['ready', 'catalog_only'].includes(input.status) || !isObject(input.content)) return input;
+    modelView = input;
+  } else if (input.channel === 'read_envelope') {
+    if (!isObject(input.envelope) || !['ready', 'catalog_only'].includes(input.envelope.status) || !isObject(input.envelope.content)) return input;
+    rawEnv = input.envelope;
+  } else if (['ready', 'catalog_only'].includes(input.status) && isObject(input.content)) {
+    rawEnv = input;
+  } else if (isObject(input.ir) && isObject(input.asset)) {
+    snapshotView = input;
+  } else {
+    return input;
+  }
+
+  const content = modelView?.content ?? rawEnv?.content ?? null;
+  const fingerprint = modelView?.fingerprint ?? null;
+  const catalogOverview = isObject(content?.catalog_overview) ? content.catalog_overview : null;
+
+  // Resolve attached metadata from WeakMap (plaintext + protected single-call parity) or direct IR fallback.
+  const attachedMeta =
+    getAssetOverviewMetadata(input) ??
+    getAssetOverviewMetadata(content) ??
+    getAssetOverviewMetadata(rawEnv?.content) ??
+    (snapshotView?.ir ? extractAssetOverviewMetadata({ ir: snapshotView.ir, asset_index: snapshotView.ir.asset_index }) : null);
+
+  // Also extract directly from inline content arrays if no WeakMap metadata is attached (e.g. JSON-cloned inputs).
+  const contentNodes = [
+    ...(Array.isArray(content?.declarations) ? content.declarations : []),
+    ...(Array.isArray(content?.closure) ? content.closure : []),
+  ];
+  const fallbackMeta = !attachedMeta && contentNodes.length
+    ? extractAssetOverviewMetadata({
+        declarations: contentNodes.filter(n => n?.role === 'asset_declaration'),
+        shared_declarations: contentNodes.filter(n => n?.role === 'shared_declaration'),
+        revisions: contentNodes.filter(n => n?.role === 'revision'),
+        sources: contentNodes.filter(n => n?.role === 'source'),
+        examples: contentNodes.filter(n => n?.role === 'example'),
+        relationships: Array.isArray(content?.relationships) ? content.relationships : contentNodes.filter(n => n?.role === 'relationship').map(n => n.value),
+        boundaries: contentNodes.filter(n => n?.role === 'boundary'),
+        misuse: contentNodes.filter(n => n?.role === 'misuse'),
+        asset_index: rawEnv?.content?.asset_index ?? content?.asset_index ?? [],
+      })
+    : {};
+
+  const meta = attachedMeta ?? fallbackMeta ?? {};
+  const sideOrientation = {
+    ...(getCatalogOrientation(input) ?? getCatalogOrientation(content) ?? getCatalogOrientation(rawEnv?.content) ?? {}),
+    ...(isObject(meta.orientation) ? meta.orientation : {}),
+    ...(isObject(orientation) ? orientation : {}),
+  };
+
+  // Build handle lookup map (kind:id -> handle_id) from raw envelope handles, asset_index, or deferred_summary.
+  const handlesByKey = new Map();
+  if (includeHandles) {
+    const indexPool = [
+      ...(Array.isArray(rawEnv?.content?.asset_index) ? rawEnv.content.asset_index : []),
+      ...(Array.isArray(content?.asset_index) ? content.asset_index : []),
+    ];
+    for (const row of indexPool) {
+      if (isNonEmptyText(row?.target?.kind) && isNonEmptyText(row?.target?.id) && isNonEmptyText(row?.handle_id)) {
+        const key = `${row.target.kind}:${row.target.id}`;
+        if (!handlesByKey.has(key)) handlesByKey.set(key, row.handle_id);
+      }
+    }
+    const handlePool = [
+      ...(Array.isArray(rawEnv?.content?.expansion_handles) ? rawEnv.content.expansion_handles : []),
+      ...(Array.isArray(content?.expansion_handles) ? content.expansion_handles : []),
+    ];
+    for (const h of handlePool) {
+      if (isNonEmptyText(h?.target?.kind) && isNonEmptyText(h?.target?.id) && isNonEmptyText(h?.handle_id)) {
+        const key = `${h.target.kind}:${h.target.id}`;
+        if (!handlesByKey.has(key)) handlesByKey.set(key, h.handle_id);
+      }
+    }
+    for (const item of content?.deferred_summary?.items ?? []) {
+      if (isNonEmptyText(item?.kind) && isNonEmptyText(item?.id) && isNonEmptyText(item?.handle_id)) {
+        const key = `${item.kind}:${item.id}`;
+        if (!handlesByKey.has(key)) handlesByKey.set(key, item.handle_id);
+      }
+    }
+  }
+
+  const withHandle = (kind, list) =>
+    (list ?? []).map(item => {
+      const copy = deepCopy(item);
+      if (includeHandles && isNonEmptyText(copy.id)) {
+        const hid = handlesByKey.get(`${kind}:${copy.id}`);
+        if (hid) copy.handle_id = hid;
+      } else {
+        delete copy.handle_id;
+      }
+      return copy;
+    });
+
+  const assetIdentity = fingerprint?.asset ?? rawEnv?.asset ?? snapshotView?.asset ?? {};
+  const declNode = contentNodes.find(n => n?.role === 'asset_declaration')?.value
+    ?? snapshotView?.ir?.nodes?.find(n => n?.role === 'asset_declaration')?.value;
+
+  const revisions = withHandle('revision', meta.revisions);
+  const sharedDeclarations = withHandle('shared_declaration', meta.shared_declarations);
+  const sources = withHandle('source', meta.sources);
+  const examples = withHandle('example', meta.examples);
+  const conflicts = deepCopy(meta.conflicts ?? []);
+  const boundaries = deepCopy(meta.boundaries ?? []);
+  const misuse = deepCopy(meta.misuse ?? []);
+  const worldview = deepCopy(meta.worldview ?? []);
+  const valueOrder = deepCopy(
+    (Array.isArray(meta.value_order) && meta.value_order.length ? meta.value_order : null) ??
+    (Array.isArray(sideOrientation.value_order) && sideOrientation.value_order.length ? sideOrientation.value_order : null) ??
+    (Array.isArray(catalogOverview?.value_order) ? catalogOverview.value_order : [])
+  );
+
+  const rawCatalog = content?.catalog ?? snapshotView?.ir?.catalog ?? [];
+  const catalog = (Array.isArray(rawCatalog) ? rawCatalog : []).map(entry => ({
+    judgment_id: entry.judgment_id,
+    focus: entry.focus ?? null,
+    ...(entry.lifecycle ? { lifecycle: deepCopy(entry.lifecycle) } : {}),
+  }));
+
+  const rawSections = catalogOverview?.sections ?? meta.sections ?? extractReadingSections(declNode?.extensions) ?? [];
+  const sections = (Array.isArray(rawSections) ? rawSections : []).map((row, index) => ({
+    id: row.id ?? `section:${index + 1}`,
+    number: row.number ?? String(index + 1),
+    title: row.title,
+    range: row.range ?? null,
+    judgment_ids: [...(row.judgment_ids ?? [])],
+  }));
+
+  const revCount = revisions.length || catalogOverview?.deferred_counts?.revisions || sideOrientation.history?.revision_count || 0;
+  const historyBase = isObject(sideOrientation.history)
+    ? deepCopy(sideOrientation.history)
+    : (isObject(catalogOverview?.history) ? deepCopy(catalogOverview.history) : undefined);
+  const history = historyBase
+    ? { ...historyBase, ...(revCount > 0 ? { revision_count: revCount } : {}) }
+    : (revCount > 0 ? { revision_count: revCount } : undefined);
+
+  const asset = prune({
+    ...assetIdentity,
+    asset_uid: sideOrientation.asset_uid ?? declNode?.asset_uid ?? catalogOverview?.asset_uid,
+    title: catalogOverview?.display_name ?? catalogOverview?.title ?? declNode?.title ?? sideOrientation.title,
+    summary: sideOrientation.summary ?? declNode?.summary ?? catalogOverview?.summary,
+    purpose: sideOrientation.purpose ?? declNode?.kernel?.purpose?.statement ?? catalogOverview?.purpose,
+    scope: sideOrientation.scope ?? declNode?.scope?.statement ?? catalogOverview?.scope,
+    languages: sideOrientation.languages ?? declNode?.languages ?? catalogOverview?.languages,
+    creator: sideOrientation.creator ?? catalogOverview?.creator,
+    license: sideOrientation.license ?? catalogOverview?.license,
+    created_at: sideOrientation.created_at ?? declNode?.created_at ?? catalogOverview?.created_at,
+    updated_at: sideOrientation.updated_at ?? declNode?.updated_at ?? catalogOverview?.updated_at,
+    history,
+  }) ?? {};
+
+  const trust = fingerprint?.trust ?? extractTrustSummary(rawEnv) ?? (snapshotView ? extractTrustSummary({ verification: snapshotView.verification }) : null) ?? undefined;
+  const attested = fingerprint?.attested ?? observedDigestsFrom(rawEnv?.digests ?? snapshotView?.digests);
+  const highestQuestion = meta.highest_question ?? catalogOverview?.highest_question ?? undefined;
+  const status = modelView?.status ?? rawEnv?.status ?? 'ready';
+  const requestId = fingerprint?.request_id ?? rawEnv?.request_id;
+  const snapshotId = fingerprint?.snapshot_id ?? rawEnv?.snapshot_id ?? snapshotView?.snapshot_id;
+
+  const overviewObj = {
+    overview: OVERVIEW_READ_CONTRACT,
+    status,
+    ...(isNonEmptyText(requestId) ? { request_id: requestId } : {}),
+    ...(isNonEmptyText(snapshotId) ? { snapshot_id: snapshotId } : {}),
+    asset,
+    ...(trust ? { trust: deepCopy(trust) } : {}),
+    ...(attested ? { attested: deepCopy(attested) } : {}),
+    ...(isNonEmptyText(highestQuestion) ? { highest_question: highestQuestion } : {}),
+    ...(sections.length ? { sections } : {}),
+    catalog,
+    ...(worldview.length ? { worldview } : {}),
+    ...(valueOrder.length ? { value_order: valueOrder } : {}),
+    ...(boundaries.length ? { boundaries } : {}),
+    ...(misuse.length ? { misuse } : {}),
+    ...(conflicts.length ? { conflicts } : {}),
+    ...(revisions.length ? { revisions } : {}),
+    ...(sharedDeclarations.length ? { shared_declarations: sharedDeclarations } : {}),
+    ...(sources.length ? { sources } : {}),
+    ...(examples.length ? { examples } : {}),
+    counts: {
+      judgments: catalog.length,
+      sections: sections.length,
+      revisions: revisions.length,
+      shared_declarations: sharedDeclarations.length,
+      sources: sources.length,
+      examples: examples.length,
+      conflicts: conflicts.length,
+    },
+    ...(catalogOverview?.deferred_counts ? { deferred_counts: deepCopy(catalogOverview.deferred_counts) } : {}),
+  };
+
+  return applyOverviewBudget(overviewObj, maxBytes, budgetStrategy);
+}
+
+module.exports = {
+  compactReadResult,
+  COMPACT_READ_CONTRACT,
+  projectAssetOverview,
+  OVERVIEW_READ_CONTRACT,
+};

@@ -4,6 +4,24 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.15
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.13.9`
+  while preserving identical canonical container and IR semantics.
+
+## Read 0.13.9
+
+- Exports single-call bounded `projectAssetOverview` (`kdna.read.overview/1.0.0`)
+  from `@aikdna/kdna-read/compact-view`, returning orientation metadata, trust
+  summary, sections/catalog, worldview, `value_order`, boundaries/misuse, conflicts,
+  and lightweight headers for revisions, shared declarations, sources, and examples
+  (including `adopted_judgment_ids`) in one round-trip with plaintext and unlocked
+  protected parity under hard `maxBytes` (`reject` | `degrade`).
+- Adds deterministic `loaded_judgment_ids` (selected union surviving related
+  judgments) to `compactReadResult`, updates `deferred_summary` example metadata
+  on protected reads without extra expansions, and extends target-only compact
+  expand handling to `source` and `reason` targets.
+
 ## Core 0.37.14
 
 - Replaces linear reference scans with pre-indexed mandatory adjacency maps in

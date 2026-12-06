@@ -200,4 +200,214 @@ function setCatalogOrientation(target,orientation){
 function getCatalogOrientation(target){
  return target&&typeof target==='object'?catalogOrientations.get(target)??null:null;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation};
+function extractOverviewStrings(value){
+ if(Array.isArray(value))return value.filter(nonEmptyText);
+ if(nonEmptyText(value))return [value];
+ return [];
+}
+function extractAssetOverviewMetadata({assetDecl,ir,asset_index,declarations,shared_declarations,revisions,sources,examples,relationships,boundaries,misuse}={}){
+ const nodes=Array.isArray(ir?.nodes)?ir.nodes:[];
+ const indexRows=Array.isArray(asset_index)?asset_index:(Array.isArray(ir?.asset_index)?ir.asset_index:[]);
+ const declNode=assetDecl??(Array.isArray(declarations)?declarations.find(n=>n?.role==='asset_declaration'):null)??nodes.find(n=>n?.role==='asset_declaration')??null;
+ const declVal=declNode?.role==='asset_declaration'?declNode.value:declNode;
+ const sdNodes=Array.isArray(shared_declarations)?shared_declarations:nodes.filter(n=>n?.role==='shared_declaration');
+ const revNodes=Array.isArray(revisions)?revisions:nodes.filter(n=>n?.role==='revision');
+ const srcNodes=Array.isArray(sources)?sources:nodes.filter(n=>n?.role==='source');
+ const exNodes=Array.isArray(examples)?examples:nodes.filter(n=>n?.role==='example');
+ const relList=Array.isArray(relationships)?relationships:(Array.isArray(ir?.relationships)?ir.relationships:nodes.filter(n=>n?.role==='relationship').map(n=>n.value));
+ const boundaryNodes=Array.isArray(boundaries)?boundaries:nodes.filter(n=>n?.role==='boundary');
+ const misuseNodes=Array.isArray(misuse)?misuse:nodes.filter(n=>n?.role==='misuse');
+
+ const indexByKey=new Map();
+ for(const row of indexRows){
+  if(row?.target?.kind&&row?.target?.id)indexByKey.set(`${row.target.kind}:${row.target.id}`,row);
+ }
+
+ const orientation=extractAssetOrientationFields({assetDecl:declNode,asset_index:indexRows,shared_declarations:sdNodes,revisions:revNodes});
+ const hqRaw=declVal?.declarations?.highest_question;
+ const highest_question=nonEmptyText(hqRaw)?hqRaw:hqRaw&&typeof hqRaw==='object'&&hqRaw.state==='provided'&&nonEmptyText(hqRaw.value)?hqRaw.value:undefined;
+ const sections=extractReadingSections(declVal?.extensions)??undefined;
+
+ const worldview=[];
+ const valueOrderAsset=[];
+ const valueOrderAll=[];
+ const sharedHeaderList=[];
+ for(const item of sdNodes){
+  const sd=item?.role==='shared_declaration'?item.value:item;
+  if(!sd||typeof sd!=='object')continue;
+  if(sd.kind==='worldview'){
+   const vals=extractOverviewStrings(sd.value);
+   if(vals.length)worldview.push(...vals);
+   else if(nonEmptyText(sd.statement))worldview.push(sd.statement);
+  }else if(sd.kind==='value_order'){
+   const vals=extractOverviewStrings(sd.value).length?extractOverviewStrings(sd.value):(Array.isArray(sd.items)?sd.items.filter(nonEmptyText):(nonEmptyText(sd.statement)?[sd.statement]:[]));
+   if(vals.length){
+    valueOrderAll.push(...vals);
+    if(sd.applies_to?.kind==='asset')valueOrderAsset.push(...vals);
+   }
+  }
+  const hdr={};
+  if(nonEmptyText(sd.id))hdr.id=sd.id;
+  if(nonEmptyText(sd.kind))hdr.kind=sd.kind;
+  if(nonEmptyText(sd.name))hdr.name=sd.name;
+  if(sd.applies_to&&typeof sd.applies_to==='object')hdr.applies_to=clone(sd.applies_to);
+  if(nonEmptyText(sd.subject?.statement))hdr.summary=sd.subject.statement;
+  else if(nonEmptyText(sd.statement))hdr.summary=sd.statement;
+  else if(nonEmptyText(sd.value))hdr.summary=sd.value;
+  if(Array.isArray(sd.value))hdr.item_count=sd.value.length;
+  if(Object.keys(hdr).length)sharedHeaderList.push(hdr);
+ }
+ const value_order=valueOrderAsset.length?valueOrderAsset:valueOrderAll;
+
+ const isAssetOwned=n=>{
+  if(!n||typeof n!=='object')return false;
+  if(n.role==='boundary'||n.role==='misuse')return n.owner?.kind==='asset'&&n.activation?.kind!=='exception';
+  return !n.owner_ref||n.owner_ref?.kind==='asset'||n.applies_to?.kind==='asset';
+ };
+ const boundaryHeaders=[];
+ const seenBoundary=new Set();
+ for(const item of boundaryNodes){
+  if(!isAssetOwned(item))continue;
+  const b=item?.role==='boundary'?item.value:item;
+  if(!b||typeof b!=='object')continue;
+  const key=b.id??b.statement;
+  if(key&&seenBoundary.has(key))continue;
+  if(key)seenBoundary.add(key);
+  const hdr={};
+  if(nonEmptyText(b.id))hdr.id=b.id;
+  if(nonEmptyText(b.effect))hdr.effect=b.effect;
+  if(nonEmptyText(b.statement))hdr.statement=b.statement;
+  if(Object.keys(hdr).length)boundaryHeaders.push(hdr);
+ }
+ if(!boundaryHeaders.length&&declVal?.declarations?.boundaries?.state==='provided'&&Array.isArray(declVal.declarations.boundaries.value)){
+  for(const b of declVal.declarations.boundaries.value){
+   if(nonEmptyText(b))boundaryHeaders.push({statement:b});
+   else if(b&&typeof b==='object'){
+    const hdr={};
+    if(nonEmptyText(b.id))hdr.id=b.id;
+    if(nonEmptyText(b.effect))hdr.effect=b.effect;
+    if(nonEmptyText(b.statement))hdr.statement=b.statement;
+    if(Object.keys(hdr).length)boundaryHeaders.push(hdr);
+   }
+  }
+ }
+
+ const misuseHeaders=[];
+ const seenMisuse=new Set();
+ for(const item of misuseNodes){
+  if(!isAssetOwned(item))continue;
+  const m=item?.role==='misuse'?item.value:item;
+  if(!m||typeof m!=='object')continue;
+  const key=m.id??m.statement;
+  if(key&&seenMisuse.has(key))continue;
+  if(key)seenMisuse.add(key);
+  const hdr={};
+  if(nonEmptyText(m.id))hdr.id=m.id;
+  if(nonEmptyText(m.statement))hdr.statement=m.statement;
+  if(Object.keys(hdr).length)misuseHeaders.push(hdr);
+ }
+ if(!misuseHeaders.length&&declVal?.declarations?.misuse?.state==='provided'&&Array.isArray(declVal.declarations.misuse.value)){
+  for(const m of declVal.declarations.misuse.value){
+   if(nonEmptyText(m))misuseHeaders.push({statement:m});
+   else if(m&&typeof m==='object'){
+    const hdr={};
+    if(nonEmptyText(m.id))hdr.id=m.id;
+    if(nonEmptyText(m.statement))hdr.statement=m.statement;
+    if(Object.keys(hdr).length)misuseHeaders.push(hdr);
+   }
+  }
+ }
+
+ const conflicts=[];
+ for(const rel of relList){
+  if(!rel||typeof rel!=='object')continue;
+  const term=typeof rel.kind==='string'?rel.kind:rel.kind?.term;
+  if(term!=='conflict')continue;
+  const entry={};
+  if(nonEmptyText(rel.id))entry.id=rel.id;
+  entry.participants=(Array.isArray(rel.participants)?rel.participants:[]).map(p=>p?.judgment_ref).filter(nonEmptyText);
+  if(nonEmptyText(rel.statement))entry.statement=rel.statement;
+  const eff=typeof rel.effect==='string'?rel.effect:rel.effect?.term;
+  if(nonEmptyText(eff))entry.effect=eff;
+  conflicts.push(entry);
+ }
+
+ const revisionHeaders=[];
+ for(const item of revNodes){
+  const rv=item?.role==='revision'?item.value:item;
+  if(!rv||typeof rv!=='object')continue;
+  const hdr={};
+  if(nonEmptyText(rv.id))hdr.id=rv.id;
+  const ver=nonEmptyText(rv.version)?rv.version:nonEmptyText(rv.to_version)?rv.to_version:undefined;
+  if(ver)hdr.version=ver;
+  if(nonEmptyText(rv.judgment_version))hdr.judgment_version=rv.judgment_version;
+  const at=nonEmptyText(rv.at)?rv.at:nonEmptyText(rv.date)?rv.date:nonEmptyText(rv.recorded_at)?rv.recorded_at:undefined;
+  if(at)hdr.at=at;
+  const sum=nonEmptyText(rv.summary)?rv.summary:nonEmptyText(rv.statement)?rv.statement:nonEmptyText(rv.note)?rv.note:undefined;
+  if(sum)hdr.summary=sum;
+  if(Object.keys(hdr).length)revisionHeaders.push(hdr);
+ }
+
+ const sourceHeaders=[];
+ for(const item of srcNodes){
+  const s=item?.role==='source'?item.value:item;
+  if(!s||typeof s!=='object')continue;
+  const hdr={};
+  if(nonEmptyText(s.id))hdr.id=s.id;
+  if(nonEmptyText(s.kind))hdr.kind=s.kind;
+  const name=nonEmptyText(s.name)?s.name:nonEmptyText(s.title)?s.title:undefined;
+  if(name)hdr.name=name;
+  if(nonEmptyText(s.identity))hdr.identity=s.identity;
+  if(nonEmptyText(s.version))hdr.version=s.version;
+  const author=nonEmptyText(s.author)?s.author:nonEmptyText(s.author?.name)?s.author.name:undefined;
+  if(author)hdr.author=author;
+  const uri=nonEmptyText(s.uri)?s.uri:nonEmptyText(s.url)?s.url:undefined;
+  if(uri)hdr.uri=uri;
+  if(nonEmptyText(s.published_at))hdr.published_at=s.published_at;
+  if(Object.keys(hdr).length)sourceHeaders.push(hdr);
+ }
+
+ const exampleHeaders=[];
+ for(const item of exNodes){
+  const ex=item?.role==='example'?item.value:item;
+  if(!ex||typeof ex!=='object'||!nonEmptyText(ex.id))continue;
+  const idxEntry=indexByKey.get(`example:${ex.id}`);
+  const hdr={
+   id:ex.id,
+   display_name:normalizeDeferredDisplayName('example',ex.id,idxEntry?.display_name??ex.title??ex.name??ex.id),
+  };
+  if(nonEmptyText(ex.kind))hdr.example_kind=ex.kind;
+  const ownerJid=item?.owner?.kind==='judgment'&&nonEmptyText(item.owner.id)
+   ?item.owner.id
+   :(idxEntry?.owner?.kind==='judgment'&&nonEmptyText(idxEntry.owner.id)?idxEntry.owner.id:undefined);
+  if(ownerJid)hdr.owner_judgment_id=ownerJid;
+  const adopted=Array.isArray(ex.adopted_judgments)
+   ?[...new Set(ex.adopted_judgments.map(a=>a?.judgment_id??a?.judgment_ref).filter(nonEmptyText))]
+   :[];
+  if(adopted.length)hdr.adopted_judgment_ids=adopted;
+  exampleHeaders.push(hdr);
+ }
+
+ const meta={};
+ if(Object.keys(orientation).length)meta.orientation=orientation;
+ if(highest_question)meta.highest_question=highest_question;
+ if(sections)meta.sections=sections;
+ if(worldview.length)meta.worldview=worldview;
+ if(value_order.length)meta.value_order=value_order;
+ if(boundaryHeaders.length)meta.boundaries=boundaryHeaders;
+ if(misuseHeaders.length)meta.misuse=misuseHeaders;
+ if(conflicts.length)meta.conflicts=conflicts;
+ if(revisionHeaders.length)meta.revisions=revisionHeaders;
+ if(sharedHeaderList.length)meta.shared_declarations=sharedHeaderList;
+ if(sourceHeaders.length)meta.sources=sourceHeaders;
+ if(exampleHeaders.length)meta.examples=exampleHeaders;
+ return meta;
+}
+const assetOverviewMetadata=new WeakMap();
+function setAssetOverviewMetadata(target,meta){
+ if(target&&typeof target==='object'&&meta&&typeof meta==='object')assetOverviewMetadata.set(target,meta);
+}
+function getAssetOverviewMetadata(target){
+ return target&&typeof target==='object'?assetOverviewMetadata.get(target)??null:null;
+}
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata};

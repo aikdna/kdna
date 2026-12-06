@@ -1,7 +1,7 @@
 'use strict';
 const { selectedContext, hasUnresolvedReadDependencies } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
-const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation } = require('./util.js');
+const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation, extractAssetOverviewMetadata, setAssetOverviewMetadata } = require('./util.js');
 function selectionBase(request, view) {
     if (request.selection === null)
         return new Set(view.ir.asset_closure);
@@ -33,6 +33,8 @@ function project(request, view) {
         const content = { catalog, asset_index, ...(catalog_overview ? { catalog_overview } : {}) };
         const orientation = extractAssetOrientationFields({ assetDecl: declarations?.[0] ?? null, asset_index, shared_declarations, revisions });
         if (Object.keys(orientation).length) setCatalogOrientation(content, freeze(orientation));
+        const overviewMeta = extractAssetOverviewMetadata({ ir, asset_index });
+        if (Object.keys(overviewMeta).length) setAssetOverviewMetadata(content, freeze(overviewMeta));
         return {
             content, diagnostics: [], omissions: [], assessment: assessment(), targets: []
         };
@@ -45,6 +47,8 @@ function project(request, view) {
         const body = clone(bodyFor(request, view));
         if (!body)
             throw Error('READ_PROJECTION_INVALID');
+        const overviewMeta = extractAssetOverviewMetadata({ ir, asset_index: ir.asset_index });
+        if (Object.keys(overviewMeta).length) setAssetOverviewMetadata(body.content, freeze(overviewMeta));
         return {
             ...body, targets
         };
@@ -85,7 +89,12 @@ function project(request, view) {
             }, asset_capability: assetCapability(view), asset_index: index, expansion_handles: []
         }, diagnostics: [], omissions: scoped.omissions, assessment: assessment(), targets
     };
-    return clone(folded(body));
+    const out = clone(folded(body));
+    if (request.mode === 'exact_selection') {
+        const overviewMeta = extractAssetOverviewMetadata({ ir, asset_index: ir.asset_index });
+        if (Object.keys(overviewMeta).length) setAssetOverviewMetadata(out.content, freeze(overviewMeta));
+    }
+    return out;
 }
 function scope(body, view, includeTargets = true) {
     const ids = new Set(), content = body.content;

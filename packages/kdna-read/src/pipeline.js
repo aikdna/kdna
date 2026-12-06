@@ -4,7 +4,7 @@ const {requests,hosts}=require('./brands.js');
 const {inspect,handleFields,bodyFor,folded,anchorFor,projectionFailure}=require('./project.js');
 const {handleRegistered,observe,scopeBody}=require('./host-gate.js');
 const {states,rejectedEnvelope,finish}=require('./budget.js');
-const {tuple,clone,freeze,jcs,correlation,result,transport}=require('./util.js');
+const {tuple,clone,freeze,jcs,correlation,result,transport,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
 const {deliverResult}=require('./delivery.js');
 const {sameInstallation}=require('./installation.js');
 const pendingHandles=new WeakMap(),preparedOmissions=new WeakMap();
@@ -77,6 +77,10 @@ async function prepareRead(admit,input,candidate,controlProvider,host,protection
     body.content.expansion_handles=handles;
     authorizedOmissions=protection?clone(body.omissions):null;
     body=folded(body);
+    if(view.ir&&(request.mode==='catalog'||request.mode==='whole_asset'||request.mode==='exact_selection')){
+      const overviewMeta=extractAssetOverviewMetadata({ir:view.ir,asset_index:view.ir.asset_index});
+      if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(body.content,freeze(overviewMeta));
+    }
     const envelope={contract:tuple.read,request_id:record.request_id,status:'ready',tuple:body.tuple,asset:body.asset,snapshot_id:body.snapshot_id,digests:body.digests,content:body.content,states:state,diagnostics:body.diagnostics,omissions:body.omissions,assessment:body.assessment,receipt:{receipt_id:'receipt:'+view.snapshot_id+':'+(++receiptSequence),request_id:record.request_id,snapshot_id:view.snapshot_id,host_id:context.host_id,host_epoch:context.host_epoch,decision_id:context.decision_id,disclosed_at:context.current_ms,delivery:'delivered'},budget:{limit_bytes:record.budget_bytes,required_bytes:'0000000000000000',actual_bytes:'0000000000000000'}};
     const finished=finish(envelope,record);cause=finished.envelope?.diagnostics[0]?.code??finished.control?.semantic_cause??null;
     if(finished.channel==='read_envelope'&&finished.envelope.status==='ready'){
