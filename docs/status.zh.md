@@ -8,8 +8,8 @@
 
 | 组件 | 当前版本 | 作用 |
 | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.37.13` | Container `0.6.0` 与 `0.5.0` 校验、规范摘要、作品打包与本地口令加密（`RFC-0018`） |
-| `@aikdna/kdna-read` | `0.13.7` | 按需读取协议（`catalog` 目录、`exact_selection` 精确选读与前提闭包、本地解锁） |
+| `@aikdna/kdna-core` | `0.37.14` | Container `0.6.0` 与 `0.5.0` 校验、规范摘要、作品打包与本地口令加密（`RFC-0018`） |
+| `@aikdna/kdna-read` | `0.13.8` | 按需读取协议（`catalog` 目录、`exact_selection` 精确选读与前提闭包、本地解锁） |
 | `@aikdna/kdna-cli` | `0.47.3` | 官方命令行（`init`、`validate-input`、`create`、`review`、`protect`、`unprotect`、`inspect`、`validate`、`read`、`diff`、`source-open`、`source-pack`、`convert`） |
 | `aikdna/kdna-skills` | `main`（MCP `0.8.8`） | Agent 技能包（`kdna-creator`、`kdna-loader`）与可选本地 stdio MCP 适配器 |
 | `aikdna/kdna-assets` | 《KDNA 白皮书》`v1.0.2`（中/英双语） | 官方公开 `.kdna` 作品（`CC BY 4.0`） |

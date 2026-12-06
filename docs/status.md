@@ -8,8 +8,8 @@ The current production line uses **Container `0.6.0`**, **Judgment Payload `0.5.
 
 | Component | Current Version | Role |
 | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.37.13` | Container `0.6.0` & `0.5.0` validation, Canonical IR, digests, packing, and RFC-0018 local password encryption |
-| `@aikdna/kdna-read` | `0.13.7` | Selective Read protocol (`catalog`, `exact_selection` with mandatory closure, `expand`, and password unlock) |
+| `@aikdna/kdna-core` | `0.37.14` | Container `0.6.0` & `0.5.0` validation, Canonical IR, digests, packing, and RFC-0018 local password encryption |
+| `@aikdna/kdna-read` | `0.13.8` | Selective Read protocol (`catalog`, `exact_selection` with mandatory closure, `expand`, and password unlock) |
 | `@aikdna/kdna-cli` | `0.47.3` | Official CLI (`init`, `validate-input`, `create`, `review`, `protect`, `unprotect`, `inspect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
 | `aikdna/kdna-skills` | `main` (`@aikdna/kdna-mcp-server@0.8.8`) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter |
 | `aikdna/kdna-assets` | *KDNA Whitepaper* `v1.0.2` (`zh-CN` & `en`) | Official public `.kdna` works (`CC BY 4.0`) |
