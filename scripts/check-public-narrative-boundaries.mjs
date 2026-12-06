@@ -104,8 +104,8 @@ const REQUIRED_GUARDRAILS = new Map([
       // Keep these three coordinates in sync with the release matrix. A release
       // that moves the current line updates this page and this gate together.
       'CLI `0.47.3`',
-      'Core `0.37.13`',
-      'Read `0.13.7`',
+      'Core `0.37.14`',
+      'Read `0.13.8`',
     ],
   ],
   [
