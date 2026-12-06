@@ -13,17 +13,7 @@ const {
   runNpm,
 } = require('./core-release-authority');
 
-const REPOSITORIES = Object.freeze([
-  'kdna',
-  'kdna-app-shared',
-  'kdna-assets',
-  'kdna-cli',
-  'kdna-core-swift',
-  'kdna-skills',
-  'kdna-studio-cli',
-  'kdna-studio-core',
-  'kdna-studio-swift',
-]);
+const REPOSITORIES = Object.freeze(['kdna', 'kdna-assets', 'kdna-cli', 'kdna-skills']);
 const { swiftDependencies } = require('./ecosystem-source-swift');
 const SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 const THIRD_PARTY_ARCHIVES = new Map([

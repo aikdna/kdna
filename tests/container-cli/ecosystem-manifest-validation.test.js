@@ -274,15 +274,10 @@ test('canonical schema-2 manifest inventories every public repository, co-locate
     ),
     new Set([
       'aikdna/kdna',
-      'aikdna/kdna-app-shared',
       'aikdna/kdna-assets',
       'aikdna/kdna-cli',
-      'aikdna/kdna-core-swift',
       'aikdna/kdna-reader-releases',
       'aikdna/kdna-skills',
-      'aikdna/kdna-studio-cli',
-      'aikdna/kdna-studio-core',
-      'aikdna/kdna-studio-swift',
     ]),
   );
   assert.deepEqual(
@@ -314,7 +309,7 @@ test('ecosystem workflows keep exact source smoke and accepted publication pins 
       .filter((entry) => entry.repository !== 'aikdna/kdna')
       .map((entry) => [entry.repository, entry.commit]),
   );
-  assert.equal(sourcePins.size, 8);
+  assert.equal(sourcePins.size, 3);
   function assertPins(workflow, expectedPins) {
     const seen = new Set();
     for (const match of workflow.matchAll(/^\s*repository: (\S+)\s*$/gmu)) {
@@ -338,8 +333,8 @@ test('ecosystem workflows keep exact source smoke and accepted publication pins 
     ['aikdna/kdna-reader-releases', acceptedPins.get('aikdna/kdna-reader-releases')],
   ]);
   for (const [workflowName, expectedPins, expectedSize] of [
-    ['core-smoke.yml', coreSmokePins, 9],
-    ['publish.yml', acceptedPins, 9],
+    ['core-smoke.yml', coreSmokePins, 4],
+    ['publish.yml', acceptedPins, 4],
   ]) {
     const workflow = fs.readFileSync(
       path.join(repoRoot, '.github/workflows', workflowName),

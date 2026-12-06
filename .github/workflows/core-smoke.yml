@@ -31,12 +31,6 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: aikdna/kdna-app-shared
-          ref: b9aab4ff6f505c8e3faceba56c2a9c95a3e88ba2
-          path: .ecosystem-repos/kdna-app-shared
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
           repository: aikdna/kdna-assets
           ref: 57b7661fbf525f28272b7fa79bb86fc482877180
           path: .ecosystem-repos/kdna-assets
@@ -49,12 +43,6 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: aikdna/kdna-core-swift
-          ref: 0b85375b7e92b9ca4591f92c1e814018a4fb95b8
-          path: .ecosystem-repos/kdna-core-swift
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
           repository: aikdna/kdna-reader-releases
           ref: c490300adba7a4867b6d236d19e7c34e820d18eb
           path: .ecosystem-repos/kdna-reader-releases
@@ -64,24 +52,6 @@ jobs:
           repository: aikdna/kdna-skills
           ref: 40e50578178b72c400bb5b90a3ed76eef8176693
           path: .ecosystem-repos/kdna-skills
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-cli
-          ref: 8daecf1ab47e472cd154c5f1e42273b2d59667cd
-          path: .ecosystem-repos/kdna-studio-cli
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-core
-          ref: 232b59099590d64affaed09aaa51146ad475a246
-          path: .ecosystem-repos/kdna-studio-core
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-swift
-          ref: 10d33fd502449ad93d99eb5670e1da4015b0a15a
-          path: .ecosystem-repos/kdna-studio-swift
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:

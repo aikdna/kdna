@@ -37,15 +37,15 @@
     {
       "unit": "cli",
       "name": "@aikdna/kdna-cli",
-      "version": "0.47.3",
+      "version": "0.47.4",
       "npm_tag": "latest",
       "repository": "aikdna/kdna-cli",
-      "release_tag": "0.47.3",
-      "source_commit": "29fa32c3cac07ff6ce9bfd26383fe06237614b03",
-      "artifact_sha256": "a7055c3d242626d4152943fc71075178c5a278631ee600ff80c9624003fe8a70",
-      "release_id": 469154079,
-      "publish_run": 47337622025,
-      "release_published_at": "2026-12-04T12:48:04Z"
+      "release_tag": "0.47.4",
+      "source_commit": "f0f7655f2e621b2ee48705dab0138f5489789e9a",
+      "artifact_sha256": "ef09b1c583e5c813549ae4b0afa5e59b796afe0af1e848edb9fa5300f851ea2b",
+      "release_id": 470998524,
+      "publish_run": 47624775848,
+      "release_published_at": "2026-12-06T07:49:52Z"
     },
     {
       "unit": "studio-core",
@@ -80,17 +80,17 @@
     {
       "unit": "skills",
       "name": "aikdna/kdna-skills",
-      "main_commit": "1163f7336fe719cc14334cbc77a4a0c9bfc85dd2",
+      "main_commit": "1613fbfe2b96d00f3958a38e53e7a738ad86ea31",
       "mcp_package": "@aikdna/kdna-mcp-server",
-      "mcp_version": "0.8.8",
-      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.8",
-      "release_tag": "kdna-mcp-server-0.8.8",
-      "artifact_sha256": "3e5c0c0a18ac0217d84e45acb346c25d3deacbc489f1cbfc2919d286fc6c479d",
-      "publish_run": 47342708643,
-      "release_id": 469189822,
-      "release_published_at": "2026-12-04T13:19:57Z",
-      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.8 on latest",
-      "source_commit": "361308015eef6bf7a519163b6ec62712992cffa2"
+      "mcp_version": "0.8.9",
+      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.9",
+      "release_tag": "kdna-mcp-server-0.8.9",
+      "artifact_sha256": "ed93d7c0058abcaba69819af30f4589bd0fcef601f00e520b023c8580ce4b851",
+      "publish_run": 47625689389,
+      "release_id": 471004505,
+      "release_published_at": "2026-12-06T08:01:07Z",
+      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.9 on latest",
+      "source_commit": "1613fbfe2b96d00f3958a38e53e7a738ad86ea31"
     }
   ],
   "preserved_preview_tags": {

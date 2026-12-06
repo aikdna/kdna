@@ -130,7 +130,7 @@ published from their reviewed source commits (archived Container `0.5.0` Studio 
 | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `0.37.14` | `latest` | `77b58a7670ccc858cb046d1cb363d52a9a92c086d331632a5fe2b229266392c8` |
 | `@aikdna/kdna-read` | `0.13.8` | `latest` | `6c90d2c5583cb7b2772c1884dff4a87cdacb81f675f6d8e27fcb64a33bf24252` |
-| `@aikdna/kdna-cli` | `0.47.3` | `latest` | `a7055c3d242626d4152943fc71075178c5a278631ee600ff80c9624003fe8a70` |
+| `@aikdna/kdna-cli` | `0.47.4` | `latest` | `ef09b1c583e5c813549ae4b0afa5e59b796afe0af1e848edb9fa5300f851ea2b` |
 
 Agent Skills (`aikdna/kdna-skills`) are delivered from Git, alongside the optional local stdio MCP adapter coordinate recorded in the matrix.
 Exact source commits, release runs, preserved preview
