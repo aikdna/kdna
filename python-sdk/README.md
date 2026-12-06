@@ -1,5 +1,7 @@
 # KDNA Python Core and Read — aikdna 0.8.0rc2
 
+> **Maintenance Boundary (Paused · Pre-`sections` Historical Contract):** Maintenance of `python-sdk` (`aikdna==0.8.0rc2`) is currently **paused** at its historical Container `0.2.0` / Core `0.3.0` / Read `0.2.0` contract. It does **not** implement native Container `0.6.0` / Read `0.7.0-candidate` and **cannot** parse multi-pack `sections/pack-*.kdnab` containers (such as canonical *AIKDNA Whitepaper* `2.1.0` or current `0.6.0` assets produced by `@aikdna/kdna-cli`). Production consumers (including `KDNA Work` and local Agent tooling) should converge on the official `@aikdna/kdna-cli` subprocess boundary until an explicit future upstream Python SDK refresh is scheduled and verified.
+
 A separate Python implementation of a historical pinned Core and Read contract using only the standard library. Python 3.11 or later is declared; this material-reference repair is checked with CPython 3.12.13 on macOS arm64; prior release observations remain under their original scope. Other Python versions and platforms require separate verification. The separate prerelease [`aikdna==0.8.0rc2`](https://pypi.org/project/aikdna/0.8.0rc2/) was published on 2026-10-09; select it explicitly with `python -m pip install aikdna==0.8.0rc2`. The default stable PyPI distribution remains `aikdna==0.6.0`, with a different implementation and dependency graph. Installing 0.6.0 does not install this implementation. Registry availability does not establish independent acceptance or support for the current Native contract.
 
 ## Core admission
@@ -20,7 +22,7 @@ print(component_semantics_contract())
 
 The public contract tuple is Core 0.3.0, Canonical IR 0.2.0 and Read 0.2.0. Container and Payload remain 0.2.0; A/C/E/P digest profiles are unchanged. Exact reference package and semantic source pins are in `kdna/public-contract-binding.json`: Core `0.24.0-rc.component-semantics.2` and Read `0.3.0-rc.component-semantics.2`. These pins describe the reference observations for this implementation, not installable Python dependencies.
 
-This source candidate does **not** implement native Container `0.6.0` / Read `0.7.0-candidate`, the current browser contract, or parity with the native CLI `0.39.0-rc.native-sections.3` graph. Package versions do not upgrade its protocol tuple. See [auxiliary support boundaries](../packages/AUXILIARY-SUPPORT.md).
+This source candidate is paused at Container `0.2.0` and does **not** implement native Container `0.6.0` / Read `0.7.0-candidate`, multi-pack `sections/pack-*.kdnab` containers, the current browser contract, or parity with `@aikdna/kdna-cli`. Package versions do not upgrade its protocol tuple. See [auxiliary support boundaries](../packages/AUXILIARY-SUPPORT.md).
 
 ## Finite component interpretation
 
