@@ -49,12 +49,12 @@ function revisionRejected(code, stage) {
 function contractIdentity() {
   return freeze({
     contract: freeze({ id: CONTRACT.id, version: CONTRACT.version, definition_digest: CONTRACT.definition_digest }),
-    implementation: freeze({ package: '@aikdna/kdna-core', version: require('../../package.json').version }),
+    implementation: freeze({ package: '@aikdna/kdna-core', version: require('./version.js').version }),
   });
 }
 
 function implementationObservation() {
-  return freeze({ name: '@aikdna/kdna-core', version: require('../../package.json').version });
+  return freeze({ name: '@aikdna/kdna-core', version: require('./version.js').version });
 }
 
 // ---------- context registry ----------
@@ -325,7 +325,7 @@ function buildOutput(source, edits, policy, secrets) {
     manifest,
     evidence: {
       contract: { id: CONTRACT.id, version: CONTRACT.version, definition_digest: CONTRACT.definition_digest },
-      implementation: { package: '@aikdna/kdna-core', version: require('../../package.json').version },
+      implementation: { package: '@aikdna/kdna-core', version: require('./version.js').version },
       source_A: source.digestA,
       output: { A: digest(outputBytes), C, E },
       profile,

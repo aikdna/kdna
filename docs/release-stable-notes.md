@@ -4,6 +4,33 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.16
+
+- Exports zero-`fs` / zero-`@noble` browser subpaths
+  `@aikdna/kdna-core/creation-sections-browser` (`createSectionAssetBytes`,
+  `createSectionChecksumsBytes`) and `@aikdna/kdna-core/protected-host-crypto`
+  (`protectSectionBytesWithHostCrypto`,
+  `openProtectedSectionBytesWithHostCrypto`,
+  `produceProtectedSectionRevisionBytesWithHostCrypto`) plus scalar
+  `@aikdna/kdna-core/version`, eliminating runtime `package.json` metadata
+  inlining in browser bundles.
+- Hardens `KdnaAssetReader` (`src/asset-reader.js`) with bounded
+  `maxOutputLength` (`KDNA_ZIP_ENTRY_TOO_LARGE`) inflation protection, enforces
+  strict integer `slotIndex` bounds in `protection-crypto.js`, and removes dead
+  unimported `src/validate-pure.js`. Pairs with exact Read `0.13.10`.
+
+## Read 0.13.10
+
+- Adds optional `maxInlineBrakeHops` transitive closure hop-folding to
+  `compactReadResult` (`@aikdna/kdna-read/compact-view`), folding distant
+  transitive mandatory peers (`hop > maxInlineBrakeHops`) into
+  `folded_transitive_judgments` while scoping `loaded_judgment_ids` strictly to
+  inline-delivered judgment bodies and keeping Canonical IR `mandatory_closures`
+  and `ir_digest` unchanged.
+- Replaces static `package.json` imports in `installation.js` and
+  `protection-node.js` with scalar version metadata while preserving Node
+  disk-installation mismatch detection. Pairs with exact Core `0.37.16`.
+
 ## Core 0.37.15
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.13.9`

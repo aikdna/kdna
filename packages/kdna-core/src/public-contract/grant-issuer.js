@@ -83,7 +83,7 @@ function classify(error,stage){
  return failed('OUTPUT_INVALID',stage);
 }
 function getExternalGrantIssuerContract(){
- return freeze({id:definition.id,version:definition.version,definition_digest:definition.definition_digest,implementation:{package:'@aikdna/kdna-core',version:require('../../package.json').version},exports:[...definition.runtime_exports],limits:{container_bytes:MAX_BYTES,grant_bytes:MAX_GRANT,timeout_ms_max:60000,max_concurrent:MAX_CONCURRENT}});
+ return freeze({id:definition.id,version:definition.version,definition_digest:definition.definition_digest,implementation:{package:'@aikdna/kdna-core',version:require('./version.js').version},exports:[...definition.runtime_exports],limits:{container_bytes:MAX_BYTES,grant_bytes:MAX_GRANT,timeout_ms_max:60000,max_concurrent:MAX_CONCURRENT}});
 }
 function issueExternalKeyGrantForAsset(input,options,secrets){
  const start=monotonic();if(reserved>=MAX_CONCURRENT)return Promise.resolve(failed('INPUT_INVALID','input'));

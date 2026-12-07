@@ -56,8 +56,8 @@ function* canonicalChunks(value) {
 }
 
 function digestCanonical(value) {
-  const { sha256 } = require('@noble/hashes/sha256');
-  const hasher = sha256.create();
+  const { createSha256 } = require('../sha256-pure.js');
+  const hasher = createSha256();
   const encoder = new TextEncoder();
   const FLUSH_AT = 1 << 16;
   let buffer = '';
@@ -69,13 +69,13 @@ function digestCanonical(value) {
     }
   }
   if (buffer.length > 0) hasher.update(encoder.encode(buffer));
-  return 'sha256:' + Array.from(hasher.digest(), (n) => n.toString(16).padStart(2, '0')).join('');
+  return 'sha256:' + hasher.digestHex();
 }
 
 // Hashing is loaded only at the Core bytes boundary, never by Read's pure root.
 function digest(bytes) {
-  const { sha256 } = require('@noble/hashes/sha256');
-  return 'sha256:' + Array.from(sha256(bytes), n => n.toString(16).padStart(2, '0')).join('');
+  const { sha256Hex } = require('../sha256-pure.js');
+  return 'sha256:' + sha256Hex(bytes);
 }
 function concat(parts) {
   const length = parts.reduce((n, p) => n + p.length, 0);

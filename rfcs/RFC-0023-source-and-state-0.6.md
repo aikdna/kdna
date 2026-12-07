@@ -957,3 +957,33 @@ The following decisions remain with the Owner or public maintainers:
 
 None of these decisions is made by this draft. RFC-0023 remains a draft and
 does not authorize an implementation, migration, publication, or release.
+
+---
+
+## 9. External Companion Schemas and Container `0.6.0` Non-Mutation Boundary
+
+While Track A, Track B, and Track C container-internal payload wire changes
+remain deferred drafts, external tooling and non-critical extension carriers
+follow three companion boundaries without mutating Container `0.6.0` (`STORED`
+sections conformance) or `kdna.payload.judgment@0.5.1`:
+
+1. **External Unconfirmed Agent Revision Proposals (`kdna.proposal/1.0.0`)**:
+   External Agent revision proposals travel as standalone sidecars validated
+   against [`schema/proposal-1.0.0.schema.json`](../schema/proposal-1.0.0.schema.json).
+   Every external proposal pins `provenance.source_label: "agent_suggested"` and
+   `auto_apply_allowed: false`, caps `operations` at `1..32` `draft-patch`
+   entries, and structurally forbids `confirmation_record` at every object level
+   so human diff review and explicit author adoption remain the sole promotion
+   channel.
+2. **Non-Critical Source-Locator & Derivation Metadata (`kdna.provenance.sources/1.0.0`)**:
+   Structured source locators (`source_kind`, `anchor`, `lineage`) carried in
+   `PublicAssetDeclaration.extensions[]` (`id: "ext:kdna-source-provenance"`,
+   `critical: false`, `definition: "kdna.provenance.sources/1.0.0"`) validate
+   their decoded payload value against
+   [`schema/source-provenance-1.0.0.schema.json`](../schema/source-provenance-1.0.0.schema.json),
+   preserving round-trip authoring metadata without altering `CanonicalIR`
+   semantics.
+3. **Deterministic Container Compression Track ([RFC-0024](./RFC-0024-deterministic-container-compression.md))**:
+   Candidate container compression work (`RFC-0024`) is tracked separately from
+   `RFC-0023` and leaves Container `0.6.0`'s frozen `STORED` (`method 0`)
+   `sections/pack-N.kdnab` byte-range conformance untouched.

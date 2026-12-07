@@ -1113,3 +1113,138 @@ test('projectAssetOverview delivers single-call bounded overview with plaintext 
   assert.equal(esm.OVERVIEW_READ_CONTRACT, OVERVIEW_READ_CONTRACT);
   assert.equal(typeof esm.projectAssetOverview, 'function');
 });
+
+test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory closure peers without mutating CanonicalIR or default reads', () => {
+  const makeJudgmentNode = (id, focus, claim) => ({
+    id: `node:judgment:${id}`,
+    role: 'judgment',
+    owner_judgment_id: id,
+    target: { kind: 'judgment', id },
+    value: {
+      id,
+      focus,
+      form: 'conclusion',
+      answer_kind: { term: 'determination' },
+      core_expression: { statement: claim, qualification_refs: [] },
+      result: { statement: claim },
+      result_contract: { id: `rc:${id}`, kind: 'text' },
+      method: { method: { term: 'experience' }, components: [] },
+      material_refs: [],
+      reason_refs: [],
+      parent_ref: null,
+      ports: [],
+      inputs: [],
+      content_uses: [],
+    },
+  });
+
+  const modelBody = {
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'ready',
+    fingerprint: {
+      request_id: 'req:hop-fold',
+      snapshot_id: 'snapshot:hop-fold',
+      asset: {
+        asset_id: 'asset:hop-test',
+        asset_version: '1.0.0',
+        judgment_version: '1.0.0',
+      },
+    },
+    content: {
+      selected: { judgment_ids: ['j:0'] },
+      declarations: [],
+      closure: [
+        makeJudgmentNode('j:0', 'Selected primary judgment', 'Selected primary stance.'),
+        makeJudgmentNode('j:1', 'Direct 1-hop qualifier brake', 'Immediate qualifier brake.'),
+        makeJudgmentNode('j:2', 'Transitive 2-hop conflict peer', 'Transitive second-hop brake.'),
+        {
+          id: 'node:boundary:b-j2',
+          role: 'boundary',
+          owner_judgment_id: 'j:2',
+          owner: { kind: 'judgment', id: 'j:2' },
+          value: { id: 'b:j2-only', effect: 'exclude', statement: 'Restriction owned exclusively by 2-hop j:2.' },
+        },
+      ],
+      relationships: [
+        {
+          id: 'rel:j1-qualifies-j0',
+          kind: { term: 'qualify' },
+          direction: 'directed',
+          participants: [
+            { role: { term: 'qualifier' }, judgment_ref: 'j:1' },
+            { role: { term: 'qualified' }, judgment_ref: 'j:0' },
+          ],
+          operator: { term: 'qualifies' },
+          effect: { term: 'limits_interpretation' },
+          statement: 'j:1 directly qualifies j:0 (1 hop).',
+        },
+        {
+          id: 'rel:j1-conflicts-j2',
+          kind: { term: 'conflict' },
+          direction: 'undirected',
+          participants: [
+            { role: { term: 'side_a' }, judgment_ref: 'j:1' },
+            { role: { term: 'side_b' }, judgment_ref: 'j:2' },
+          ],
+          operator: { term: 'conflicts_with' },
+          effect: { term: 'preserves_disagreement' },
+          statement: 'j:2 conflicts with j:1 (2 hops from j:0).',
+        },
+      ],
+      asset_index: [
+        { target: { kind: 'judgment', id: 'j:2' }, handle_id: 'handle:j2' },
+      ],
+    },
+  };
+
+  // 1. Default (maxInlineBrakeHops omitted): full mandatory closure inline
+  const fullCompact = compactReadResult(modelBody);
+  assert.deepEqual(
+    fullCompact.related_judgments.map((j) => j.id),
+    ['j:1', 'j:2'],
+  );
+  assert.equal(fullCompact.folded_transitive_judgments, undefined);
+  assert.deepEqual(fullCompact.loaded_judgment_ids, ['j:0', 'j:1', 'j:2']);
+  assert.equal(fullCompact.local_restrictions?.length, 1);
+
+  // 2. Opt-in maxInlineBrakeHops: 1 keeps 1-hop inline and folds >=2-hop peers
+  const folded1 = compactReadResult(modelBody, { maxInlineBrakeHops: 1 });
+  assert.deepEqual(
+    folded1.related_judgments.map((j) => j.id),
+    ['j:1'],
+  );
+  assert.deepEqual(folded1.folded_transitive_judgments, [
+    {
+      id: 'j:2',
+      focus: 'Transitive 2-hop conflict peer',
+      hop: 2,
+      handle_id: 'handle:j2',
+    },
+  ]);
+  assert.deepEqual(
+    folded1.loaded_judgment_ids,
+    ['j:0', 'j:1'],
+    'loaded_judgment_ids must include ONLY inline-delivered judgment bodies',
+  );
+  assert.equal(
+    folded1.local_restrictions,
+    undefined,
+    'local restrictions owned exclusively by folded >1-hop peers must not leak inline',
+  );
+
+  // 3. includeHandles: false omits handle_id on folded_transitive_judgments
+  const foldedNoHandles = compactReadResult(modelBody, { maxInlineBrakeHops: 1, includeHandles: false });
+  assert.deepEqual(foldedNoHandles.folded_transitive_judgments, [
+    {
+      id: 'j:2',
+      focus: 'Transitive 2-hop conflict peer',
+      hop: 2,
+    },
+  ]);
+
+  // 4. Invalid maxInlineBrakeHops rejected fail-closed
+  for (const invalid of [0, -1, 1.5, '1']) {
+    assert.throws(() => compactReadResult(modelBody, { maxInlineBrakeHops: invalid }), TypeError);
+  }
+});

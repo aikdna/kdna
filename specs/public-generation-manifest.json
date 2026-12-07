@@ -11,9 +11,9 @@
       "sha256": "ddeb1ce30044575b6a22508716e95b4c8134c300fe2962d292011fed96595ad3"
     },
     {
-      "bytes": 50853,
+      "bytes": 50855,
       "path": "specs/public-contract-decisions.json",
-      "sha256": "40a0278cacf168fdcfba0e2e0e2b6c157a166e4d57683d58f72c223a2881ff6a"
+      "sha256": "b2756a010c6f6565e488f019abfb1f8309acb00fdc74e20b933d8ce5ce8d5049"
     },
     {
       "bytes": 17230,
@@ -21,14 +21,14 @@
       "sha256": "15f4ff4c2d3ddc3f48af2e4683fbe7b32e72a57e20a8a68dfa3c1b6af6284cf5"
     },
     {
-      "bytes": 13173,
+      "bytes": 13174,
       "path": "specs/public-version-policy.md",
-      "sha256": "90bee6117d9e1a2f533677d1f1d2ae5246dc4b3ac85188822ed347ff1f1eb293"
+      "sha256": "7197693ab4829c745ad0ad444d88149d86749c5865e0f8c24fb91fe90c160fd2"
     },
     {
-      "bytes": 11841,
+      "bytes": 11842,
       "path": "specs/read-contract.md",
-      "sha256": "2d3a214b35d5538cb3c50bee75cf32390947449410ffdafe8a7585e7a567ffc3"
+      "sha256": "81260e19a91b022b90fae6b4f9fa7ca24e7891e942929ae34a201fcfead299ae"
     },
     {
       "bytes": 19907,
@@ -89,17 +89,17 @@
     {
       "bytes": 15359,
       "path": "specs/external-grant-issuer-r2-binding-8.schema.json",
-      "sha256": "13671415e2efb4c0ba4fba533d6c69e3ac9ba6b1985cf2b60ee4269b8ebc7f6e"
+      "sha256": "32aa4a7eff6721fd9a6e897737c9184f3a5b26a7ae3a216ce2f5b57241083a68"
     },
     {
       "bytes": 34573,
       "path": "specs/protected-source-r2-binding-8.schema.json",
-      "sha256": "bd68ecddf8acbc773bafaaaa7b0537a1699482f1cd20eb9ac745241a9482a631"
+      "sha256": "21271f3cc7eb6e2f394215f49c6ecbdb416aea3c663e39380750f6b097097a9e"
     },
     {
       "bytes": 251065,
       "path": "specs/protection-admission-r2-binding-8.schema.json",
-      "sha256": "bcb8a8d4684ace726b3e092be7625d0c79637959b720775a814a36f87a737b82"
+      "sha256": "456b68184648f2abbdf05ced3236721466c8884aaf8a5fc9548112bd99300419"
     },
     {
       "bytes": 44065,
@@ -122,7 +122,7 @@
       "sha256": "d0541adb245e2cc600abc605e9e783760b35bbdb48de69a1d482a72bb43664df"
     }
   ],
-  "derived_aggregate_sha256": "8d75525a89222704bdc9e86bc8f146bf518be92b3fb1b2369114d4949b0641cb",
+  "derived_aggregate_sha256": "3c145ec16ee9ec9a0c2b2104aacf7101aaaa3d1a75807a8966724c08e6b3b335",
   "excluded": [
     "specs/public-generation-manifest.json",
     "docs/audits/2026-09-06-open-wave1-machine-source-implementation.json",
@@ -708,9 +708,9 @@
       "sha256": "26bdc553e3a49b66e10985051512ca72fef8e7fe015d93d8711b9cc50abab807"
     },
     {
-      "bytes": 18779,
+      "bytes": 18780,
       "path": "packages/kdna-core/src/public-contract/issuer-contract.generated.json",
-      "sha256": "20e47b53300a3e2aa447fe0a1d481a28656e02ecdee10823c9d5519113df1855"
+      "sha256": "92cc7ba7bc6c02a0c7ff7f2d59494a80ec317e0a1fc39e24c118d404422883de"
     },
     {
       "bytes": 469,
@@ -720,7 +720,7 @@
     {
       "bytes": 4051,
       "path": "packages/kdna-core/src/public-contract/key-grant-issuer-node.d.ts",
-      "sha256": "07c8712398803b5836e32e9d0c19b6b185e4acf72515c037ca4eb458272a07f2"
+      "sha256": "a8506223f8eb4cf00be1cbae6fe926f4d523bd442b80678e2a8e1f7fbdbfd9a9"
     },
     {
       "bytes": 214,
@@ -728,14 +728,14 @@
       "sha256": "e43a1dca3f401ccb8a24457add8012f0e5289ffb75905646c39da36dce8d2136"
     },
     {
-      "bytes": 11655,
+      "bytes": 11657,
       "path": "packages/kdna-core/src/public-contract/package-set-contract.generated.json",
-      "sha256": "1b9f4e4ad8b65724ef98292834d762f11b7689197f5d3dbf956a0176b8a895c1"
+      "sha256": "fffaa092732226f80d36cd07ea71d244ef95d206180516ff46721f71fc188601"
     },
     {
-      "bytes": 5624,
+      "bytes": 5625,
       "path": "packages/kdna-core/src/public-contract/package-set-node.d.ts",
-      "sha256": "d8b9d6f521e82d26c13cd9a34081b821b73fd3a573842743ff3d28bea54801a2"
+      "sha256": "1d4c316b6dded5a7f7014d252ddb3501952751547bf6a38adb26afe83b8c8d83"
     },
     {
       "bytes": 591,
@@ -748,24 +748,24 @@
       "sha256": "e5398bd03ad0cf4f81b381ee9036e6778d6a137428b87ded1b6f10d44073c938"
     },
     {
-      "bytes": 13969,
+      "bytes": 13970,
       "path": "packages/kdna-core/src/public-contract/protected-source-contract.generated.json",
-      "sha256": "be8583d2b69fa48f570518356da2e7b7c4652d92567633cfb4157113ee6e3993"
+      "sha256": "0799cc144979c8f49bfb5b4c6a9404a3902c7d7993188a89d823638b9845917c"
     },
     {
       "bytes": 10226,
       "path": "packages/kdna-core/src/public-contract/protected-source-node.d.ts",
-      "sha256": "6a7127dc11d0660141b7cdf0cbb368c287164887964d53d185e2da439a75b9e1"
+      "sha256": "9d0463802350e672ea6dfcb401922ddb8833e7a5cbb8eb8207cd9d2610404921"
     },
     {
-      "bytes": 65591,
+      "bytes": 65592,
       "path": "packages/kdna-core/src/public-contract/protection-contract.generated.json",
-      "sha256": "49d85708866371d06fb0a369b8d3c326a12649a6062e99373cf50da238aadcda"
+      "sha256": "9dd4f108fc7693ce04cb17599443907c8242aa1a2390c3d882cd239ae6289965"
     },
     {
       "bytes": 15822,
       "path": "packages/kdna-core/src/public-contract/protection-node.d.ts",
-      "sha256": "5bb6d6901bc107d3c6c0e441fa3acb687b9795c8f898aab069fd9b4010981a17"
+      "sha256": "4d18571fc4355144e5770ae366388791dad42b1b6efbc8463db28ee0bb52f209"
     },
     {
       "bytes": 1211,
@@ -828,9 +828,9 @@
       "sha256": "a41f5c6de7cb7a0978d639c1312e9313335d468bd402691873ace17e87649115"
     },
     {
-      "bytes": 60,
+      "bytes": 61,
       "path": "packages/kdna-read/src/installation.generated.json",
-      "sha256": "20cb96aa3044f0c0001e29e19fd10208a59e8ed413326bb67846a3759f4fed3c"
+      "sha256": "8d2491a4537a04a0bfcda42ba50771ee8007114cd43cfe1c96ea92d14d125c4f"
     },
     {
       "bytes": 359,
@@ -838,9 +838,9 @@
       "sha256": "5733ca8c8be900ff68c48f5b8f58f9c9b577f2368382430be23c4af4be9ac30b"
     },
     {
-      "bytes": 4643,
+      "bytes": 4644,
       "path": "packages/kdna-read/src/package-set-contract.generated.json",
-      "sha256": "63693366d5c71c09d1f7a5a0d1188aaa9712fa40c2219cf34fdc557703f88eb0"
+      "sha256": "4bfc3bc3b2c03c69b3c25ea2db0c80b1d10e0d6672e850dd57194dfd9f8fff56"
     },
     {
       "bytes": 2267,
@@ -853,9 +853,9 @@
       "sha256": "653eeb563ec356113a9a9de4c2dbdbd9647714919c17f01d9ee33c5de1d44564"
     },
     {
-      "bytes": 6339,
+      "bytes": 6451,
       "path": "packages/kdna-read/src/protection-node.js",
-      "sha256": "88f438617f61f71d170b29d0e60feb3f30170cc78d3609aa52215bffdbb4ca69"
+      "sha256": "c31e92dfecae5816bbccd19223e458358424a04c2caa4aaee90f6bb987a684e6"
     },
     {
       "bytes": 3508,
@@ -890,17 +890,17 @@
     {
       "bytes": 4091,
       "path": "specs/external-grant-issuer.d.ts",
-      "sha256": "3d73af3548aa053c2d9205e7b7661058bf6b07c02947079c61015b257f22dbe4"
+      "sha256": "632f3414cdf1f673b77a1afedec919d0762870d7c292870611ea70f1d0658dca"
     },
     {
-      "bytes": 12739,
+      "bytes": 12740,
       "path": "specs/package-set-node-0.2.1.schema.json",
-      "sha256": "6745a1f35cecb34098ab5f583aa47bf1f78924b3fa7e0cd5dc2675dd7b4ad37a"
+      "sha256": "e807e28de012575988be42e9fc10c3c22005f4c3d396de29c1e8661139f52965"
     },
     {
-      "bytes": 2304,
+      "bytes": 2305,
       "path": "specs/package-set-node.d.ts",
-      "sha256": "46d6c0dab04202cab95a94da77cfa650251ca9e5f18f979740c115b3df242924"
+      "sha256": "9c02a7107f88b9aa305ed5e75fe34e51c3126b0db8720ce50ac3be9ec8269f49"
     },
     {
       "bytes": 2750,
@@ -910,12 +910,12 @@
     {
       "bytes": 10466,
       "path": "specs/protected-source.d.ts",
-      "sha256": "de8414610f2edd8c50cf3dd94fcf67b87b922e2e6801e51ae5dcaa003c74e047"
+      "sha256": "f88ed261e7e93f0ee933fc8608e2cdaf7f37f73c0484359ea3a7b48e03c877a5"
     },
     {
       "bytes": 15862,
       "path": "specs/protection-admission.d.ts",
-      "sha256": "9ebdf4917394772475eeafc02be9da9c17e50f431fe184caa96eff48b6170418"
+      "sha256": "b954915690f44b84daa191f8313339c7f0827511f94ac4ff92d748393835e759"
     },
     {
       "bytes": 6219,
@@ -968,9 +968,9 @@
     }
   ],
   "source": {
-    "bytes": 1558532,
+    "bytes": 1558539,
     "path": "specs/public-semantic-source.json",
-    "sha256": "5f462735ada07987ee8cac7e8e8e8214d5f2e6cdf9ba347c755f539b781d3c00"
+    "sha256": "ea189e33f99f2664c6bf9314dfa4c2d4c952030433f907183c8498a8c58dcfcf"
   },
   "status": "UNPUBLISHED_GENERATED_STRUCTURE",
   "tools": {
@@ -985,7 +985,7 @@
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "48aaa954d8483d5147224f52b8ed37c151235a7a5b29adaa42389efaf664830f"
+      "sha256": "4c883ffa9598d5e2b450d420fd93f0c2c05037a34a1a37916b450775af202c6e"
     },
     "base_types": 432,
     "canonical_types": 796

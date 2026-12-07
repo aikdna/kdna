@@ -2,7 +2,6 @@
  * @aikdna/kdna-core — CJS entry point
  */
 const loader = require('./loader');
-const validate = require('./validate-pure');
 const render = require('./render');
 const compose = require('./compose');
 const assetReader = require('./asset-reader');
@@ -21,7 +20,6 @@ module.exports = {
   ...publicApi,
   ...assetSignature,
   ...loader,
-  ...validate,
   ...render,
   ...compose,
   ...assetReader,

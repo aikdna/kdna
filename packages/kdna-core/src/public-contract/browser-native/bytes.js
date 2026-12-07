@@ -1,6 +1,6 @@
 "use strict";
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
-const utf8=value=>encoder.encode(value);
+const utf8=value=>{const raw=encoder.encode(value);return raw instanceof Uint8Array?raw:Uint8Array.from(raw);};
 const u16=(bytes,offset)=>new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint16(offset,true);
 const u32=(bytes,offset)=>new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(offset,true);
 function equal(a,b){return a.length===b.length&&a.every((value,index)=>value===b[index]);}

@@ -368,7 +368,14 @@ export interface KdnaDecryptOptions {
   }) => string | Uint8Array | Promise<string | Uint8Array>;
 }
 
-export function createKdnaAssetReader(): KdnaAssetReader;
+export const DEFAULT_MAX_ZIP_ENTRY_BYTES: 67108864;
+
+export interface KdnaAssetReaderOptions {
+  maxEntryBytes?: number;
+  maxOutputLength?: number;
+}
+
+export function createKdnaAssetReader(options?: KdnaAssetReaderOptions): KdnaAssetReader;
 
 export const LICENSED_ENTRY_PROFILE: 'kdna.encryption.licensed-entry';
 export const PASSWORD_PROTECTED_PROFILE: 'kdna.encryption.password';
@@ -1593,13 +1600,6 @@ export interface KDNASemver {
 export function parseSemver(version: string): KDNASemver | null;
 export function compareSemver(left: string, right: string): number;
 export function satisfies(version: string, range: string): boolean;
-
-// Validate
-export function validateDomainSchema(
-  dataMap: KDNAFileDataMap,
-  schemaMap?: Record<string, any>,
-): ValidationResult;
-export function validateCrossFile(dataMap: KDNAFileDataMap): ValidationResult;
 
 // Render
 export function renderPreviewHTML(domain: LoadedDomain, manifest?: KDNAManifest): string;

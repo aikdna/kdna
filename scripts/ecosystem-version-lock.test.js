@@ -300,7 +300,7 @@ test('explicit historical root inputs preserve the default current dependency sc
   const current = readPeer(scan(undefined));
   const explicitlyCurrent = readPeer(scan(false));
   const historical = readPeer(scan(true));
-  assert.equal(current.declared, '0.37.15');
+  assert.equal(current.declared, '0.37.16');
   assert.deepEqual(explicitlyCurrent, current);
   // The frozen input and its accepted baseline bind the historical package pair.
   assert.equal(historical.declared, '0.37.12');
@@ -322,7 +322,7 @@ test('explicit historical root inputs preserve the default current dependency sc
   const published = require('../docs/release-coordinates.json').packages.find(
     (row) => row.name === current.packageName,
   );
-  assert.equal(published.version, current.declared);
+  assert.equal(published.candidate_version ?? published.version, current.declared);
   // A new registry release does not update the separately accepted dependency snapshot.
   assert.equal(evaluateConsumers([current], compatibility)[0].ok, false);
   // A declaration that differs from its baseline is refused unless an accepted

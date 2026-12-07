@@ -43,12 +43,12 @@
         {
           "path": "packages/kdna-core/package.json",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.15"
+          "version": "0.37.16"
         },
         {
           "path": "packages/kdna-read/package.json",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.9"
+          "version": "0.13.10"
         },
         {
           "path": "packages/kdna/package.json",
@@ -79,7 +79,7 @@
           "path": "packages/kdna-read/package.json",
           "section": "peerDependencies",
           "name": "@aikdna/kdna-core",
-          "declared": "0.37.15"
+          "declared": "0.37.16"
         },
         {
           "path": "packages/kdna/package.json",
@@ -102,7 +102,7 @@
         },
         {
           "path": "package-lock.json",
-          "sha256": "2ba9d886ef3570ebf81600e3877d79f06ccc14deff4be3da524acae477e3c537",
+          "sha256": "a36ccc9530a15b86cc2c6c620d0355b630e417378655622837da73eb4b2a9e4c",
           "local_archives": []
         }
       ],
@@ -207,9 +207,9 @@
         {
           "directory": "packages/kdna-core",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.15",
-          "member_count": 325,
-          "members_sha256": "27ffdb22e65ee9567e4d045dbd334ceddefee6c7ebfb4bc40a26b8d3006a60f9",
+          "version": "0.37.16",
+          "member_count": 337,
+          "members_sha256": "807017eae2fc96e2ff00353bbcd11da9fd4647facecef0ff983c7b19c38edf6f",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -265,6 +265,7 @@
             "src/legacy-runtime-types.d.ts",
             "src/loader-compatibility.js",
             "src/public-contract/admit.js",
+            "src/public-contract/aes-kw-pure.js",
             "src/public-contract/authoring-node.d.ts",
             "src/public-contract/authoring-node.js",
             "src/public-contract/authoring-node.mjs",
@@ -277,6 +278,7 @@
             "src/public-contract/browser-native/canonical-json-shim.js",
             "src/public-contract/browser-native/cbor.js",
             "src/public-contract/browser-native/component-semantics.js",
+            "src/public-contract/browser-native/container-writer-browser.js",
             "src/public-contract/browser-native/cross-entry.js",
             "src/public-contract/browser-native/digests.js",
             "src/public-contract/browser-native/failure-state.js",
@@ -329,6 +331,9 @@
             "src/public-contract/container-writer.js",
             "src/public-contract/container.js",
             "src/public-contract/creation-common.js",
+            "src/public-contract/creation-sections-browser.d.ts",
+            "src/public-contract/creation-sections-browser.js",
+            "src/public-contract/creation-sections-browser.mjs",
             "src/public-contract/creation-sections-node.d.ts",
             "src/public-contract/creation-sections-node.js",
             "src/public-contract/creation-sections-node.mjs",
@@ -395,6 +400,9 @@
             "src/public-contract/protected-browser.d.ts",
             "src/public-contract/protected-browser.js",
             "src/public-contract/protected-browser.mjs",
+            "src/public-contract/protected-host-crypto.d.ts",
+            "src/public-contract/protected-host-crypto.js",
+            "src/public-contract/protected-host-crypto.mjs",
             "src/public-contract/protected-payload-capture.js",
             "src/public-contract/protected-payload-comment-locator.js",
             "src/public-contract/protected-payload-request.js",
@@ -501,6 +509,7 @@
             "src/public-contract/sections/validators.cjs",
             "src/public-contract/selected-context.generated.js",
             "src/public-contract/semantic-admission.js",
+            "src/public-contract/sha256-pure.js",
             "src/public-contract/source-migration-node.d.ts",
             "src/public-contract/source-migration-node.js",
             "src/public-contract/source-migration-node.mjs",
@@ -529,6 +538,9 @@
             "src/public-contract/types.d.ts",
             "src/public-contract/validate.js",
             "src/public-contract/validators.generated.js",
+            "src/public-contract/version.d.ts",
+            "src/public-contract/version.js",
+            "src/public-contract/version.mjs",
             "src/remote-runtime.d.ts",
             "src/remote-runtime.js",
             "src/remote-runtime.mjs",
@@ -542,9 +554,9 @@
         {
           "directory": "packages/kdna-read",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.9",
-          "member_count": 102,
-          "members_sha256": "6a49543f8e36033893ae0fa360c746f12b647117162b34ec8fb40c1fb7478f26",
+          "version": "0.13.10",
+          "member_count": 103,
+          "members_sha256": "77b06575817b0dfde2646db8064f7accc7f0a0fa57c2a41f819bc18374f3971f",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -647,7 +659,8 @@
             "src/transport.js",
             "src/transport.mjs",
             "src/types.d.ts",
-            "src/util.js"
+            "src/util.js",
+            "src/version.js"
           ],
           "install_scope": "source-package-member-inspection"
         },

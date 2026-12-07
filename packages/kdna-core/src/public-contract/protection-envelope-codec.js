@@ -138,4 +138,8 @@ function validateEnvelopeShape(value, profile) {
 function passwordAadBytes(manifest) {
   return new TextEncoder().encode(['kdna.envelope.aead','0.1.0',manifest.asset_uid,manifest.asset_id,manifest.version,'payload.kdnab',manifest.access,manifest.entitlement.profile].join('\n'));
 }
-module.exports = { encodeEnvelope, decodeEnvelope, envelopeRegExp, decode64Bytes, validateEnvelopeShape, passwordAadBytes };
+function encode64Bytes(bytes, url = false) {
+  if (!(bytes instanceof Uint8Array)) invalid();
+  return b64Encode(bytes, url);
+}
+module.exports = { encodeEnvelope, decodeEnvelope, envelopeRegExp, encode64Bytes, decode64Bytes, validateEnvelopeShape, passwordAadBytes };

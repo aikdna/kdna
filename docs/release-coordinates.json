@@ -3,7 +3,7 @@
   "channel": "stable",
   "npm_tag": "latest",
   "registry": "https://registry.npmjs.org/",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "note": "Single source for the public coordinate statements in README.md, the website/llms.txt snippet and the publication checks. Values are observed publication facts, not intentions. A row may declare `candidate_version`: a version the source produces that the registry has not published.",
   "packages": [
     {
@@ -17,7 +17,8 @@
       "artifact_sha256": "62b4a3a2a437566aec09f48b2c90f6eef2164b9d4149f0e68cac0f8fe61b93fe",
       "release_id": 471066711,
       "release_published_at": "2026-12-06T09:48:33Z",
-      "publish_run": 47635071496
+      "publish_run": 47635071496,
+      "candidate_version": "0.37.16"
     },
     {
       "unit": "read",
@@ -30,20 +31,21 @@
       "artifact_sha256": "922bde7e475fe6466b28cb9ad230c83686b6c34f64c48395a45dc555422a4914",
       "release_id": 471069969,
       "release_published_at": "2026-12-06T09:54:12Z",
-      "publish_run": 47635564968
+      "publish_run": 47635564968,
+      "candidate_version": "0.13.10"
     },
     {
       "unit": "cli",
       "name": "@aikdna/kdna-cli",
-      "version": "0.47.5",
+      "version": "0.47.6",
       "npm_tag": "latest",
       "repository": "aikdna/kdna-cli",
-      "release_tag": "0.47.5",
-      "source_commit": "786e3627fdc8b7cacdf29fc9193e06f094c8190c",
-      "artifact_sha256": "b4b0b2b31794603b173d0fd89d1dee3d5dba0b87d432a1fab1ca6e4a126b8dbc",
-      "release_id": 471076977,
-      "publish_run": 47636601216,
-      "release_published_at": "2026-12-06T10:05:55Z"
+      "release_tag": "0.47.6",
+      "source_commit": "cea7bd0ceeed9b8721ae0b3386593cf6b44290e8",
+      "artifact_sha256": "184e8a6df40d8d9c2b9f3448bab400c67c04ffcaf1eb053437a73e906dd7179e",
+      "release_id": 472380728,
+      "publish_run": 47836977055,
+      "release_published_at": "2026-12-07T14:01:19Z"
     },
     {
       "unit": "studio-core",
@@ -78,17 +80,17 @@
     {
       "unit": "skills",
       "name": "aikdna/kdna-skills",
-      "main_commit": "1613fbfe2b96d00f3958a38e53e7a738ad86ea31",
+      "main_commit": "4cbd8a676adf9ee761ae37a5eb05576233077e3f",
       "mcp_package": "@aikdna/kdna-mcp-server",
-      "mcp_version": "0.8.9",
-      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.9",
-      "release_tag": "kdna-mcp-server-0.8.9",
-      "artifact_sha256": "ed93d7c0058abcaba69819af30f4589bd0fcef601f00e520b023c8580ce4b851",
-      "publish_run": 47625689389,
-      "release_id": 471004505,
-      "release_published_at": "2026-12-06T08:01:07Z",
-      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.9 on latest",
-      "source_commit": "1613fbfe2b96d00f3958a38e53e7a738ad86ea31"
+      "mcp_version": "0.8.10",
+      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.10",
+      "release_tag": "kdna-mcp-server-0.8.10",
+      "artifact_sha256": "7dfb364b4a41f5e92530c4e456443e691b449577e07fb915d5bdad7acb0a05c3",
+      "publish_run": 47829520301,
+      "release_id": 472329030,
+      "release_published_at": "2026-12-07T13:20:35Z",
+      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.10 on latest",
+      "source_commit": "4cbd8a676adf9ee761ae37a5eb05576233077e3f"
     }
   ],
   "preserved_preview_tags": {

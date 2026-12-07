@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aikdna/kdna/schema/attribution-1.0.0.schema.json",
+  "title": "KDNA Host Delta Attribution Sidecar (1.0.0)",
+  "description": "Closed post-generation (T_gen) Host delta attribution sidecar schema binding model-reported or user-confirmed decision deltas to deterministic read-time (T_read) receipt coordinates without mutating cryptographic read attestation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "trace_id",
+    "claim_basis",
+    "bindings",
+    "events"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "kdna.attribution/1.0.0",
+      "description": "Closed schema coordinate for the T_gen Host delta attribution sidecar."
+    },
+    "trace_id": {
+      "$ref": "#/$defs/boundedId",
+      "description": "Caller-assigned identifier for this post-generation attribution trace."
+    },
+    "created_at": {
+      "$ref": "#/$defs/isoUtcTimestamp",
+      "description": "Optional ISO-8601 UTC timestamp ending in Z."
+    },
+    "claim_basis": {
+      "type": "string",
+      "enum": [
+        "model_self_reported",
+        "user_confirmed"
+      ],
+      "description": "Provenance of the post-generation attribution claims; never treated as cryptographic read attestation."
+    },
+    "prior_intent": {
+      "$ref": "#/$defs/boundedText",
+      "description": "Optional summary of pre-read intent prior to inspecting loaded judgment bodies."
+    },
+    "action_authorized": {
+      "type": "boolean",
+      "const": false,
+      "description": "Attribution sidecars record post-generation observability only and never authorize actions."
+    },
+    "bindings": {
+      "type": "array",
+      "description": "Per-asset T_read bindings against which cited judgment IDs are resolved and subset-checked.",
+      "items": {
+        "$ref": "#/$defs/binding"
+      }
+    },
+    "events": {
+      "type": "array",
+      "description": "Recorded post-generation disposition events referencing inline-loaded judgment IDs.",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "$defs": {
+    "boundedId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "boundedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "boundedText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "isoUtcTimestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$"
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "asset_version",
+        "artifact_digest",
+        "loaded_judgment_ids"
+      ],
+      "properties": {
+        "asset_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "asset_uid": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "asset_version": {
+          "$ref": "#/$defs/boundedVersion"
+        },
+        "artifact_digest": {
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "request_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "loaded_judgment_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/boundedId"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "judgment_ids"
+      ],
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "disposition": {
+          "type": "string",
+          "enum": [
+            "no_op",
+            "override",
+            "brake",
+            "overridden_by_live_fact",
+            "gap"
+          ]
+        },
+        "judgment_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/boundedId"
+          },
+          "uniqueItems": true
+        },
+        "asset_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "artifact_digest": {
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "prior_intent": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "delta_summary": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "live_fact": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "counterexample": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "cited_source_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/boundedId"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "override",
+                  "brake",
+                  "overridden_by_live_fact",
+                  "gap"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "delta_summary"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "no_op",
+                  "override",
+                  "brake",
+                  "overridden_by_live_fact"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "judgment_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "gap"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "counterexample"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
