@@ -1,6 +1,6 @@
 'use strict';
 
-const { version: KDNA_LOADER_VERSION } = require('../package.json');
+const { version: KDNA_LOADER_VERSION } = require('./public-contract/version.js');
 
 // `compatibility.min_loader_version` is a strict `x.y.z` decimal triple:
 // leading zeros, prefixes, prerelease suffixes, build metadata, missing

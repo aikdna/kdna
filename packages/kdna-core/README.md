@@ -2,14 +2,15 @@
 > This package is one coordinate of the combination listed in the [top-level entry](../../README.md); that entry renders publication state, registry status and the installation route from the release-coordinate matrix.
 
 
-Package `@aikdna/kdna-core` version `0.37.15`, paired with exact Read `0.13.9`.
+Package `@aikdna/kdna-core` version `0.37.16`, paired with exact Read `0.13.10`.
 The compiled browser/Node tuple is Core `kdna.core/0.8.2`,
 Container `0.5.0`, Payload `0.5.1`, Canonical IR `0.6.1`, Read `0.6.4`,
 and Capsule/Plan/Host/Trace `0.3.1`.
 This version uses a strict-CSP, zero-eval schema runtime, native
 `id-aes256-wrap` RFC-0018 key wrapping, pre-schema
 `compatibility.min_loader_version` enforcement across `0.6.0` admission routes,
-bounded structured shape diagnostics, and pairs with exact Read `0.13.9`.
+bounded structured shape diagnostics, zero-`fs` / zero-`@noble` browser section
+creation and Host-crypto envelope subpaths, and pairs with exact Read `0.13.10`.
 Native section
 subpaths separately use Container `0.6.0` and Read `0.7.0-candidate`. See the
 [specification index](../../SPEC-INDEX.md) and
@@ -23,7 +24,7 @@ it stays true for this artifact after later versions appear.
 
 This source follows [`package.json`](package.json). Exact source, package bytes,
 installed dependency identity and registry publication each require their own
-checks. Core `0.37.14` paired with Read `0.13.8`, Core `0.37.13` paired with Read `0.13.7`, Core `0.37.12` paired with Read `0.13.6`, Core `0.37.11` paired with Read `0.13.5`, Core `0.37.10` paired with Read `0.13.4`, Core `0.37.9` paired with Read `0.13.3`, Core `0.37.8` paired with Read `0.13.2`, Core `0.37.7` paired with
+checks. Core `0.37.15` paired with Read `0.13.9`, Core `0.37.14` paired with Read `0.13.8`, Core `0.37.13` paired with Read `0.13.7`, Core `0.37.12` paired with Read `0.13.6`, Core `0.37.11` paired with Read `0.13.5`, Core `0.37.10` paired with Read `0.13.4`, Core `0.37.9` paired with Read `0.13.3`, Core `0.37.8` paired with Read `0.13.2`, Core `0.37.7` paired with
 Read `0.13.1`, Core `0.37.6` paired with Read `0.13.0`, Core `0.37.5`, Core `0.37.4`,
 Read `0.12.1`, Core `0.37.3`, Read `0.12.0`, Core `0.37.2`, Read `0.11.3`,
 Core `0.37.0` and Read `0.11.1` are earlier coordinates that remain installable
@@ -55,6 +56,8 @@ Core admits one immutable container, validates its Manifest and typed Payload, r
 | `/protection-node` | `getProtectionContract`, `admitProtectedNode`, `bindProtectionOperation`, `disposeProtectionOperation`, `protectSourceBytes` | Explicit Node protection, trusted provider and opaque operation |
 | `/protected-browser` | `getProtectionContract`, `admitProtectedBrowser` | Host-supplied container bytes, plaintext Payload and unlock observation; trusted provider |
 | `/protected-sections-browser` | `admitProtectedPayloadRequestJson`, `inspectProtectedPayloadRequest`, `createProtectedPayloadReadAuthorityJson`, `admitProtectedSectionBrowser`, `inspectProtectedPayloadSnapshot`, `bindProtectedPayloadRequest`, `disposeProtectedSectionOperation` | Genuine browser admission snapshot, closed JSON request and independently trusted authority |
+| `/creation-sections-browser` | `createSectionAssetBytes`, `createSectionChecksumsBytes` | Pure-JS zero-`fs` / zero-`@noble` in-memory `0.6.0` sections container and `ChecksumsDocument06` production |
+| `/protected-host-crypto` | `protectSectionBytesWithHostCrypto`, `openProtectedSectionBytesWithHostCrypto`, `produceProtectedSectionRevisionBytesWithHostCrypto` | Single-slot and multi-slot (`0..15`) `kdna.envelope.aead/0.1.0` `0.6.0` section protection, unlock, and revision via injected sync/async `hostCrypto` |
 
 The candidate `/protected-sections-browser` entry retains one genuine accepted snapshot from `/protected-browser`'s `admitProtectedBrowser`. Admit the request JSON, create an independently trusted Read authority, then call `admitProtectedSectionBrowser(snapshot, request, authority)` and retain its returned operation and normalized request. Bind later request JSON with `bindProtectedPayloadRequest`; close the operation with `disposeProtectedSectionOperation`. The [generated declarations](src/public-contract/protected-sections-browser.d.ts) define the seven callables and closed inputs.
 

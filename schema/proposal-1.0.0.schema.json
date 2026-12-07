@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aikdna/kdna/schema/proposal-1.0.0.schema.json",
+  "title": "KDNA External Agent Revision Proposal Sidecar (1.0.0)",
+  "description": "Closed RFC-0023 Track A external revision proposal sidecar schema. Enforces source_label: \"agent_suggested\", auto_apply_allowed: false, bounded 1..32 draft-patch operations, and structural prohibition of confirmation_record so external agent proposals always require explicit human diff review before adoption.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "proposal_id",
+    "base_asset",
+    "provenance",
+    "auto_apply_allowed",
+    "summary",
+    "operations"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "kdna.proposal/1.0.0",
+      "description": "Closed schema coordinate for external unconfirmed agent revision proposals."
+    },
+    "proposal_id": {
+      "$ref": "#/$defs/boundedId"
+    },
+    "created_at": {
+      "$ref": "#/$defs/isoUtcTimestamp"
+    },
+    "base_asset": {
+      "$ref": "#/$defs/baseAsset"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "auto_apply_allowed": {
+      "type": "boolean",
+      "const": false,
+      "description": "External proposals never self-authorize application; human diff review is mandatory."
+    },
+    "target_version": {
+      "$ref": "#/$defs/boundedVersion"
+    },
+    "summary": {
+      "$ref": "#/$defs/boundedText"
+    },
+    "rationale": {
+      "$ref": "#/$defs/boundedText"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "$defs": {
+    "boundedId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "boundedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "boundedText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "boundedDraftString": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "isoUtcTimestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$"
+    },
+    "baseAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "asset_version",
+        "artifact_digest"
+      ],
+      "properties": {
+        "asset_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "asset_uid": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "asset_version": {
+          "$ref": "#/$defs/boundedVersion"
+        },
+        "artifact_digest": {
+          "$ref": "#/$defs/sha256Digest"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_label"
+      ],
+      "properties": {
+        "source_label": {
+          "type": "string",
+          "const": "agent_suggested",
+          "description": "External proposals belong strictly to RFC-0023 Track A agent_suggested candidate provenance."
+        },
+        "trace_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "event_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/boundedId"
+          }
+        },
+        "generator": {
+          "$ref": "#/$defs/boundedId"
+        }
+      }
+    },
+    "draftNestedValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/boundedDraftString"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/draftNestedValue"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "not": {
+              "const": "confirmation_record"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/draftNestedValue"
+          }
+        }
+      ]
+    },
+    "draftObjectNoConfirmation": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "const": "confirmation_record"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/draftNestedValue"
+      }
+    },
+    "draftJudgmentObject": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "propertyNames": {
+        "not": {
+          "const": "confirmation_record"
+        }
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/boundedId"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/draftNestedValue"
+      }
+    },
+    "reasonEntry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/boundedText"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "statement"
+          ],
+          "properties": {
+            "statement": {
+              "$ref": "#/$defs/boundedText"
+            },
+            "role": {
+              "$ref": "#/$defs/boundedId"
+            }
+          }
+        }
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "add",
+            "update",
+            "withdraw",
+            "remove"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "section": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "judgment": {
+          "$ref": "#/$defs/draftJudgmentObject"
+        },
+        "changes": {
+          "$ref": "#/$defs/draftObjectNoConfirmation"
+        },
+        "append_boundaries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/boundedText"
+          }
+        },
+        "append_reasons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/reasonEntry"
+          }
+        },
+        "statement": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "reason": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "superseded_by": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/boundedId"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/boundedId"
+              }
+            }
+          ]
+        },
+        "edge_disposition": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "section_disposition": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "value_order_disposition": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "live_fact": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "counterexample": {
+          "$ref": "#/$defs/boundedText"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "add"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "required": [
+              "judgment"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "update",
+                  "withdraw",
+                  "remove"
+                ]
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "update"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "changes"
+                ]
+              },
+              {
+                "required": [
+                  "append_boundaries"
+                ]
+              },
+              {
+                "required": [
+                  "append_reasons"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

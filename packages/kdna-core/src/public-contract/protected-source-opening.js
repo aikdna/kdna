@@ -71,7 +71,7 @@ function sourceFailed(code, stage, history) {
 function getProtectedSourceContract() {
   return freeze({
     contract: freeze({ id: CONTRACT.id, version: CONTRACT.version, definition_digest: CONTRACT.definition_digest }),
-    implementation: freeze({ package: '@aikdna/kdna-core', version: require('../../package.json').version }),
+    implementation: freeze({ package: '@aikdna/kdna-core', version: require('./version.js').version }),
     profiles: PROFILES,
     callables: CALLABLES,
     limits: LIMITS,

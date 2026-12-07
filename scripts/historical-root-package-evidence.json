@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "scope": "historical-root-package-inputs",
   "repository": "aikdna/kdna",
-  "manifest_sha256": "ad0974ee35bbf5597ea317c8bc310b41a9e3557532b940f583e97ee7fe7c5d6a",
+  "manifest_sha256": "9cc056b8cc662f26b161d2a053f4de5e299d0f7ee2263aec5bafaa12a1edd054",
   "manifest_source_commit": "32aa3ff8e633291d4bb9e01de5a70181c8415d93",
   "package_source_commit": "5dc42ee1dfc5b5e41710c2b5c8ca2f0f1f34e7a0",
   "package_source_tree": "792aabd8d3ad404721c29389855cac12022a19b3",

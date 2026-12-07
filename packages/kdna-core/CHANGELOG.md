@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.37.16 (2026-12-07)
+
+- Adds zero-`fs` / zero-`@noble` browser subpaths
+  `@aikdna/kdna-core/creation-sections-browser` and
+  `@aikdna/kdna-core/protected-host-crypto`, scalar `@aikdna/kdna-core/version`
+  metadata, bounded `maxOutputLength` (`KDNA_ZIP_ENTRY_TOO_LARGE`) in
+  `src/asset-reader.js`, integer `slotIndex` bounds in `protection-crypto.js`,
+  and removes dead `src/validate-pure.js`. Pairs with exact
+  `@aikdna/kdna-read@0.13.10`.
+
 ## 0.37.15 (2026-12-06)
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.13.9`

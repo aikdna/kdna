@@ -11,6 +11,7 @@ const { SIGNATURE_ENTRY_NAME } = require('./signature');
 
 const KDNA_MEDIA_TYPE = 'application/vnd.kdna.asset';
 const ASSET_SOURCE_BYTES = Symbol.for('@aikdna/kdna-core.asset-source-bytes');
+const DEFAULT_MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
 
 // Deprecated legacy authoring source entry names. Current Runtime assets carry
 // judgment only in payload.kdnab and never expose these as distribution entries.
@@ -160,7 +161,26 @@ function parseZipEntries(buf) {
   return entries;
 }
 
-function readZipEntry(buf, entry) {
+function resolveMaxEntryBytes(options, fallback = DEFAULT_MAX_ZIP_ENTRY_BYTES) {
+  const raw = options?.maxEntryBytes ?? options?.maxOutputLength ?? fallback;
+  if (!Number.isSafeInteger(raw) || raw < 1) {
+    const err = new TypeError('maxEntryBytes must be a positive safe integer');
+    err.code = 'KDNA_INVALID_READER_OPTIONS';
+    throw err;
+  }
+  return raw;
+}
+
+function zipEntryTooLargeError(entryName, maxOutputLength, cause) {
+  const err = new Error(
+    `${entryName}: ZIP entry exceeds maximum uncompressed size (${maxOutputLength} bytes)`,
+    cause ? { cause } : undefined,
+  );
+  err.code = 'KDNA_ZIP_ENTRY_TOO_LARGE';
+  return err;
+}
+
+function readZipEntry(buf, entry, maxOutputLength = DEFAULT_MAX_ZIP_ENTRY_BYTES) {
   const offset = entry.localHeaderOffset;
   if (buf.readUInt32LE(offset) !== 0x04034b50) {
     throw new Error(`Invalid .kdna asset: local header missing for ${entry.name}`);
@@ -171,8 +191,34 @@ function readZipEntry(buf, entry) {
   const dataStart = offset + 30 + nameLen + extraLen;
   const compressed = buf.slice(dataStart, dataStart + entry.compressedSize);
 
-  if (entry.method === 0) return compressed;
-  if (entry.method === 8) return zlib.inflateRawSync(compressed);
+  if (entry.uncompressedSize > maxOutputLength) {
+    throw zipEntryTooLargeError(entry.name, maxOutputLength);
+  }
+
+  if (entry.method === 0) {
+    if (compressed.length > maxOutputLength) {
+      throw zipEntryTooLargeError(entry.name, maxOutputLength);
+    }
+    return compressed;
+  }
+  if (entry.method === 8) {
+    let inflated;
+    try {
+      inflated = zlib.inflateRawSync(compressed, { maxOutputLength });
+    } catch (err) {
+      if (
+        err?.code === 'ERR_BUFFER_TOO_LARGE' ||
+        /Cannot create a Buffer larger than|maxOutputLength/i.test(String(err?.message || ''))
+      ) {
+        throw zipEntryTooLargeError(entry.name, maxOutputLength, err);
+      }
+      throw err;
+    }
+    if (inflated.length > maxOutputLength) {
+      throw zipEntryTooLargeError(entry.name, maxOutputLength);
+    }
+    return inflated;
+  }
   throw new Error(`${entry.name}: unsupported ZIP compression method ${entry.method}`);
 }
 
@@ -314,7 +360,8 @@ function verifyHumanLockSignatures(coreData, manifest, errors, warnings) {
   }
 }
 
-function openAsset(input) {
+function openAsset(input, options = {}) {
+  const maxEntryBytes = resolveMaxEntryBytes(options);
   const { buffer, path } = normalizeInput(input);
   const entries = parseZipEntries(buffer);
   const asset = {
@@ -325,7 +372,7 @@ function openAsset(input) {
     readEntry(name) {
       const entry = entries.get(name);
       if (!entry) throw new Error(`Entry not found in .kdna asset: ${name}`);
-      return readZipEntry(buffer, entry);
+      return readZipEntry(buffer, entry, maxEntryBytes);
     },
   };
   Object.defineProperty(asset, ASSET_SOURCE_BYTES, {
@@ -482,12 +529,15 @@ function loadProfileSync(asset, profile = 'compact', options = {}) {
   });
 }
 
-function createKdnaAssetReader() {
+function createKdnaAssetReader(readerOptions = {}) {
+  const defaultMaxEntryBytes = resolveMaxEntryBytes(readerOptions);
   return {
-    openSync: openAsset,
+    openSync(input, options = {}) {
+      return openAsset(input, { maxEntryBytes: resolveMaxEntryBytes(options, defaultMaxEntryBytes) });
+    },
 
-    async open(input) {
-      return openAsset(input);
+    async open(input, options = {}) {
+      return openAsset(input, { maxEntryBytes: resolveMaxEntryBytes(options, defaultMaxEntryBytes) });
     },
 
     listEntriesSync: listEntries,
@@ -631,6 +681,7 @@ function createKdnaAssetReader() {
 }
 
 module.exports = {
+  DEFAULT_MAX_ZIP_ENTRY_BYTES,
   STANDARD_ENTRIES,
   contentDigestFromEntryBuffers,
   createKdnaAssetReader,

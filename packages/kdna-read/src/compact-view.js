@@ -491,11 +491,134 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
   return compact;
 }
 
+function computeMandatoryBrakeHops(selectedIds, judgmentsById, relationships, dependencies) {
+  const adj = new Map();
+  const undirected = new Map();
+  const addDir = (from, to) => {
+    if (!isNonEmptyText(from) || !isNonEmptyText(to) || from === to) return;
+    if (!adj.has(from)) adj.set(from, new Set());
+    adj.get(from).add(to);
+  };
+  const addUndir = (a, b) => {
+    if (!isNonEmptyText(a) || !isNonEmptyText(b) || a === b) return;
+    if (!undirected.has(a)) undirected.set(a, new Set());
+    if (!undirected.has(b)) undirected.set(b, new Set());
+    undirected.get(a).add(b);
+    undirected.get(b).add(a);
+  };
+
+  for (const rel of relationships ?? []) {
+    const kind = rel?.kind?.term;
+    const participants = Array.isArray(rel?.participants) ? rel.participants : [];
+    if (participants.length !== 2) continue;
+    const p0 = participants[0]?.judgment_ref;
+    const p1 = participants[1]?.judgment_ref;
+    addUndir(p0, p1);
+    const byRole = new Map(participants.map((p) => [p?.role?.term, p?.judgment_ref]));
+    if (kind === 'conflict') {
+      addDir(p0, p1);
+      addDir(p1, p0);
+    } else if (kind === 'qualify') {
+      const qualified = byRole.get('qualified');
+      const qualifier = byRole.get('qualifier');
+      if (qualified && qualifier) addDir(qualified, qualifier);
+    } else if (kind === 'support') {
+      const claim = byRole.get('claim');
+      const supporter = byRole.get('supporter');
+      if (claim && supporter) addDir(claim, supporter);
+    }
+  }
+
+  for (const [jid, jRow] of judgmentsById.entries()) {
+    for (const rep of jRow?.body?.lifecycle?.superseded_by ?? []) {
+      const repId = typeof rep === 'string' ? rep : (rep?.judgment_id ?? rep?.id);
+      if (isNonEmptyText(repId) && judgmentsById.has(repId)) {
+        addDir(jid, repId);
+        addUndir(jid, repId);
+      }
+    }
+  }
+
+  for (const dep of dependencies ?? []) {
+    if (dep?.required !== false && dep?.producer?.kind === 'judgment_result') {
+      addDir(dep.consumer_judgment_ref, dep.producer.judgment_ref);
+      addUndir(dep.consumer_judgment_ref, dep.producer.judgment_ref);
+    }
+  }
+
+  const hops = new Map();
+  const queue = [];
+  for (const id of selectedIds) {
+    if (isNonEmptyText(id) && !hops.has(id)) {
+      hops.set(id, 0);
+      queue.push(id);
+    }
+  }
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const nextHop = hops.get(cur) + 1;
+    for (const next of adj.get(cur) ?? []) {
+      if (!hops.has(next)) {
+        hops.set(next, nextHop);
+        queue.push(next);
+      }
+    }
+  }
+
+  // Fallback undirected BFS for any closure peer whose intermediate directed relation was omitted
+  const missing = [...judgmentsById.keys()].some((id) => !hops.has(id));
+  if (missing) {
+    const uQueue = [...hops.keys()];
+    while (uQueue.length > 0) {
+      const cur = uQueue.shift();
+      const nextHop = hops.get(cur) + 1;
+      for (const next of undirected.get(cur) ?? []) {
+        if (!hops.has(next)) {
+          hops.set(next, nextHop);
+          uQueue.push(next);
+        }
+      }
+    }
+  }
+
+  return hops;
+}
+
+function resolveJudgmentHandleMap(content, rawEnv) {
+  const map = new Map();
+  const indexPool = [
+    ...(Array.isArray(rawEnv?.content?.asset_index) ? rawEnv.content.asset_index : []),
+    ...(Array.isArray(content?.asset_index) ? content.asset_index : []),
+  ];
+  for (const row of indexPool) {
+    if (row?.target?.kind === 'judgment' && isNonEmptyText(row?.target?.id) && isNonEmptyText(row?.handle_id)) {
+      if (!map.has(row.target.id)) map.set(row.target.id, row.handle_id);
+    }
+  }
+  const handlePool = [
+    ...(Array.isArray(rawEnv?.content?.expansion_handles) ? rawEnv.content.expansion_handles : []),
+    ...(Array.isArray(content?.expansion_handles) ? content.expansion_handles : []),
+  ];
+  for (const h of handlePool) {
+    if (h?.target?.kind === 'judgment' && isNonEmptyText(h?.target?.id) && isNonEmptyText(h?.handle_id)) {
+      if (!map.has(h.target.id)) map.set(h.target.id, h.handle_id);
+    }
+  }
+  for (const item of content?.deferred_summary?.items ?? []) {
+    if (item?.kind === 'judgment' && isNonEmptyText(item?.id) && isNonEmptyText(item?.handle_id)) {
+      if (!map.has(item.id)) map.set(item.id, item.handle_id);
+    }
+  }
+  return map;
+}
+
 function compactReadResult(view, options = {}) {
   const {
     maxBytes,
     budgetStrategy = 'reject',
     includeHandles = true,
+    maxInlineBrakeHops,
     target,
     envelope,
     orientation,
@@ -504,6 +627,9 @@ function compactReadResult(view, options = {}) {
   if (maxBytes !== undefined && !uint(maxBytes)) throw new TypeError('maxBytes must be a non-negative safe integer');
   if (!BUDGET_STRATEGIES.includes(budgetStrategy)) throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
   if (typeof includeHandles !== 'boolean') throw new TypeError('includeHandles must be a boolean');
+  if (maxInlineBrakeHops !== undefined && (!Number.isSafeInteger(maxInlineBrakeHops) || maxInlineBrakeHops < 1)) {
+    throw new TypeError('maxInlineBrakeHops must be a positive safe integer');
+  }
   if (target !== undefined && (!isObject(target) || !isNonEmptyText(target.kind) || !isNonEmptyText(target.id))) {
     throw new TypeError('target must be an object with non-empty string kind and id');
   }
@@ -540,7 +666,35 @@ function compactReadResult(view, options = {}) {
     return [mapped.id, mapped];
   }));
   const judgments = isExactSelection ? selectedIds.map(id => judgmentsById.get(id)).filter(Boolean) : [...judgmentsById.values()];
-  const relatedJudgments = isExactSelection ? [...judgmentsById.values()].filter(row => !selectedSet.has(row.id)) : [];
+  const allRelatedJudgments = isExactSelection ? [...judgmentsById.values()].filter(row => !selectedSet.has(row.id)) : [];
+  const allRelationships = Array.isArray(content.relationships) ? content.relationships : [];
+  const allDependencies = values('dependency');
+
+  let relatedJudgments = allRelatedJudgments;
+  const foldedTransitiveJudgments = [];
+  const foldedSet = new Set();
+
+  if (maxInlineBrakeHops !== undefined && isExactSelection && allRelatedJudgments.length > 0) {
+    const hopsByJudgment = computeMandatoryBrakeHops(selectedIds, judgmentsById, allRelationships, allDependencies);
+    const rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
+    const handleMap = includeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
+    relatedJudgments = [];
+    for (const peer of allRelatedJudgments) {
+      const hop = hopsByJudgment.get(peer.id) ?? 1;
+      if (hop <= maxInlineBrakeHops) {
+        relatedJudgments.push(peer);
+      } else {
+        foldedSet.add(peer.id);
+        const handleId = includeHandles ? (peer.handle_id ?? handleMap?.get(peer.id)) : undefined;
+        foldedTransitiveJudgments.push({
+          id: peer.id,
+          focus: peer.focus ?? null,
+          hop,
+          ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+        });
+      }
+    }
+  }
 
   const declarations = { ...declaration?.declarations };
   if (declarations.boundaries?.state === 'provided' && declarations.boundaries.value === undefined) delete declarations.boundaries;
@@ -560,13 +714,18 @@ function compactReadResult(view, options = {}) {
   const embedded = collectEmbeddedRestrictionKeys([...judgments, ...relatedJudgments], assetExceptions);
   const localRestrictions = ['boundary', 'exception', 'misuse'].flatMap(role =>
     rows(role)
-      .filter(row => !isAssetRestriction(row) && !embedded.has(`${role}:${row.value?.id}`))
+      .filter(row =>
+        !isAssetRestriction(row) &&
+        !foldedSet.has(row.owner_judgment_id) &&
+        !foldedSet.has(row.owner?.id) &&
+        !embedded.has(`${role}:${row.value?.id}`)
+      )
       .map(({ owner, value, activation }) => ({ role, owner, value, activation }))
   );
 
   let reasons = values('reason');
   let materials = values('material');
-  let relationships = Array.isArray(content.relationships) ? content.relationships : [];
+  let relationships = allRelationships;
   let sourceUses = values('source_use');
   let sources = values('source');
   const examples = values('example');
@@ -711,6 +870,7 @@ function compactReadResult(view, options = {}) {
   }
   if (sections.length) compact.sections = sections;
   if (relatedJudgments.length) compact.related_judgments = relatedJudgments;
+  if (foldedTransitiveJudgments.length) compact.folded_transitive_judgments = foldedTransitiveJudgments;
   const loadedJudgmentIds = computeLoadedJudgmentIds(judgments, relatedJudgments);
   if (loadedJudgmentIds.length) compact.loaded_judgment_ids = loadedJudgmentIds;
 

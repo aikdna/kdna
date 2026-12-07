@@ -151,7 +151,7 @@
               "type": "string"
             },
             "version": {
-              "const": "0.37.15",
+              "const": "0.37.16",
               "type": "string"
             }
           },

@@ -7,10 +7,13 @@ const {clone,freeze,jcs}=require('./util.js');
 const delivery=require('./protected-delivery.js');
 const protectedHosts=new WeakMap(),handleOperations=new WeakMap();
 // Generated independent expectation. Do not derive this from the installed Core at runtime.
-const EXPECTED_PROTECTION = {"capabilities":["protected_admission","protected_operation","protected_production"],"contract":{"definition_digest":"sha256:e72d733d002be5abd6036789b7aaa004f56fe5210ec1511933bff12dd8164396","id":"kdna.protection-admission/1","version":"1.0.0"},"implementation":{"package":"@aikdna/kdna-core","version":"0.37.15"},"kdfs":["scrypt-sha256","argon2id"],"profiles":["kdna.envelope.aead/0.1.0","kdna.envelope.external-grant/0.1.0","kdna.checksums.document/1@1.0.0","kdsig.ed25519/0.1.0"]}; // @protection-expectation
-const EXPECTED_READ_VERSION = "0.13.9"; // @protection-read-version
+const EXPECTED_PROTECTION = {"capabilities":["protected_admission","protected_operation","protected_production"],"contract":{"definition_digest":"sha256:406bc535d2e5fce734d252f0e18decdc6c0fbc6c09a3507b3ab78884854ff385","id":"kdna.protection-admission/1","version":"1.0.0"},"implementation":{"package":"@aikdna/kdna-core","version":"0.37.16"},"kdfs":["scrypt-sha256","argon2id"],"profiles":["kdna.envelope.aead/0.1.0","kdna.envelope.external-grant/0.1.0","kdna.checksums.document/1@1.0.0","kdsig.ed25519/0.1.0"]}; // @protection-expectation
+const EXPECTED_READ_VERSION = "0.13.10"; // @protection-read-version
+const { sameInstallation: baseSameInstallation } = require('./installation.js');
+const readMeta = require('./version.js');
+const coreMeta = require('@aikdna/kdna-core/version');
 function sameInstallation(){
-  try{return EXPECTED_PROTECTION!==null&&require('../package.json').version===EXPECTED_READ_VERSION&&require('@aikdna/kdna-core/package.json').version===EXPECTED_PROTECTION.implementation.version&&require('../package.json').peerDependencies['@aikdna/kdna-core']===EXPECTED_PROTECTION.implementation.version&&jcs(core.getProtectionContract())===jcs(EXPECTED_PROTECTION);}catch{return false;}
+  try{return EXPECTED_PROTECTION!==null&&baseSameInstallation()&&readMeta.version===EXPECTED_READ_VERSION&&coreMeta.version===EXPECTED_PROTECTION.implementation.version&&readMeta.peerCoreVersion===EXPECTED_PROTECTION.implementation.version&&jcs(core.getProtectionContract())===jcs(EXPECTED_PROTECTION);}catch{return false;}
 }
 function createTrustedProtectedHostReadProvider(callbacks){
   if(!callbacks||typeof callbacks!=='object'||Object.getOwnPropertySymbols(callbacks).length||Object.getOwnPropertyNames(callbacks).sort().join(',')!=='deliver,observe'||['observe','deliver'].some(k=>{const d=Object.getOwnPropertyDescriptor(callbacks,k);return !d||!Object.hasOwn(d,'value')||typeof d.value!=='function';}))throw new TypeError('Protected Host callbacks required');

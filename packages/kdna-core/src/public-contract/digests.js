@@ -56,7 +56,7 @@ function* canonicalChunks(value) {
 }
 
 const { isVerifiedFrozen } = require('./strict-input.js');
-const nodeCrypto = typeof process === 'object' && typeof process?.getBuiltinModule === 'function' ? process.getBuiltinModule('node:crypto') : null;
+const nodeCrypto = typeof process === 'object' && typeof process?.getBuiltinModule === 'function' ? process.getBuiltinModule('crypto') : null;
 const frozenJcsCache = new WeakMap();
 
 function smallFrozenJcs(v, keyCache) {
@@ -96,7 +96,7 @@ function digestCanonical(value) {
   const FLUSH_AT = 1 << 16;
   const keyCache = new Map();
   let buffer = '';
-  const hasher = nodeCrypto ? nodeCrypto.createHash('sha256') : require('@noble/hashes/sha256').sha256.create();
+  const hasher = nodeCrypto ? nodeCrypto.createHash('sha256') : require('./sha256-pure.js').createSha256();
   const encoder = nodeCrypto ? null : new TextEncoder();
   const flush = () => {
     if (!buffer.length) return;
@@ -141,14 +141,13 @@ function digestCanonical(value) {
   walk(value);
   flush();
   if (nodeCrypto) return 'sha256:' + hasher.digest('hex');
-  return 'sha256:' + Array.from(hasher.digest(), (n) => n.toString(16).padStart(2, '0')).join('');
+  return 'sha256:' + hasher.digestHex();
 }
 
 // Hashing is loaded only at the Core bytes boundary, never by Read's pure root.
 function digest(bytes) {
   if (nodeCrypto) return 'sha256:' + nodeCrypto.createHash('sha256').update(bytes).digest('hex');
-  const { sha256 } = require('@noble/hashes/sha256');
-  return 'sha256:' + Array.from(sha256(bytes), n => n.toString(16).padStart(2, '0')).join('');
+  return 'sha256:' + require('./sha256-pure.js').sha256Hex(bytes);
 }
 function concat(parts) {
   const length = parts.reduce((n, p) => n + p.length, 0);

@@ -44,8 +44,6 @@ export const loadAuthorized = runtimeApi.loadAuthorized;
 export const load = runtimeApi.load;
 export const loadAsset = runtimeApi.loadAsset;
 
-export { validateDomainSchema, validateCrossFile } from './validate-pure.js';
-
 export { renderPreviewHTML, escHtml, renderCard } from './render.js';
 
 export {
@@ -140,6 +138,7 @@ export const validatePreHostBudgetBlockedTrace =
 export const buildJudgmentTrace = runtimeContract.buildJudgmentTrace;
 export const validateJudgmentTrace = runtimeContract.validateJudgmentTrace;
 
+export const DEFAULT_MAX_ZIP_ENTRY_BYTES = assetReader.DEFAULT_MAX_ZIP_ENTRY_BYTES;
 export const STANDARD_ENTRIES = assetReader.STANDARD_ENTRIES;
 export const createKdnaAssetReader = assetReader.createKdnaAssetReader;
 export const contentDigestFromEntryBuffers = assetReader.contentDigestFromEntryBuffers;

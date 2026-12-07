@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aikdna/kdna/schema/source-provenance-1.0.0.schema.json",
+  "title": "KDNA Source Provenance Extension Payload (1.0.0)",
+  "description": "Closed payload value schema for the non-critical PublicAssetDeclaration.extensions[] entry (id: \"ext:kdna-source-provenance\", critical: false, definition: \"kdna.provenance.sources/1.0.0\") preserving structured source locators and cross-asset derivation lineage across draft compilation and export-draft round-trips without mutating Container 0.6.0 core types.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sources"
+  ],
+  "properties": {
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/sourceProvenanceEntry"
+      }
+    }
+  },
+  "$defs": {
+    "boundedId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "boundedText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sourceLineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "source_asset_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "source_version": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "judgment_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "author": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "license": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "license_uri": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "changes": {
+          "$ref": "#/$defs/boundedText"
+        }
+      }
+    },
+    "sourceProvenanceEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/boundedId"
+        },
+        "anchor": {
+          "$ref": "#/$defs/boundedText"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "lineage": {
+          "$ref": "#/$defs/sourceLineage"
+        }
+      }
+    }
+  }
+}

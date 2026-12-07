@@ -1,6 +1,6 @@
 {
   "name": "@aikdna/kdna-core",
-  "version": "0.37.15",
+  "version": "0.37.16",
   "description": "Public KDNA Core with bounded component interpretation and Canonical IR.",
   "engines": {
     "node": ">=20"
@@ -35,6 +35,11 @@
       "require": "./src/public-contract/read-boundary.js"
     },
     "./package.json": "./package.json",
+    "./version": {
+      "types": "./src/public-contract/version.d.ts",
+      "import": "./src/public-contract/version.mjs",
+      "require": "./src/public-contract/version.js"
+    },
     "./static-policy": {
       "types": "./src/public-contract/static-policy.d.ts",
       "import": "./src/public-contract/static-policy.mjs",
@@ -144,6 +149,16 @@
       "types": "./src/public-contract/source-migration-node.d.ts",
       "import": "./src/public-contract/source-migration-node.mjs",
       "require": "./src/public-contract/source-migration-node.js"
+    },
+    "./creation-sections-browser": {
+      "types": "./src/public-contract/creation-sections-browser.d.ts",
+      "import": "./src/public-contract/creation-sections-browser.mjs",
+      "require": "./src/public-contract/creation-sections-browser.js"
+    },
+    "./protected-host-crypto": {
+      "types": "./src/public-contract/protected-host-crypto.d.ts",
+      "import": "./src/public-contract/protected-host-crypto.mjs",
+      "require": "./src/public-contract/protected-host-crypto.js"
     }
   },
   "types": "src/public-contract/types.d.ts",

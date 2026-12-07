@@ -71,5 +71,5 @@ function declaration(manifest, credential, trustedProvider) {
   return profile;
 }
 function contract() { return { id: definition.id, version: definition.version, definition_digest: definition.definition_digest }; }
-function getProtectionContract() { return freeze({ contract: contract(), implementation: { package: '@aikdna/kdna-core', version: require('../../package.json').version }, profiles: ['kdna.envelope.aead/0.1.0','kdna.envelope.external-grant/0.1.0','kdna.checksums.document/1@1.0.0','kdsig.ed25519/0.1.0'], kdfs: ['scrypt-sha256','argon2id'], capabilities: ['protected_admission','protected_operation','protected_production'] }); }
+function getProtectionContract() { return freeze({ contract: contract(), implementation: { package: '@aikdna/kdna-core', version: require('./version.js').version }, profiles: ['kdna.envelope.aead/0.1.0','kdna.envelope.external-grant/0.1.0','kdna.checksums.document/1@1.0.0','kdsig.ed25519/0.1.0'], kdfs: ['scrypt-sha256','argon2id'], capabilities: ['protected_admission','protected_operation','protected_production'] }); }
 module.exports = { isFailure: error => !!error?.[FAILURE], fail, failure, closed, bytes, options, provider, declaration, assetProtectionDeclaration, contract, getProtectionContract };

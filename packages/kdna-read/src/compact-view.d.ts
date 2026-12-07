@@ -65,10 +65,17 @@ export interface CompactSectionHeader {
   readonly range: string | null;
   readonly judgment_ids?: ReadonlyArray<string>;
 }
+export interface FoldedTransitiveJudgment {
+  readonly id: string;
+  readonly focus: string | null;
+  readonly hop: number;
+  readonly handle_id?: string;
+}
 export interface CompactReadOptions {
   readonly maxBytes?: number;
   readonly budgetStrategy?: CompactBudgetStrategy;
   readonly includeHandles?: boolean;
+  readonly maxInlineBrakeHops?: number;
   readonly target?: CompactTargetSelector;
   readonly envelope?: unknown;
   readonly orientation?: Readonly<Record<string, unknown>>;
@@ -91,6 +98,7 @@ export interface CompactReadView {
   readonly sections?: ReadonlyArray<CompactSectionHeader | (Omit<ModelViewCatalogSection, 'range'> & { readonly range: string | null })>;
   readonly judgments?: ReadonlyArray<CompactJudgment>;
   readonly related_judgments?: ReadonlyArray<CompactJudgment>;
+  readonly folded_transitive_judgments?: ReadonlyArray<FoldedTransitiveJudgment>;
   readonly loaded_judgment_ids?: ReadonlyArray<string>;
   readonly declarations?: Readonly<Record<string, unknown>>;
   readonly relationships?: ReadonlyArray<unknown>;

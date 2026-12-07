@@ -8,7 +8,7 @@ This document states clearly what KDNA is, how `.kdna` files fit alongside the r
 
 > **KDNA (`.kdna`) is an open file format and selective reading protocol for expressible human thinking, judgment, trade-offs, boundaries, and taste.**
 
-Just as prose has `.md`/`.pdf`, data has spreadsheets, and logic has code, KDNA gives bounded judgment systems their own independent, portable, versioned file—readable directly by humans in **KDNA Reader** and selectively consumable by any compatible AI Agent (`@aikdna/kdna-cli@0.47.5`, `@aikdna/kdna-core@0.37.15`, `@aikdna/kdna-read@0.13.9`).
+Just as prose has `.md`/`.pdf`, data has spreadsheets, and logic has code, KDNA gives bounded judgment systems their own independent, portable, versioned file—readable directly by humans in **KDNA Reader** and selectively consumable by any compatible AI Agent (`@aikdna/kdna-cli@0.47.6`, `@aikdna/kdna-core@0.37.15`, `@aikdna/kdna-read@0.13.9`).
 
 An individual or team can keep a concise six-judgment craft file or a full forty-judgment domain system as a `.kdna` work. The format is permanently account-free, works offline, and supports optional local password encryption (`kdna protect`, `RFC-0018`).
 
@@ -40,7 +40,7 @@ Keeping these four boundaries crisp protects both authors and users:
 
 ## 4. Current Published Line
 
-The active Container `0.6.0` line uses **Core `0.37.15`**, **Read `0.13.9`**, and **CLI `0.47.5`**:
+The active Container `0.6.0` line uses **Core `0.37.15`**, **Read `0.13.9`**, and **CLI `0.47.6`**:
 
 ```text
 explicit .kdna file
