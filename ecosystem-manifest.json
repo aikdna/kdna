@@ -9,7 +9,7 @@
     "Future",
     "Draft Normative"
   ],
-  "baseline_statement": "KDNA is a pre-release judgment-asset container and ecosystem. The 6 active public repositories on the public allowlist (aikdna/kdna, aikdna/kdna-cli, aikdna/kdna-skills, aikdna/kdna-assets, aikdna/kdna-reader-releases, aikdna/kdna-work) carry the Container 0.6.0 protocol, CLI, Agent Skills/MCP, public works, signed desktop Reader binary releases, and the open-source KDNA Work desktop workstation (Apache-2.0); 5 preserved legacy pre-0.6.0 compatibility repositories (kdna-studio-core, kdna-studio-cli, kdna-core-swift, kdna-app-shared, kdna-studio-swift) remain archived/legacy and are not active entrypoints. This manifest records pinned compatibility/conformance baseline commits while docs/release-coordinates.json tracks live npm latest coordinates (@aikdna/kdna-core@0.37.15, @aikdna/kdna-read@0.13.9, @aikdna/kdna-cli@0.47.6, @aikdna/kdna-mcp-server@0.8.10). Exact published-version contracts remain authoritative, and external asset assessment is optional, scoped, and separate from Core validity.",
+  "baseline_statement": "KDNA is a pre-release judgment-asset container and ecosystem. The 6 active public repositories on the public allowlist (aikdna/kdna, aikdna/kdna-cli, aikdna/kdna-skills, aikdna/kdna-assets, aikdna/kdna-reader-releases, aikdna/kdna-work) carry the Container 0.6.0 protocol, CLI, Agent Skills/MCP, public works, signed desktop Reader binary releases, and the open-source KDNA Work desktop workstation (Apache-2.0); 5 preserved legacy pre-0.6.0 compatibility repositories (kdna-studio-core, kdna-studio-cli, kdna-core-swift, kdna-app-shared, kdna-studio-swift) remain archived/legacy and are not active entrypoints. This manifest records pinned compatibility/conformance baseline commits while docs/release-coordinates.json tracks live npm latest coordinates (@aikdna/kdna-core@0.37.16, @aikdna/kdna-read@0.13.10, @aikdna/kdna-cli@0.47.7, @aikdna/kdna-mcp-server@0.8.10). Exact published-version contracts remain authoritative, and external asset assessment is optional, scoped, and separate from Core validity.",
   "components": [
     {
       "repository": "aikdna/kdna",
@@ -29,7 +29,7 @@
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [
-            "Compatibility-manifest pin 0.37.12; current npm `latest` is `@aikdna/kdna-core@0.37.15` tracked in `docs/release-coordinates.json`; live Host and consumer acceptance require separate evidence."
+            "Compatibility-manifest pin 0.37.12; current npm `latest` is `@aikdna/kdna-core@0.37.16` tracked in `docs/release-coordinates.json`; live Host and consumer acceptance require separate evidence."
           ],
           "recommended_entrypoint": "npm install @aikdna/kdna-core",
           "legacy_replacement": null
@@ -44,7 +44,7 @@
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [
-            "Compatibility-manifest pin 0.13.6; current npm `latest` is `@aikdna/kdna-read@0.13.9` tracked in `docs/release-coordinates.json`; live Host and consumer acceptance require separate evidence."
+            "Compatibility-manifest pin 0.13.6; current npm `latest` is `@aikdna/kdna-read@0.13.10` tracked in `docs/release-coordinates.json`; live Host and consumer acceptance require separate evidence."
           ],
           "recommended_entrypoint": "npm install @aikdna/kdna-read",
           "legacy_replacement": null
@@ -130,7 +130,7 @@
         "hosted remote loading and activation are self-hosted reference surfaces, not an AIKDNA-hosted service",
         "asset adoption, external assessment, and real-world outcomes are claimant-scoped evidence and do not decide protocol validity"
       ],
-      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.6 inspect <asset.kdna> ; npx -y @aikdna/kdna-cli@0.47.6 read <asset.kdna> --mode overview --format human --allow-read",
+      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.7 inspect <asset.kdna> ; npx -y @aikdna/kdna-cli@0.47.7 read <asset.kdna> --mode overview --format human --allow-read",
       "legacy_replacement": null
     },
     {
@@ -150,7 +150,7 @@
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [
-            "Compatibility-manifest pin 0.47.1; current npm `latest` is `@aikdna/kdna-cli@0.47.6` tracked in `docs/release-coordinates.json`."
+            "Compatibility-manifest pin 0.47.1; current npm `latest` is `@aikdna/kdna-cli@0.47.7` tracked in `docs/release-coordinates.json`."
           ],
           "recommended_entrypoint": "npm install -g @aikdna/kdna-cli",
           "legacy_replacement": null,
@@ -187,7 +187,7 @@
         "this compatibility-manifest component record remains pinned to the historical 0.1.1 snapshot commit and release tag used by the pre-0.6.0 compatibility lock, where artifacts was empty prior to the 1.0.0–2.1.0 whitepaper releases",
         "the repository package is private validation tooling, so this component is recorded as package-less and binds its release tag and commit instead of npm package evidence"
       ],
-      "recommended_entrypoint": "download kdna-whitepaper-2.1.0.en.kdna or kdna-whitepaper-2.1.0.zh-CN.kdna (plus .sha256) from https://dl.aikdna.com/whitepaper/2.1.0/ or https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0 and read via KDNA Reader or npx -y @aikdna/kdna-cli@0.47.6 read <file.kdna> --mode overview --format human --allow-read",
+      "recommended_entrypoint": "download kdna-whitepaper-2.1.0.en.kdna or kdna-whitepaper-2.1.0.zh-CN.kdna (plus .sha256) from https://dl.aikdna.com/whitepaper/2.1.0/ or https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0 and read via KDNA Reader or npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode overview --format human --allow-read",
       "legacy_replacement": null
     },
     {
@@ -281,8 +281,8 @@
           "known_limitations": [
             "Archived Container 0.5.0 Studio authoring SDK preserved for historical compatibility only; not an active Container 0.6.0 entrypoint."
           ],
-          "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.6 init --example",
-          "legacy_replacement": "@aikdna/kdna-cli@0.47.6 (Container 0.6.0)"
+          "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.7 init --example",
+          "legacy_replacement": "@aikdna/kdna-cli@0.47.7 (Container 0.6.0)"
         }
       ],
       "lifecycle": "Legacy",
@@ -293,8 +293,8 @@
         "Archived pre-0.6.0 Studio repository; no longer maintained for new works",
         "the Studio session binds container 0.5.0 / Read 0.6.4, separate from the native Container 0.6.0 CLI line"
       ],
-      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.6 init --example",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.6, Container 0.6.0)"
+      "recommended_entrypoint": "npx -y @aikdna/kdna-cli@0.47.7 init --example",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.7, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-studio-cli",
@@ -316,8 +316,8 @@
           "known_limitations": [
             "Archived Container 0.5.0 Studio CLI preserved for historical compatibility only; not an active Container 0.6.0 entrypoint."
           ],
-          "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.6",
-          "legacy_replacement": "@aikdna/kdna-cli@0.47.6 (Container 0.6.0)"
+          "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.7",
+          "legacy_replacement": "@aikdna/kdna-cli@0.47.7 (Container 0.6.0)"
         }
       ],
       "lifecycle": "Legacy",
@@ -328,8 +328,8 @@
         "Archived pre-0.6.0 Studio CLI repository; no longer maintained for new works",
         "the Studio session binds container 0.5.0 / Read 0.6.4, separate from the native Container 0.6.0 CLI line"
       ],
-      "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.6",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.6, Container 0.6.0)"
+      "recommended_entrypoint": "npm install -g @aikdna/kdna-cli@0.47.7",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.7, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-core-swift",
@@ -348,8 +348,8 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift repository; accepted main was recertified against historical Core candidate commit 76bbc587ce05f7e575c2373832cc5c9eee9df98a and is no longer actively maintained"
       ],
-      "recommended_entrypoint": "use @aikdna/kdna-core@0.37.15 and @aikdna/kdna-read@0.13.9",
-      "legacy_replacement": "aikdna/kdna (@aikdna/kdna-core@0.37.15 and @aikdna/kdna-read@0.13.9)"
+      "recommended_entrypoint": "use @aikdna/kdna-core@0.37.16 and @aikdna/kdna-read@0.13.10",
+      "legacy_replacement": "aikdna/kdna (@aikdna/kdna-core@0.37.16 and @aikdna/kdna-read@0.13.10)"
     },
     {
       "repository": "aikdna/kdna-app-shared",
@@ -368,7 +368,7 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift shared-presentation package; source only and no longer actively maintained"
       ],
-      "recommended_entrypoint": "use aikdna/kdna-reader-releases or @aikdna/kdna-cli@0.47.6",
+      "recommended_entrypoint": "use aikdna/kdna-reader-releases or @aikdna/kdna-cli@0.47.7",
       "legacy_replacement": "aikdna/kdna-reader-releases and aikdna/kdna-cli"
     },
     {
@@ -388,8 +388,8 @@
       "known_limitations": [
         "Archived pre-0.6.0 Swift Studio authoring package; source only and no longer actively maintained"
       ],
-      "recommended_entrypoint": "use @aikdna/kdna-cli@0.47.6 for Container 0.6.0 authoring",
-      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.6, Container 0.6.0)"
+      "recommended_entrypoint": "use @aikdna/kdna-cli@0.47.7 for Container 0.6.0 authoring",
+      "legacy_replacement": "aikdna/kdna-cli (@aikdna/kdna-cli@0.47.7, Container 0.6.0)"
     },
     {
       "repository": "aikdna/kdna-writing",

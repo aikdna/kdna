@@ -6,9 +6,9 @@ published from their reviewed source commits (archived Container `0.5.0` Studio 
 
 | Package | Version | npm tag | Published artifact SHA-256 |
 | --- | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.37.15` | `latest` | `62b4a3a2a437566aec09f48b2c90f6eef2164b9d4149f0e68cac0f8fe61b93fe` |
-| `@aikdna/kdna-read` | `0.13.9` | `latest` | `922bde7e475fe6466b28cb9ad230c83686b6c34f64c48395a45dc555422a4914` |
-| `@aikdna/kdna-cli` | `0.47.6` | `latest` | `184e8a6df40d8d9c2b9f3448bab400c67c04ffcaf1eb053437a73e906dd7179e` |
+| `@aikdna/kdna-core` | `0.37.16` | `latest` | `b182c7f912e67f0b11ca64c5f875ede017081ff56a6c186e3a4e77353faa0ce4` |
+| `@aikdna/kdna-read` | `0.13.10` | `latest` | `53f62c38feff9d4fd78c49a078685914deb22f6da8252c53bd5c56b5aea4ba93` |
+| `@aikdna/kdna-cli` | `0.47.7` | `latest` | `e6413b118fb7279197fd16a3920e13beac793ba462769c5169dec3db2fbef3b9` |
 
 Agent Skills (`aikdna/kdna-skills`) are delivered from Git, alongside the optional local stdio MCP adapter coordinate recorded in the matrix.
 Exact source commits, release runs, preserved preview
