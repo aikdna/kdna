@@ -2,9 +2,9 @@
 
 English | [简体中文](./README.zh.md) · [Website](https://aikdna.com) · [Case Studies & Benchmarks](https://aikdna.com/en/explore/systems) · [KDNA Reader (macOS)](https://aikdna.com/en/downloads) · [Discussions](https://github.com/aikdna/kdna/discussions) · [Documentation](./docs/start-here.md) · [Status](./docs/status.md)
 
-**An open, portable, account-free file format (`.kdna`) for human thinking, judgment, and taste.**
+**An open, portable, account-free file format (`.kdna`) for human choices, taste, and judgment.**
 
-KDNA packages a person's or team's domain judgments—each with its question, claim, reasoning, trade-offs, stop boundaries, and common misuses—into a versioned file that humans can open directly in [KDNA Reader](https://aikdna.com/en/downloads) and AI Agents can load selectively (`catalog` → `exact_selection`) with supporting premises and constraints kept intact. Instead of pasting a whole style guide into every prompt or letting critical boundaries scatter across chat logs, one `.kdna` file travels cleanly across Claude Code, Cursor, Codex, OpenCode, Antigravity, or any CLI/MCP host.
+KDNA packages a person's or team's evolving choices, taste, priorities, trade-offs, and stop boundaries—from a handful of recurring personal standards to 40-judgment domain systems—into a versioned file that humans can inspect directly in [KDNA Reader](https://aikdna.com/en/downloads) and AI Agents can load selectively (`catalog` → `exact_selection`) with supporting premises and conflict brakes intact. If 20 lines in `CLAUDE.md` or `AGENTS.md` already covers your single repo, keep using it; once your standards span dozens of interacting calls, multiple tools/models, offline privacy, or human review, one `.kdna` file travels cleanly across Claude Code, Cursor, Codex, OpenCode, Antigravity, or any CLI/MCP host.
 
 ### Try One Command Right Now (Node.js `>=22`, Account-Free)
 
@@ -25,7 +25,7 @@ In public benchmark case **`CR-03`** ([full diff, rubric & raw model outputs](ht
 
 ### Observed 192-Run Benchmark Results & Honest Trade-Offs
 
-The archived selective-read and full-Markdown comparisons used `@aikdna/kdna-cli@0.45.2`. [Benchmark setup](https://aikdna.com/en/explore/systems)
+The archived selective-read and full-Markdown comparisons used `@aikdna/kdna-cli@0.45.2` ([Benchmark setup](https://aikdna.com/en/explore/systems)). Note: this benchmark evaluates selective-read fidelity and token cost—not reducing human taste or personal choices to an objective right/wrong score.
 
 Across two public bilingual exemplars ([Overview & Artifact Table](https://aikdna.com/en/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — `2` models × `4` arms × `12` leak-free cases per domain, `192` total runs):
 
@@ -49,7 +49,7 @@ Our first official public judgment work—**AIKDNA Whitepaper `2.1.0`** (*《AIK
 - **Chinese `.kdna` (`zh-CN`):** [`kdna-whitepaper-2.1.0.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna) (`3,983,067` bytes · SHA-256 `d62152e349ead0380d2becaac28a70cab787623e8f57daab984d650355d2ed24`, creator `张零`)
 - **English `.kdna` (`en`):** [`kdna-whitepaper-2.1.0.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna) (`4,056,299` bytes · SHA-256 `16fce819610990dfb9a01000804ca241728098878120cfe6d9f90adc35640c3b`, creator `Zhang Ling`)
 - **macOS Desktop App (Apple Silicon, Developer ID Signed & Apple Notarized):** [aikdna.com/en/downloads](https://aikdna.com/en/downloads) (GitHub Releases mirror & SHA-256 checksums: [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases); permanently free; opens the built-in bilingual *AIKDNA Whitepaper* and local public or password-protected `.kdna` files offline without signing in, with optional free `AIKDNA ID` sign-in for multi-tab comparison; additional bilingual exemplars are downloadable account-free from [aikdna.com/en/explore](https://aikdna.com/en/explore) and [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases); non-Mac users can use `@aikdna/kdna-cli`, `@aikdna/kdna-mcp-server`, or [aikdna.com/en/explore](https://aikdna.com/en/explore))
-- **Public Reference Repository:** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) (bilingual `2.1.0` editions with historical archives, SHA-256 digests, and verification checks)
+- **Public Reference Repository & Permanent DOI:** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) (bilingual `2.1.0` editions, SHA-256 digests, and verification checks) · Zenodo Archive DOI [`10.5281/zenodo.24942589`](https://doi.org/10.5281/zenodo.24942589) (Concept DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588))
 
 > **Copy & paste to your Agent (Claude Code / Cursor / Codex / Antigravity; requires Node.js `>=22`):**
 > `Download kdna-whitepaper-2.1.0.en.kdna from https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna, run npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.en.kdna --mode catalog --format human --allow-read to browse the 40-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
@@ -90,7 +90,7 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 
 ## Design Principles
 
-1. **Clear scope of validation.** `kdna validate` verifies file integrity and format structure; whether a judgment fits your real-world situation is always decided by people with evidence and context.
+1. **Clear scope of validation.** `kdna validate` and `kdna lint` verify file integrity and graph closure—never grading whether human choices or taste are "correct." Verifiable live facts always outrank cached file premises, while personal taste and consequence-bearing trade-offs remain with the human.
 2. **Reading is not action permission.** Reading a `.kdna` file delivers structured judgment text; system permissions (editing files, calling APIs, executing actions) always remain with the user and Host.
 3. **Visible evolution.** Updating a work creates an explicit new version (`1.0.0` → `1.1.0`) whose changes can be reviewed directly via `kdna diff --format human`.
 

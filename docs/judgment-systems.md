@@ -18,7 +18,7 @@ The real question in AI collaboration is no longer *“Can the model reason?”*
 
 ## 1. Judgment vs. Information
 
-Give the exact same 500-page book to a beginner and a seasoned practitioner. They hold identical information. The difference is **attention and priority**: the practitioner knows which three questions decide the outcome, which tempting shortcuts backfire, and when a rule stops applying.
+Give the exact same 500-page book to two thoughtful readers. They hold identical information, yet they walk away with different **attention, taste, and priorities**: what core variable each watches first, which trade-offs each is willing to accept, and where each draws a stop line. You do not need to be a grand expert to have a judgment system—anyone living with real consequences makes choices and holds boundaries worth keeping clear.
 
 Documents and knowledge bases store facts and explanations. A **judgment system** captures how a person or team weighs those facts:
 
@@ -44,7 +44,7 @@ When an AI Agent selects one judgment via `exact_selection`, KDNA delivers its u
 
 ## 3. Not a Digital Clone
 
-KDNA does not try to copy an entire mind or turn a person into a file. One person naturally holds different standards for different roles—you can maintain separate `.kdna` works for writing, design review, hiring, or architecture, share some publicly, keep others encrypted locally, and revise each one independently as your thinking matures.
+KDNA does not try to copy an entire mind or turn a person into a static file. One person naturally holds different standards for different roles—you can maintain separate `.kdna` works for writing, design taste, code review, or everyday boundaries, share some publicly, keep others encrypted locally, and revise each one via `kdna diff` as reality teaches you more or your expectations grow (updating an older version does not mean your past self was "wrong").
 
 ---
 

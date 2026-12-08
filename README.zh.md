@@ -2,9 +2,9 @@
 
 [English](./README.md) | 简体中文 · [官方网站](https://aikdna.com/zh) · [对比案例与实测](https://aikdna.com/zh/explore/systems) · [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) · [社区讨论](https://github.com/aikdna/kdna/discussions) · [中文文档](./docs/start-here.zh.md) · [KDNA 中文官网](https://aikdna.cn)
 
-**面向思考、判断与品味的开放、可迁移、永久免账号文件格式（`.kdna`）。**
+**面向选择、品味与判断的开放、可迁移、永久免账号文件格式（`.kdna`）。**
 
-KDNA 将个人或团队在真实实践中沉淀的判断——包含它回应的具体问题、核心主张、推理与方法、真实取舍、停手边界和常见误用——保存为独立且有版本号的文件：人可以在 [KDNA Reader 桌面版](https://aikdna.com/zh/downloads)直接阅读审视，兼容的 AI Agent 则可以按需选读（`catalog` → `exact_selection`）并完整带上支撑前提与制约边界。同一份 `.kdna` 文件可跨 Claude Code、Cursor、Codex、OpenCode、Antigravity 或任意 CLI / MCP 宿主直接复用，无需把整本长规范硬塞进每次对话。
+KDNA 将个人或团队在与真实世界互动中沉淀下来的选择、品味、优先次序、取舍与停手边界——无论是几条日常个人底线，还是几十条关联的领域判断体系——保存为独立且有版本号的活文件：人可以在 [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) 直接阅读审视，兼容的 AI Agent 则可以按需选读（`catalog` → `exact_selection`）并完整带上支撑前提与冲突刹车。如果你的单仓 20 行 `CLAUDE.md` / `AGENTS.md` 已经够用，继续用即可；当你的标准扩展到数十条相互制约的取舍、跨模型携带、离线加密或团队审阅时，同一份 `.kdna` 文件可跨 Claude Code、Cursor、Codex、OpenCode、Antigravity 或任意 CLI / MCP 宿主直接复用。
 
 ### 一条命令立刻运行（需 Node.js `>=22`，无需账号）
 
@@ -25,7 +25,7 @@ npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna \
 
 ### 192 次公开实测数据与坦诚代价说明
 
-归档对照的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`。 [实测设置](https://aikdna.com/zh/explore/systems)
+归档对照的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`（[实测设置](https://aikdna.com/zh/explore/systems)）。说明：该实测检验的是按需选读保真度与 Token 节省，而非把人类品味或个人选择降维成“对错准确率考试”。
 
 基于两套公开中英双语示范作品（[体系总览与下载表](https://aikdna.com/zh/explore/systems) · [GitHub Releases 镜像](https://github.com/aikdna/kdna-assets/releases) — 每个领域 `2` 个模型 × `4` 组对照 × `12` 个无泄漏用例，共 `192` 次完整运行）：
 
@@ -49,7 +49,7 @@ npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna \
 - **中文 `.kdna` 正式版（`zh-CN`）：** [`kdna-whitepaper-2.1.0.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna)（`3,983,067` 字节 · SHA-256 `d62152e349ead0380d2becaac28a70cab787623e8f57daab984d650355d2ed24`，作者 `张零`）
 - **等义英文 `.kdna` 正式版（`en`）：** [`kdna-whitepaper-2.1.0.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna)（`4,056,299` 字节 · SHA-256 `16fce819610990dfb9a01000804ca241728098878120cfe6d9f90adc35640c3b`，作者 `Zhang Ling`）
 - **KDNA Reader 桌面版（macOS · Apple Silicon · 已获 Apple 公证）：** [aikdna.com/zh/downloads](https://aikdna.com/zh/downloads)（GitHub Releases 镜像与 SHA-256 校验：[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)；永久免费；打开即可免登录离线阅读内置中英双语《AIKDNA 白皮书》与本地公开或口令保护 `.kdna` 文件，同时可选免费登录 `AIKDNA ID` 开启多标签对照；其他中英双语示范作品可免登录直接从 [aikdna.com/zh/explore](https://aikdna.com/zh/explore) 与 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases) 下载；非 Mac 用户可使用 `@aikdna/kdna-cli`、`@aikdna/kdna-mcp-server` 或访问 [aikdna.com/zh/explore](https://aikdna.com/zh/explore)）
-- **公开参考作品仓：** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets)（收录中英双语《AIKDNA 白皮书》`2.1.0` 与历史存档、SHA-256 校验值及容器核验脚本）
+- **公开参考作品仓与永久学术 DOI：** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets)（收录中英双语《AIKDNA 白皮书》`2.1.0` 与 SHA-256 校验脚本）· Zenodo 永久归档 DOI [`10.5281/zenodo.24942589`](https://doi.org/10.5281/zenodo.24942589)（概念 DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588)）
 
 > **一键复制给你的 Agent（Claude Code / Cursor / Codex / Antigravity 等，需 Node.js `>=22`）：**
 > `请先下载首份公开 .kdna 作品《AIKDNA 白皮书》（curl -fsSLo kdna-whitepaper-2.1.0.zh-CN.kdna https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna），用 npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode catalog --format human --allow-read 查看全部 40 个议题目录；再根据我想讨论的问题，用 --mode exact_selection --judgment-id <id1,id2> --format human --allow-read 按需精读对应判断（请始终带 --format human 或 --compact，不要使用 whole_asset）。`
@@ -90,7 +90,7 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 
 ## 三条清晰原则
 
-1. **格式核验管完整，判断高下由人定。** `kdna validate` 确认文件结构完整、没有被篡改；一条判断是否契合眼前处境，始终由人结合事实与经验自己审定。
+1. **格式核验管完整，判断与品味由人定。** `kdna validate` 与 `kdna lint` 只核验文件结构完整与关系闭包，绝不替人类选择或品味打“对错高下”分；可核查实时事实始终高于缓存前提，而无对错的个人品味与需承担后果的取舍永远归人决定。
 2. **读懂判断，不等于授予操作权限。** 读取 `.kdna` 只提供结构化的判断内容，不会自动替用户改文件、发请求或执行外部操作，系统权限始终掌握在用户与宿主工具手里。
 3. **修订可见，版本清晰。** 每次更新判断都会生成带版本号的新文件，升级前可用 `kdna diff --format human` 清楚看到到底改了哪一条，避免暗中变样。
 
