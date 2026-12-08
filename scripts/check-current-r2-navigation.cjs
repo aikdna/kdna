@@ -403,7 +403,7 @@ function retainedIdentityContexts(released, channelTag) {
       file: 'SPEC.md',
       role: 'downstream',
       heading: '## 1. Architecture Overview (Container `0.6.0` & R2)',
-      text: '| **Selective Read Protocol** | `kdna.read/0.7.0-candidate` (native sections) / `kdna.read/0.6.4` (base) | Progressive disclosure (`catalog` → `exact_selection` with mandatory `support`/`qualify`/`conflict` closure → `expand` handles) under explicit Host permission and byte budgets |',
+      text: '| **Selective Read Protocol** | `kdna.read/0.7.0-candidate` (native sections) / `kdna.read/0.6.4` (base); `kdna.read.compact/1.2.0` & `kdna.read.overview/1.0.0` projections | Progressive disclosure (`overview` / `catalog` → `exact_selection` with mandatory `support`/`qualify`/`conflict` closure and opt-in `maxInlineBrakeHops` transitive hop-folding → `expand` handles) under explicit Host permission and byte budgets |',
     },
     {
       file: 'docs/status.md',

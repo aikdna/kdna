@@ -112,7 +112,7 @@ This repository maintains the open KDNA specifications (Container `0.6.0`, R2 se
 Companion public repositories and apps:
 
 - [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — Official CLI (`@aikdna/kdna-cli@0.47.7`) for creating, reviewing, password-protecting, validating, selectively reading, diffing, and revising Container `0.6.0` works
-- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.10`)
+- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`)
 - [KDNA Work](https://github.com/aikdna/kdna-work) — Open-source desktop workspace for using local `.kdna` assets in AI-assisted tasks
 - [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0`)
 - [KDNA Reader](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — Free, Apple-notarized macOS desktop app (Apple Silicon; zero-login built-in Whitepaper & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages)
@@ -122,7 +122,7 @@ Companion public repositories and apps:
 ## Published Package Coordinates
 
 <!-- release-coordinates:begin source=docs/release-coordinates.json -->
-**Current publication state (2026-12-07).** Active Container `0.6.0` stable npm coordinates are
+**Current publication state (2026-12-08).** Active Container `0.6.0` stable npm coordinates are
 published from their reviewed source commits (archived Container `0.5.0` Studio packages remain recorded in
 [release-coordinates.json](./docs/release-coordinates.json) and [current-release-support.md](./docs/current-release-support.md)):
 
@@ -144,9 +144,9 @@ This wave keeps every already-published preview tag unchanged, and **R2** remain
 
 | Package | Version | npm tag | Published artifact SHA-256 |
 | --- | --- | --- | --- |
-| `@aikdna/kdna-mcp-server` | `0.8.10` | `latest` | `ed93d7c0058abcaba69819af30f4589bd0fcef601f00e520b023c8580ce4b851` |
+| `@aikdna/kdna-mcp-server` | `0.8.11` | `latest` | `36ba06d0ddf414b82b0ec2867d8883e38797bf83b1b36f9c2a204d85b2bf8340` |
 
-> **Note:** For all Container `0.6.0` authoring, reviewing, local encryption, reading, and diffing, use **`@aikdna/kdna-cli@0.47.7`** (with optional local stdio MCP adapter **`@aikdna/kdna-mcp-server@0.8.10`** from [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)). `@aikdna/kdna-studio-cli` and `@aikdna/kdna-studio-core` remain archived legacy Container `0.5.0` packages; see [Current Release Support](./docs/current-release-support.md) and [0.5 → 0.6 Migration Checklist](./docs/migration-checklist.md) for details.
+> **Note:** For all Container `0.6.0` authoring, reviewing, local encryption, reading, and diffing, use **`@aikdna/kdna-cli@0.47.7`** (with optional local stdio MCP adapter **`@aikdna/kdna-mcp-server@0.8.11`** from [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)). `@aikdna/kdna-studio-cli` and `@aikdna/kdna-studio-core` remain archived legacy Container `0.5.0` packages; see [Current Release Support](./docs/current-release-support.md) and [0.5 → 0.6 Migration Checklist](./docs/migration-checklist.md) for details.
 
 ---
 

@@ -71,7 +71,7 @@ Key tips:
 | --- | --- |
 | [`aikdna/kdna`](https://github.com/aikdna/kdna) | Open protocol specification, schemas, conformance suites, `@aikdna/kdna-core`, and `@aikdna/kdna-read` |
 | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | Official CLI (`@aikdna/kdna-cli@0.47.7`) for `init`, `validate-input`, `create`, `protect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, and `convert` |
-| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.10`) |
+| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`) |
 | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | Open-source desktop workspace (`Apache-2.0`, public preview) for using local `.kdna` works in AI-assisted tasks |
 | [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0`) |
 | [KDNA Reader](https://aikdna.com/en/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | Free macOS (Apple Silicon) desktop app (offline zero-login built-in Whitepaper & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages) |
