@@ -111,7 +111,7 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 
 配套开源仓库与应用：
 - [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — 官方命令行工具（`@aikdna/kdna-cli@0.47.7`），负责创建、审阅、本地加密、校验、读取、对比与修订 `0.6.0` `.kdna` 作品
-- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — 面向主流 AI Agent 的创作与读取技能包（`kdna-creator`、`kdna-loader`）及本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.8.10`）
+- [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — 面向主流 AI Agent 的创作与读取技能包（`kdna-creator`、`kdna-loader`）及本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.8.11`）
 - [KDNA Work](https://github.com/aikdna/kdna-work) — 开源桌面工作台，可在 AI 协作任务中使用本地 `.kdna` 作品
 - [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — 官方公开 `.kdna` 作品仓库（含《AIKDNA 白皮书》`2.1.0` 中英双语正式版）
 - [KDNA Reader 桌面版](https://aikdna.com/zh/downloads)（[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)） — 永久免费、已获 Apple 公证的 macOS（Apple Silicon）桌面阅读器（免登录离线阅读内置白皮书与本地 `.kdna` 文件，可选免费 `AIKDNA ID` 开启多标签对照；不提供在线托管 Web 阅读器，非 Mac 用户可使用 CLI、MCP 或 `/explore` 网页）
@@ -123,9 +123,9 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 | `@aikdna/kdna-core` | `0.37.16` | `latest` | Container `0.6.0` & `0.5.0` 准入、Canonical IR、摘要与离线口令加密 |
 | `@aikdna/kdna-read` | `0.13.10` | `latest` | 按需读取协议（`catalog`、`exact_selection` 必需闭包、`expand`） |
 | `@aikdna/kdna-cli` | `0.47.7` | `latest` | 官方 CLI（Node.js `>=22`，永久无需在线账号） |
-| `@aikdna/kdna-mcp-server` | `0.8.10` | `latest` | 可选本地 stdio MCP 适配器（来自 [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)） |
+| `@aikdna/kdna-mcp-server` | `0.8.11` | `latest` | 可选本地 stdio MCP 适配器（来自 [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills)） |
 
-> **版本说明：** 所有 Container `0.6.0` 作品的创作、审阅、加密、读取与对比请统一使用 **`@aikdna/kdna-cli@0.47.7`**（如需 MCP 接入请使用 **`@aikdna/kdna-mcp-server@0.8.10`**）。早期的 Studio（`0.5.0`）与 `0.36.1` 历史线仅保留作旧版本归档，详见 [当前状态](./docs/status.zh.md) 与 [0.5 → 0.6 迁移清单](./docs/migration-checklist.md)。
+> **版本说明：** 所有 Container `0.6.0` 作品的创作、审阅、加密、读取与对比请统一使用 **`@aikdna/kdna-cli@0.47.7`**（如需 MCP 接入请使用 **`@aikdna/kdna-mcp-server@0.8.11`**）。早期的 Studio（`0.5.0`）与 `0.36.1` 历史线仅保留作旧版本归档，详见 [当前状态](./docs/status.zh.md) 与 [0.5 → 0.6 迁移清单](./docs/migration-checklist.md)。
 
 ---
 

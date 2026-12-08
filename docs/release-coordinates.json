@@ -3,7 +3,7 @@
   "channel": "stable",
   "npm_tag": "latest",
   "registry": "https://registry.npmjs.org/",
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "note": "Single source for the public coordinate statements in README.md, the website/llms.txt snippet and the publication checks. Values are observed publication facts, not intentions. A row may declare `candidate_version`: a version the source produces that the registry has not published.",
   "packages": [
     {
@@ -78,17 +78,17 @@
     {
       "unit": "skills",
       "name": "aikdna/kdna-skills",
-      "main_commit": "9e0c426275e0b6dd6eef588418b4742634dd40b4",
+      "main_commit": "bdde30812f4a33e7f240bd2fd25fff9adf5a6a56",
       "mcp_package": "@aikdna/kdna-mcp-server",
-      "mcp_version": "0.8.10",
-      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.10",
-      "release_tag": "kdna-mcp-server-0.8.10",
-      "artifact_sha256": "7dfb364b4a41f5e92530c4e456443e691b449577e07fb915d5bdad7acb0a05c3",
-      "publish_run": 47829520301,
-      "release_id": 472329030,
-      "release_published_at": "2026-12-07T13:20:35Z",
-      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.10 on latest",
-      "source_commit": "4cbd8a676adf9ee761ae37a5eb05576233077e3f"
+      "mcp_version": "0.8.11",
+      "npm_coordinate": "@aikdna/kdna-mcp-server@0.8.11",
+      "release_tag": "kdna-mcp-server-0.8.11",
+      "artifact_sha256": "36ba06d0ddf414b82b0ec2867d8883e38797bf83b1b36f9c2a204d85b2bf8340",
+      "publish_run": 47951422165,
+      "release_id": 473055817,
+      "release_published_at": "2026-12-08T00:11:12Z",
+      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.11 on latest",
+      "source_commit": "c5b726fcc45eed278389cbdfb1a1de40b8879dbf"
     }
   ],
   "preserved_preview_tags": {

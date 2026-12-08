@@ -70,7 +70,7 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 | --- | --- |
 | [`aikdna/kdna`](https://github.com/aikdna/kdna) | 开放协议规范、Schema、一致性测试套件以及 `@aikdna/kdna-core` / `@aikdna/kdna-read` 参考实现 |
 | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | 官方命令行工具（`@aikdna/kdna-cli@0.47.7`）：创建、口令加密、校验、按需读取、对比差异与修订 |
-| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent 技能包（`kdna-creator`、`kdna-loader`）与可选本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.8.10`） |
+| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent 技能包（`kdna-creator`、`kdna-loader`）与可选本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.8.11`） |
 | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | 开源桌面工作台（`Apache-2.0`，公开预览版），可在 AI 协作任务中使用本地 `.kdna` 作品 |
 | [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | 官方公开 `.kdna` 作品仓库（含中英双语《AIKDNA 白皮书》`2.1.0`） |
 | [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | 永久免费 macOS（Apple Silicon）桌面阅读器（免登录离线阅读内置白皮书与本地 `.kdna` 文件，可选免费 `AIKDNA ID` 开启多标签对照；不提供在线托管 Web 阅读器，非 Mac 用户可使用 CLI、MCP 或 `/explore` 网页） |

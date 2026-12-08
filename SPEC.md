@@ -13,7 +13,7 @@ Normative machine-readable definitions live in [`specs/public-semantic-source.js
 | **Distribution Container** | `format_version: "0.6.0"` (public section packs) / `ProtectedManifest06Candidate` (encrypted `payload.kdnab`) | Immutable `.kdna` ZIP archive (`mimetype` stored uncompressed at offset `0`, `kdna.json`, stored `sections/pack-N.kdnab` CBOR frames or encrypted `payload.kdnab`, `checksums.json`, optional `signature.kdsig` & `attachments/`) |
 | **Judgment Payload** | `kdna.payload.judgment` `0.5.1` (`kdna.r2-semantics/1`) | Scoped judgments (`focus`, `core_expression`, `method` with language-neutral ASCII `method_roles`, `boundaries`, `exceptions`, `misuse`, `reasons`, `materials`, `shared_declarations`, `sources`, `relationships`) |
 | **Canonical IR** | `kdna.canonical-ir/0.6.1` | Deterministic typed node graph (`asset_index`, `catalog`, `mandatory_closures`, `expansion_targets`, RFC 8785 JCS SHA-256 `ir_digest`) |
-| **Selective Read Protocol** | `kdna.read/0.7.0-candidate` (native sections) / `kdna.read/0.6.4` (base) | Progressive disclosure (`catalog` → `exact_selection` with mandatory `support`/`qualify`/`conflict` closure → `expand` handles) under explicit Host permission and byte budgets |
+| **Selective Read Protocol** | `kdna.read/0.7.0-candidate` (native sections) / `kdna.read/0.6.4` (base); `kdna.read.compact/1.2.0` & `kdna.read.overview/1.0.0` projections | Progressive disclosure (`overview` / `catalog` → `exact_selection` with mandatory `support`/`qualify`/`conflict` closure and opt-in `maxInlineBrakeHops` transitive hop-folding → `expand` handles) under explicit Host permission and byte budgets |
 | **Local Password Encryption** | `kdna.encryption.password` / `kdna.envelope.aead` ([`RFC-0018`](rfcs/RFC-0018-envelope-aead.md)) | Account-free offline protection: `scrypt-sha256` or `argon2id` KDF → `AES-256-KW` CEK wrapping → `AES-256-GCM` AEAD payload encryption bound to manifest AAD |
 | **Optional Offline Signature** | `kdsig.ed25519` ([`RFC-0021`](rfcs/RFC-0021-signature-track.md)) | Optional Ed25519 signature bundle (`signature.kdsig`), verified offline and fail-closed when present |
 
@@ -32,7 +32,7 @@ flowchart LR
     IR["Canonical IR 0.6.1 + R2 Closure"]
   end
   subgraph Read["@aikdna/kdna-read + Host Gate"]
-    CAT["catalog (question index)"]
+    CAT["overview / catalog (orientation & question index)"]
     SEL["exact_selection (Selected + Mandatory Closure)"]
     EXP["expand (Deferred Handle Resolution)"]
   end
@@ -56,14 +56,14 @@ application/vnd.kdna.asset
 | Entry | Role |
 | --- | --- |
 | `mimetype` | Required: unambiguous format identification (`application/vnd.kdna.asset`) |
-| `kdna.json` | Required: manifest (asset identity, versions, creator/license metadata, compatibility tuple, section layout/tables for public `0.6.0` or protection envelope metadata for encrypted `0.6.0`) |
+| `kdna.json` | Required: manifest (asset identity [`asset_id` and stable `asset_uid`, optional in authoring drafts and auto-populated or preserved across revisions by `kdna create`], `version`, `judgment_version`, creator/license metadata, compatibility tuple, section layout/tables for public `0.6.0` or protection envelope metadata for encrypted `0.6.0`) |
 | `sections/pack-N.kdnab` | Required (public `0.6.0`): CBOR-framed section packs storing structured judgments, materials, declarations, relationships, and precomputed indices |
 | `payload.kdnab` | Required (encrypted `0.6.0`): encrypted AEAD envelope (`RFC-0018`) for password-protected or licensed works |
-| `checksums.json` | Optional: per-entry SHA-256 integrity manifest (`kdna.checksums.document/2`) and canonical runtime entry-set digest (**E**); not emitted by default by `kdna create`, but when present MUST verify fail-closed |
+| `checksums.json` | Optional (container-level): unsigned per-entry SHA-256 integrity manifest (`kdna.checksums.document/2`) and canonical runtime entry-set digest (**E**); emitted by default by `kdna create` (suppressible via `--no-checksums`), and MUST verify fail-closed whenever present |
 | `signature.kdsig` | Optional: Ed25519 signature bundle (`kdsig.ed25519`); when present, verification failure MUST reject the asset |
 | `attachments/` | Optional: supplementary files governed by manifest and loader policy |
 
-Authoring drafts, build logs, credentials, and temporary plaintext MUST NOT appear in a distributed `.kdna` archive. Container admission explicitly rejects path traversal as well as `build-receipt.json`, `reports/*`, and `authoring/*`.
+Authoring drafts, build logs, credentials, and temporary plaintext MUST NOT appear in a distributed `.kdna` archive. Container admission explicitly rejects path traversal, oversized decompressed ZIP entries (`64 MiB` default `maxOutputLength`, `KDNA_ZIP_ENTRY_TOO_LARGE`), and workspace artifacts (`build-receipt.json`, `reports/*`, and `authoring/*`). Companion non-mutating external sidecar schemas cover post-generation delta attribution ([`schema/attribution-1.0.0.schema.json`](schema/attribution-1.0.0.schema.json)), unconfirmed Agent revision proposals ([`schema/proposal-1.0.0.schema.json`](schema/proposal-1.0.0.schema.json)), and non-critical `PublicAssetDeclaration.extensions[]` source locators ([`schema/source-provenance-1.0.0.schema.json`](schema/source-provenance-1.0.0.schema.json)).
 
 ---
 
@@ -100,19 +100,21 @@ Validation verifies container layout, manifest schema, payload/section structure
 
 ---
 
-## 5. Selective Read Protocol (`catalog` → `exact_selection` → `expand`)
+## 5. Selective Read Protocol (`overview` / `catalog` → `exact_selection` → `expand`)
 
-Compatible runtimes disclose judgment content progressively under explicit Host consent (`--allow-read`) and declared byte budgets (`budget_bytes`):
+Compatible runtimes (`@aikdna/kdna-read`) disclose judgment content progressively under explicit Host consent (`--allow-read`) and declared byte budgets (`budget_bytes`):
 
-1. **`catalog`** (`status: "catalog_only"`): Returns `catalog` (judgment IDs, `focus` questions, `node_ref`, optional `lifecycle`) and `asset_index` without returning judgment bodies (`digests: null`).
-2. **`exact_selection`**: Given `selection: { asset_id, asset_version, judgment_ids }`, returns the requested judgment bodies together with their deterministic **mandatory closure**:
+1. **`overview`** (`kdna.read.overview/1.0.0`, CLI `--mode overview`): Single-call bounded whole-work orientation returning `asset` identity (including `asset_uid` when present), `highest_question`, thematic `sections`, `catalog`, `worldview`, `value_order`, global `boundaries` and `misuse` headers, `conflicts` headers, and lightweight `revisions`, `shared_declarations`, `sources`, and `examples` headers (with optional `handle_id`s) without returning judgment bodies inline.
+2. **`catalog`** (`status: "catalog_only"`): Returns `catalog` (judgment IDs, `focus` questions, `node_ref`, optional `lifecycle`) and `asset_index` without returning judgment bodies (`digests: null`).
+3. **`exact_selection`**: Given `selection: { asset_id, asset_version, judgment_ids }`, returns the requested judgment bodies together with their deterministic **mandatory closure**:
    - applicable asset-level `shared_declarations`, `foundation`/`premise` materials, and global `boundaries`;
    - judgment-local `boundaries`, `exceptions` (including `replace_limit` replacements), `misuse` warnings, local `lifecycle.superseded_by` replacement judgments, and required `dependencies` (`dependency.required === true`, including required `judgment_result` producer judgments or `source` producers);
    - supporting (`support`) and qualifying (`qualify`) judgments whenever the target (`claim` / `qualified`) judgment is selected;
    - both sides of any `conflict` relationship involving a selected judgment;
-   - relationship declaration nodes (including `complement` declarations) attached to a selected judgment; any participant judgment referenced by an included relationship whose body is not in the supplied closure appears in the response `catalog` and is explicitly marked in `omissions` with reason `outside_selection`, with minted `expansion_handles` for deferred optional targets.
-3. **`expand`**: Resolves a minted `expansion_handle` bound to the same `snapshot_id`, `host_id`, and `host_epoch` within its expiry window (`<= 3,600,000 ms`).
-4. **`whole_asset`**: Admits and verifies the full container (`A`, `C`, `E`, `ir_digest`) and returns the asset overview, global declarations, and deferred `expansion_handles` (without dumping judgment bodies inline).
+   - relationship declaration nodes (including `complement` declarations) attached to a selected judgment; any participant judgment referenced by an included relationship whose body is not in the supplied closure appears in the response `catalog` and is explicitly marked in `omissions` with reason `outside_selection`, with minted `expansion_handles` for deferred optional targets;
+   - in compact projection (`kdna.read.compact/1.2.0`), optional **`maxInlineBrakeHops`** (CLI `--max-inline-brake-hops <N>`, positive integer `>= 1`) keeps selected judgments and `<= N`-hop mandatory closure peers inline (so direct 1-hop `conflict`, `qualify`, and `support` brakes stay inline, and `conflict` remains non-foldable at 1 hop and non-droppable in the Tier-0 safety floor under `budgetStrategy: "degrade"`), while folding `> N`-hop transitive `support`/`qualify`/closure peers into `folded_transitive_judgments` (`{ id, focus, hop, handle_id }`, expandable via `expansion_handles`) without mutating `CanonicalIR`; `loaded_judgment_ids` records strictly the inline-delivered judgment bodies.
+4. **`expand`**: Resolves a minted `expansion_handle` bound to the same `snapshot_id`, `host_id`, and `host_epoch` within its expiry window (`<= 3,600,000 ms`) (or expands a targeted record `{ kind, id }` in compact projection via CLI `--expand-target <kind>:<id>`).
+5. **`whole_asset`**: Admits and verifies the full container (`A`, `C`, `E`, `ir_digest`) and returns the asset overview, global declarations, and deferred `expansion_handles` (without dumping judgment bodies inline).
 
 An external `lifecycle.superseded_by` target remains an authored coordinate on the historical judgment. The original judgment stays readable offline. Resolving the replacement requires a separate authorized read. Required external content dependencies still block a complete selected read when unresolved.
 

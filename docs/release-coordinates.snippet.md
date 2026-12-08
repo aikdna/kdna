@@ -1,6 +1,6 @@
 <!-- Generated from docs/release-coordinates.json by scripts/render-release-coordinates.mjs; do not edit by hand. -->
 
-**Current publication state (2026-12-07).** Active Container `0.6.0` stable npm coordinates are
+**Current publication state (2026-12-08).** Active Container `0.6.0` stable npm coordinates are
 published from their reviewed source commits (archived Container `0.5.0` Studio packages remain recorded in
 [release-coordinates.json](./release-coordinates.json) and [current-release-support.md](./current-release-support.md)):
 

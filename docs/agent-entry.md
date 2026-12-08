@@ -1,6 +1,6 @@
 # Agent entry: one selected file, one explicit task
 
-Current entry reviewed on 2026-12-07. This page describes one local route for an
+Current entry reviewed on 2026-12-08. This page describes one local route for an
 Agent that already has a tool-capable Host. It is not a Host certification, a
 human-confirmation record or an action authorization.
 
@@ -235,7 +235,7 @@ permission to act.
 ## Optional MCP adapter
 
 The `kdna-skills` repository also provides an optional local stdio MCP adapter
-`@aikdna/kdna-mcp-server@0.8.10` compatible with `@aikdna/kdna-cli@0.47.7`, Core
+`@aikdna/kdna-mcp-server@0.8.11` compatible with `@aikdna/kdna-cli@0.47.7`, Core
 `0.37.16`, and Read `0.13.10` (published on `latest` and available in Git source). A local
 operator selects the files through explicit `--asset` arguments at Host
 startup. [The MCP guide](https://github.com/aikdna/kdna-skills/blob/main/mcp-server/README.md)

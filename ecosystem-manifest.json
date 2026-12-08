@@ -9,7 +9,7 @@
     "Future",
     "Draft Normative"
   ],
-  "baseline_statement": "KDNA is a pre-release judgment-asset container and ecosystem. The 6 active public repositories on the public allowlist (aikdna/kdna, aikdna/kdna-cli, aikdna/kdna-skills, aikdna/kdna-assets, aikdna/kdna-reader-releases, aikdna/kdna-work) carry the Container 0.6.0 protocol, CLI, Agent Skills/MCP, public works, signed desktop Reader binary releases, and the open-source KDNA Work desktop workstation (Apache-2.0); 5 preserved legacy pre-0.6.0 compatibility repositories (kdna-studio-core, kdna-studio-cli, kdna-core-swift, kdna-app-shared, kdna-studio-swift) remain archived/legacy and are not active entrypoints. This manifest records pinned compatibility/conformance baseline commits while docs/release-coordinates.json tracks live npm latest coordinates (@aikdna/kdna-core@0.37.16, @aikdna/kdna-read@0.13.10, @aikdna/kdna-cli@0.47.7, @aikdna/kdna-mcp-server@0.8.10). Exact published-version contracts remain authoritative, and external asset assessment is optional, scoped, and separate from Core validity.",
+  "baseline_statement": "KDNA is a pre-release judgment-asset container and ecosystem. The 8 active public repositories on the public allowlist (aikdna/kdna, aikdna/kdna-cli, aikdna/kdna-skills, aikdna/kdna-assets, aikdna/kdna-reader-releases, aikdna/kdna-work, aikdna/homebrew-tap, aikdna/kdna-hub) carry the Container 0.6.0 protocol, CLI, Agent Skills/MCP, public works, signed desktop Reader binary releases, the open-source KDNA Work desktop workstation (Apache-2.0), the official Homebrew Cask tap for notarized macOS apps, and the open zero-secret GitOps submission registry for kdnahub.com; 5 preserved legacy pre-0.6.0 compatibility repositories (kdna-studio-core, kdna-studio-cli, kdna-core-swift, kdna-app-shared, kdna-studio-swift) remain archived/legacy and are not active entrypoints. This manifest records pinned compatibility/conformance baseline commits while docs/release-coordinates.json tracks live npm latest coordinates (@aikdna/kdna-core@0.37.16, @aikdna/kdna-read@0.13.10, @aikdna/kdna-cli@0.47.7, @aikdna/kdna-mcp-server@0.8.11). Exact published-version contracts remain authoritative, and external asset assessment is optional, scoped, and separate from Core validity.",
   "components": [
     {
       "repository": "aikdna/kdna",
@@ -208,9 +208,9 @@
           "release_status": "active",
           "dependency_policy": "current",
           "known_limitations": [
-            "Compatibility-manifest pin 0.8.6; current npm `latest` is `@aikdna/kdna-mcp-server@0.8.10` tracked in `docs/release-coordinates.json`."
+            "Compatibility-manifest pin 0.8.6; current npm `latest` is `@aikdna/kdna-mcp-server@0.8.11` tracked in `docs/release-coordinates.json`."
           ],
-          "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.10 --asset <selected.kdna> --allow-read",
+          "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.11 --asset <selected.kdna> --allow-read",
           "legacy_replacement": null
         }
       ],
@@ -221,7 +221,7 @@
       "known_limitations": [
         "MCP is an experimental structured bridge; the loader Skill is Unassessed and neither discovery nor matching creates user authority"
       ],
-      "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.10 --asset <selected.kdna> --allow-read (operator-bound local stdio)",
+      "recommended_entrypoint": "npx -y @aikdna/kdna-mcp-server@0.8.11 --asset <selected.kdna> --allow-read (operator-bound local stdio)",
       "legacy_replacement": null
     },
     {
@@ -237,7 +237,7 @@
       "supported_access_modes": ["public"],
       "supported_entitlement_profiles": [],
       "known_limitations": [
-        "public binary-only GitHub Releases mirror for signed and Apple-notarized macOS Apple Silicon KDNA Reader binaries (compatibility snapshot 0.3.4 / current release v0.3.7-build33 mirrored at https://dl.aikdna.com/reader/) and SHA-256 checksums; desktop application source remains private"
+        "public binary-only GitHub Releases mirror for signed and Apple-notarized macOS Apple Silicon KDNA Reader binaries (compatibility snapshot 0.3.4 / current release v0.3.8-build34 mirrored at https://dl.aikdna.com/reader/) and SHA-256 checksums; desktop application source remains private"
       ],
       "recommended_entrypoint": "https://github.com/aikdna/kdna-reader-releases/releases (or https://aikdna.com/en/downloads)",
       "legacy_replacement": null
@@ -245,9 +245,9 @@
     {
       "repository": "aikdna/kdna-work",
       "local_path": null,
-      "source_commit": "1a628ca9edf556eb07215574c4d975c81a281c27",
+      "source_commit": "d16a0c4def73be421a596043f05876b118cc4bfc",
       "conformance_commit": null,
-      "component_version": "0.1.8",
+      "component_version": "0.2.0",
       "packages": [],
       "artifacts": [],
       "lifecycle": "Unassessed",
@@ -255,10 +255,48 @@
       "supported_access_modes": ["public", "licensed"],
       "supported_entitlement_profiles": [],
       "known_limitations": [
-        "public preview (0.1.8) Apache-2.0 local-first desktop judgment workstation for macOS and Windows; bundles no free cloud LLM credits (BYO-LLM/Ollama) and operates offline without login",
+        "public preview (0.2.0) Apache-2.0 local-first desktop judgment workstation for macOS and Windows; bundles no free cloud LLM credits (BYO-LLM/Ollama) and operates offline without login",
         "recorded as package-less in this monorepo compatibility manifest (not published to npm); signed desktop installers and SHA-256 sidecars are distributed via https://dl.aikdna.com/work/ and https://github.com/aikdna/kdna-work/releases"
       ],
       "recommended_entrypoint": "https://github.com/aikdna/kdna-work/releases (or https://aikdna.com/en/downloads)",
+      "legacy_replacement": null
+    },
+    {
+      "repository": "aikdna/homebrew-tap",
+      "local_path": null,
+      "source_commit": "eab4af28e7974f3323db0e6ab874d5b4c8ef73a7",
+      "conformance_commit": null,
+      "component_version": null,
+      "packages": [],
+      "artifacts": [],
+      "lifecycle": "Unassessed",
+      "supported_kdna_version": "1.0",
+      "supported_access_modes": ["public"],
+      "supported_entitlement_profiles": [],
+      "known_limitations": [
+        "official Homebrew Cask tap (brew install --cask aikdna/tap/kdna-work and aikdna/tap/kdna-reader) pointing strictly to Apple-notarized macOS installers on https://dl.aikdna.com/ and public GitHub Releases with pinned SHA-256 digests",
+        "recorded as package-less in this monorepo compatibility manifest (not published to npm)"
+      ],
+      "recommended_entrypoint": "brew tap aikdna/tap && brew install --cask kdna-work kdna-reader (https://github.com/aikdna/homebrew-tap)",
+      "legacy_replacement": null
+    },
+    {
+      "repository": "aikdna/kdna-hub",
+      "local_path": null,
+      "source_commit": "d009eff2f4078063b6ccd3d1fd251078cefd3c99",
+      "conformance_commit": null,
+      "component_version": null,
+      "packages": [],
+      "artifacts": [],
+      "lifecycle": "Unassessed",
+      "supported_kdna_version": "1.0",
+      "supported_access_modes": ["public"],
+      "supported_entitlement_profiles": [],
+      "known_limitations": [
+        "open zero-secret GitOps PR submission registry, JSON Schema, and fail-closed structural verification harness for https://kdnahub.com (zero binary custody; read-only pull_request CI)",
+        "recorded as package-less in this monorepo compatibility manifest (not published to npm)"
+      ],
+      "recommended_entrypoint": "https://kdnahub.com (submissions via https://github.com/aikdna/kdna-hub)",
       "legacy_replacement": null
     },
     {
