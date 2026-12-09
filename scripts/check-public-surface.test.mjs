@@ -226,3 +226,24 @@ test('case 7: read-only scanning ignores hostile Git controls and needs no priva
   assert.ok(r.stdout.includes(SUCCESS_LINE));
   assert.match(r.stdout, /files scanned, 0 violations/);
 });
+
+test('case 8: standalone public showcase apex domain passes while repo-slug, hyphenated, and subdomain forms stay red', () => {
+  const apexDomain = `${INTERNAL_PRODUCT_NAME}.com`;
+  const cleanDir = freshClone('public-apex');
+  appendLine(cleanDir, INJECTION_VICTIM, `visit https://${apexDomain} or (${apexDomain})`);
+  const ok = runGate(cleanDir);
+  assert.equal(ok.status, 0, `expected public apex domain to pass:\n${ok.stdout}\n${ok.stderr}`);
+
+  for (const [tag, payload] of [
+    ['repo-slug', `https://github.com/aikdna/${INTERNAL_PRODUCT_NAME}`],
+    ['path-smuggle', `https://github.com/aikdna/${apexDomain}`],
+    ['subdomain', `https://relay.${apexDomain}`],
+    ['hyphenated', `${INTERNAL_PRODUCT_NAME}-site`],
+  ]) {
+    const badDir = freshClone(`reject-${tag}`);
+    appendLine(badDir, INJECTION_VICTIM, payload);
+    const bad = runGate(badDir);
+    assert.equal(bad.status, 1, `expected ${tag} to turn gate red:\n${bad.stdout}\n${bad.stderr}`);
+    assert.match(bad.stderr, /forbidden-name:internal product name/);
+  }
+});

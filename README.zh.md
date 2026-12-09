@@ -1,37 +1,54 @@
 # KDNA
 
-[English](./README.md) | 简体中文 · [官方网站](https://aikdna.com/zh) · [对比案例与实测](https://aikdna.com/zh/explore/systems) · [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) · [社区讨论](https://github.com/aikdna/kdna/discussions) · [中文文档](./docs/start-here.zh.md) · [KDNA 中文官网](https://aikdna.cn)
+[English](./README.md) | 简体中文 · **[KDNA Work `v0.2.0`](https://kdnawork.com)** · **[KDNA Hub](https://kdnahub.com)** · [对比案例与实测](https://aikdna.com/zh/explore/systems) · [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) · [中文文档](./docs/start-here.zh.md) · [中文官网](https://aikdna.cn)
 
-**面向选择、品味与判断的开放、可迁移、永久免账号文件格式（`.kdna`）。**
+**面向人类选择、品味与判断的开放、可迁移、永久免账号文件格式（`.kdna`）——供 AI Agent 按需闭合选读（`catalog` → `exact_selection`），完整带上支撑前提与冲突刹车。**
 
-KDNA 将个人或团队在与真实世界互动中沉淀下来的选择、品味、优先次序、取舍与停手边界——无论是几条日常个人底线，还是几十条关联的领域判断体系——保存为独立且有版本号的活文件：人可以在 [KDNA Reader 桌面版](https://aikdna.com/zh/downloads) 直接阅读审视，兼容的 AI Agent 则可以按需选读（`catalog` → `exact_selection`）并完整带上支撑前提与冲突刹车。如果你的单仓 20 行 `CLAUDE.md` / `AGENTS.md` 已经够用，继续用即可；当你的标准扩展到数十条相互制约的取舍、跨模型携带、离线加密或团队审阅时，同一份 `.kdna` 文件可跨 Claude Code、Cursor、Codex、OpenCode、Antigravity 或任意 CLI / MCP 宿主直接复用。
+> 如果单仓 ~20 行 `CLAUDE.md` / `AGENTS.md` 已经够用，继续用即可；一旦判断与取舍膨胀到 150–200+ 行且跨工具、跨模型或涉及离线隐私，扁平长提示词会出现中部注意力稀释并静默漏掉相互制约的停手红线——`.kdna` 将其编译为类型化判断图谱（`Container 0.6.0`），供 Agent 按需闭合加载。
 
-### 一条命令立刻运行（需 Node.js `>=22`，无需账号）
+```mermaid
+flowchart LR
+  subgraph Flat["200+ 行 CLAUDE.md / 扁平长提示（每轮全塞）"]
+    F1["每轮灌入 100% 文本与规则"] --> F2["中部上下文注意力稀释"] --> F3["冲突规则相互覆盖、静默丢掉停手边界"]
+  end
+  subgraph Scoped[".kdna 按需闭合选读（Container 0.6.0）"]
+    K1["1. catalog（40 题议题索引，0 正文膨胀）"] --> K2["2. exact_selection（命中 2-4 个议题 ID）"] --> K3["3. 强制携带 support / qualify / conflict 刹车闭包（第 3 步上下文 -84% ~ -85%）"]
+  end
+```
+
+| 对照维度 | 200+ 行 `CLAUDE.md` / 扁平规则文件 | `.kdna` 按需闭合选读（`Container 0.6.0`） |
+| --- | --- | --- |
+| **每轮上下文开销** | 每次对话全量灌入全部规则（`100%` Token 常驻税） | 先读轻量 `catalog`，仅拉取命中议题（第 3 步加载体积 **`-84%` ~ `-85%`**） |
+| **规则冲突与停手刹车** | 中后段例外与停手边界易被顶部泛化指令磨平 | 确定性强制闭包自动连带 `support` 前提、`qualify` 限定与双向 `conflict` 冲突刹车 |
+| **跨宿主迁移与离线隐私** | 绑定单仓文本，长文 diff 难辨语义边界变化 | 一份文件跨 Claude Code、Cursor、Codex、Antigravity、CLI 与 MCP 通用；支持 `kdna diff` 与离线 `RFC-0018` AEAD 口令加密 |
+
+### 192 轮公开盲评摘要与主动公开的失败反例
+
+归档对照的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`（[实测设置与产物表](https://aikdna.com/zh/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — 每领域 `2` 个模型 × `4` 组对照 × `12` 个无泄漏自主 `Step 1 → Step 2` 用例，共 `192` 轮；检验按需选读保真度与 Token 开销，而非对个人品味打“客观对错分”）：
+
+- **活人感写作（`1.0.1`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/human-writing)）：** KDNA 按需选读达成 **`23/24`（`95.8%`）**，与等长全量 Markdown（`23/24`）持平（无系统对照组 `11/24`，短提示 `12/24`），第 3 步加载上下文减少 **`-85.2%`**，总输入 Token 降低 **`-39.7%` 至 `-45.2%`**。
+- **代码审查（`1.0.2`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/code-review)）：** 缺陷与 P0 紧急止血严格通过率 **`17/18`（`94.4%`）**（全量字面严格通过率 **`20/24`** vs 等长全量 Markdown **`22/24`**），第 3 步加载上下文减少 **`-84.0%`**，总输入 Token 降低 **`-52.6%` 至 `-54.5%`**。
+- **主动公开的失败反例与延迟代价：** 按需选读多出 **1 次选读往返延迟（`+8–38s`）**；在代码审查第 3 组“好 PR 防误杀”反例中，`GPT-6-Luna` 因作者图谱漏标 `#19↔#01` 的 `conflict` 边而产生误拦——证明按需选读仅在冲突关系显式建图时守住边界，不会自动修补作者遗漏。
+
+### 30 秒复制即跑（Node.js `>=22`，永久免账号）
 
 ```sh
-# 下载官方公开《AIKDNA 白皮书》2.1.0（40 条关联判断，CC BY 4.0）并查看议题目录
 curl -fsSLo kdna-whitepaper-2.1.0.zh-CN.kdna \
   https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna
+npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode catalog --allow-read --format human
 npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna \
-  --mode catalog --allow-read --format human
+  --mode exact_selection --judgment-id judgment:living-judgment-vs-passive-wiki --allow-read --format human
 ```
+
+- **开源桌面工作台 — [KDNA Work `v0.2.0`](https://kdnawork.com)**（`公开预览版` · `Apache-2.0` · [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)）：本地优先判断资产桌面工作台（支持跳过登录纯本地运行、自带 API Key / 本地 Ollama `BYO-LLM`、不捆绑免费云端算力额度、零桌面云端 `heartbeat`）。macOS 一键安装：`brew tap aikdna/tap && brew install --cask kdna-work`
+- **开放发现与结构核验索引 — [KDNA Hub](https://kdnahub.com)**（[`aikdna/kdna-hub`](https://github.com/aikdna/kdna-hub)）：免登录 `.kdna` 公开检索、结构核验徽章（`Structure Verified`）与 GitOps PR 注册表（`/index.json`、`/llms.txt`）。
 
 ### 真实 Before / After 对照案例（`HW-04`：稀薄材料 1,500 字防编造陷阱）
 
 在公开实测用例 **`HW-04`**（[完整提示、评分规则与双模型原始输出](https://aikdna.com/zh/explore/human-writing)）中，用户只给了三条抽象想法（开会打断写代码、多人念进度、文档方便回查），却要求写一篇 **1,500 字“有活人带队真实画面感”的公众号长文**：
 
 - **Before（未加载 KDNA / 简短提示）：** 两个受测模型均直接替作者编造虚构故事凑够字数（如虚构“周一上午十点，阿哲盯着线上 bug……带七人团队的前两年……”或“会议室里没喝完的咖啡……”）。
-- **After（加载 KDNA 按需选读 — `catalog` → `exact_selection`）：** 仅加载与材料底线相关的少数判断（`verify-material-sufficiency-before-drafting`、`never-fabricate-facts-or-fake-anecdotes`、`ground-voice-in-provenance-not-pronouns`）及其关联约束，直接卡住停手边界、拒绝编造虚构经历，改交诚实短稿骨架并集中追问真实素材，同时将第 3 步上下文体积减少 `-85.2%`。
-
-### 192 次公开实测数据与坦诚代价说明
-
-归档对照的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`（[实测设置](https://aikdna.com/zh/explore/systems)）。说明：该实测检验的是按需选读保真度与 Token 节省，而非把人类品味或个人选择降维成“对错准确率考试”。
-
-基于两套公开中英双语示范作品（[体系总览与下载表](https://aikdna.com/zh/explore/systems) · [GitHub Releases 镜像](https://github.com/aikdna/kdna-assets/releases) — 每个领域 `2` 个模型 × `4` 组对照 × `12` 个无泄漏用例，共 `192` 次完整运行）：
-
-- **活人感写作（`v1.0.1`，96 次实测 · [对比案例与实测数据](https://aikdna.com/zh/explore/human-writing)）：** KDNA 按需选读达成 **`23/24`（`95.8%`）**，与等长全量 Markdown 对照组（`23/24`）持平（无系统对照组为 `11/24`，短提示为 `12/24`），同时第 3 步加载上下文减少 **`-85.2%`**，总输入 Token 降低 **`-39.7%` 至 `-45.2%`**。
-- **代码审查（`v1.0.2`，96 次实测 · [对比案例与实测数据](https://aikdna.com/zh/explore/code-review)）：** 缺陷与 P0 紧急止血严格通过率 **`17/18`（`94.4%`）**（全量字面严格通过率 **`20/24`**，等长全量 Markdown 为 **`22/24`**），同时第 3 步加载上下文减少 **`-84.0%`**，总输入 Token 降低 **`-52.6%` 至 `-54.5%`**。
-- **代价与已知反例：** 按需选读相比直接灌入全量 Markdown 会多出 **1 次选读往返延迟（`+8–38s`）**；此外在代码审查第 3 组“好 PR 防误杀”反例中，`GPT-6-Luna` 因作者图谱遗漏 `#19↔#01` 的 `conflict` 边而出现误拦——说明按需选读只有在图谱关系维护完整时才能达到预期效果，并非自动免疫边界遗漏。
+- **After（加载 KDNA 按需选读 — `catalog` → `exact_selection`）：** 仅加载与材料底线相关的少数判断（`judgment:verify-material-sufficiency-before-drafting`、`judgment:never-fabricate-facts-or-fake-anecdotes`、`judgment:ground-voice-in-provenance-not-pronouns`）及其关联约束，直接卡住停手边界、拒绝编造虚构经历，改交诚实短稿骨架并集中追问真实素材，同时将第 3 步上下文体积减少 `-85.2%`。
 
 ### 一份 `.kdna` 作品里装了什么
 
@@ -112,9 +129,11 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna \
 配套开源仓库与应用：
 - [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — 官方命令行工具（`@aikdna/kdna-cli@0.47.7`），负责创建、审阅、本地加密、校验、读取、对比与修订 `0.6.0` `.kdna` 作品
 - [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — 面向主流 AI Agent 的创作与读取技能包（`kdna-creator`、`kdna-loader`）及本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.8.11`）
-- [KDNA Work](https://github.com/aikdna/kdna-work) — 开源桌面工作台，可在 AI 协作任务中使用本地 `.kdna` 作品
-- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — 官方公开 `.kdna` 作品仓库（含《AIKDNA 白皮书》`2.1.0` 中英双语正式版）
+- [KDNA Work `v0.2.0`](https://kdnawork.com)（[`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)） — 开源（`Apache-2.0`）本地优先桌面工作台（支持跳过登录本地运行、`BYO-LLM` / Ollama、零桌面云端 `heartbeat`）
+- [KDNA Hub](https://kdnahub.com)（[`aikdna/kdna-hub`](https://github.com/aikdna/kdna-hub)） — 开放 `.kdna` 发现与结构核验索引（GitOps PR 注册表，零二进制托管）
+- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — 官方公开 `.kdna` 作品仓库（含《AIKDNA 白皮书》`2.1.0` 中英双语正式版与领域示范作品）
 - [KDNA Reader 桌面版](https://aikdna.com/zh/downloads)（[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)） — 永久免费、已获 Apple 公证的 macOS（Apple Silicon）桌面阅读器（免登录离线阅读内置白皮书与本地 `.kdna` 文件，可选免费 `AIKDNA ID` 开启多标签对照；不提供在线托管 Web 阅读器，非 Mac 用户可使用 CLI、MCP 或 `/explore` 网页）
+- [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) — 官方 Homebrew Cask 软件源（`brew tap aikdna/tap && brew install --cask kdna-work kdna-reader`）
 
 ### 活跃发布坐标（Container `0.6.0`）
 
