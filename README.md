@@ -1,37 +1,54 @@
 # KDNA
 
-English | [简体中文](./README.zh.md) · [Website](https://aikdna.com) · [Case Studies & Benchmarks](https://aikdna.com/en/explore/systems) · [KDNA Reader (macOS)](https://aikdna.com/en/downloads) · [Discussions](https://github.com/aikdna/kdna/discussions) · [Documentation](./docs/start-here.md) · [Status](./docs/status.md)
+English | [简体中文](./README.zh.md) · **[KDNA Work `v0.2.0`](https://kdnawork.com)** · **[KDNA Hub](https://kdnahub.com)** · [Benchmarks & Cases](https://aikdna.com/en/explore/systems) · [KDNA Reader (macOS)](https://aikdna.com/en/downloads) · [Docs](./docs/start-here.md) · [Status](./docs/status.md) · [Website](https://aikdna.com)
 
-**An open, portable, account-free file format (`.kdna`) for human choices, taste, and judgment.**
+**An open, portable, account-free file format (`.kdna`) for human choices, taste, and judgment — loaded selectively by AI Agents (`catalog` → `exact_selection`) with supporting premises and conflict brakes intact.**
 
-KDNA packages a person's or team's evolving choices, taste, priorities, trade-offs, and stop boundaries—from a handful of recurring personal standards to 40-judgment domain systems—into a versioned file that humans can inspect directly in [KDNA Reader](https://aikdna.com/en/downloads) and AI Agents can load selectively (`catalog` → `exact_selection`) with supporting premises and conflict brakes intact. If 20 lines in `CLAUDE.md` or `AGENTS.md` already covers your single repo, keep using it; once your standards span dozens of interacting calls, multiple tools/models, offline privacy, or human review, one `.kdna` file travels cleanly across Claude Code, Cursor, Codex, OpenCode, Antigravity, or any CLI/MCP host.
+> If ~20 lines in `CLAUDE.md` or `AGENTS.md` already covers one repo, keep using it. Once your standards grow past 150–200+ lines of interacting trade-offs across tools, models, or private works, flat instructions suffer middle-of-prompt drift and drop competing stop-boundaries; `.kdna` compiles them into a typed judgment graph (`Container 0.6.0`) that agents load on demand.
 
-### Try One Command Right Now (Node.js `>=22`, Account-Free)
+```mermaid
+flowchart LR
+  subgraph Flat["200+ Line CLAUDE.md / Flat Prompt (Every Turn)"]
+    F1["Dump 100% of prose & rules every turn"] --> F2["Lost-in-the-middle dilution"] --> F3["Competing rules silently drop stop-brakes"]
+  end
+  subgraph Scoped[".kdna Selective Read (Container 0.6.0)"]
+    K1["1. catalog (topic index, 0 bodies)"] --> K2["2. exact_selection (2-4 matched IDs)"] --> K3["3. Mandatory support / qualify / conflict closure (-84% to -85% context)"]
+  end
+```
+
+| Dimension | 200+ Line `CLAUDE.md` / Flat Rules | `.kdna` Selective Read (`Container 0.6.0`) |
+| --- | --- | --- |
+| **Per-Turn Context** | Loads every rule into every prompt (`100%` token tax) | Browses lightweight `catalog`, loads only matched IDs (`-84%` to `-85%` Step-3 context) |
+| **Competing Brakes** | Late or middle exceptions get overridden by generic top rules | Deterministic mandatory closure pulls attached `support`, `qualify`, and bidirectional `conflict` brakes |
+| **Portability & Privacy** | Repo-bound prose; edits blur together in long diffs | Travels across Claude Code, Cursor, Codex, Antigravity, CLI & MCP; semantic `kdna diff` + offline `RFC-0018` AEAD passphrase encryption |
+
+### 192-Run Blind Benchmark & Disclosed Counterexample
+
+The archived selective-read and full-Markdown comparisons used `@aikdna/kdna-cli@0.45.2` ([Benchmark setup & artifacts](https://aikdna.com/en/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — `2` models × `4` arms × `12` leak-free autonomous `Step 1 → Step 2` cases per domain, `192` runs; evaluates selective-read fidelity and token cost, not grading personal taste):
+
+- **Human-Sounding Writing (`1.0.1`, 96 runs · [Case Study & Raw Data](https://aikdna.com/en/explore/human-writing)):** Selective Read achieved **`23/24` (`95.8%`)**, matching equal-length full Markdown (`23/24`, vs `11/24` no-system / `12/24` short prompt) while cutting Step-3 loaded context by **`-85.2%`** and total input tokens by **`-39.7%` to `-45.2%`**.
+- **Code Review (`1.0.2`, 96 runs · [Case Study & Raw Data](https://aikdna.com/en/explore/code-review)):** Defect & P0 emergency strict accuracy reached **`17/18` (`94.4%`)** (overall literal-strict **`20/24`** vs equal-length full Markdown **`22/24`**), cutting Step-3 loaded context by **`-84.0%`** and total input tokens by **`-52.6%` to `-54.5%`**.
+- **Disclosed Failure Counterexample & Cost:** Selective Read adds **1 selection round-trip (`+8–38s` latency)**; on Group 3 good-PR counterexamples, `GPT-6-Luna` produced false blocks when the authored graph missed a `#19↔#01` `conflict` edge—selective reading preserves boundaries only when graph relations are authored, not automatically.
+
+### Run It in 30 Seconds (Node.js `>=22`, Zero Account)
 
 ```sh
-# Download the official bilingual Code Review exemplar (22 judgments, Apache-2.0) and inspect its catalog
 curl -fsSLo kdna-code-review-system-1.0.2.en.kdna \
   https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.en.kdna
+npx -y @aikdna/kdna-cli@0.47.7 read kdna-code-review-system-1.0.2.en.kdna --mode catalog --allow-read --format human
 npx -y @aikdna/kdna-cli@0.47.7 read kdna-code-review-system-1.0.2.en.kdna \
-  --mode catalog --allow-read --format human
+  --mode exact_selection --judgment-id judgment:hard-triage-blocking-defects-vs-nit-polish --allow-read --format human
 ```
+
+- **Desktop Workstation — [KDNA Work `v0.2.0`](https://kdnawork.com)** (`Public preview` · `Apache-2.0` · [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)): Local-first judgment workstation for macOS & Windows (skip-login offline mode, BYO-LLM / local Ollama, zero bundled cloud credits, zero cloud heartbeat). macOS Homebrew: `brew tap aikdna/tap && brew install --cask kdna-work`
+- **Open Registry — [KDNA Hub](https://kdnahub.com)** ([`aikdna/kdna-hub`](https://github.com/aikdna/kdna-hub)): Zero-login `.kdna` discovery & structural verification index (`Structure Verified` badges, `/index.json`, `/llms.txt`).
 
 ### Real Before/After Example (`CR-03`: Flash-Sale Points Redemption PR)
 
 In public benchmark case **`CR-03`** ([full diff, rubric & raw model outputs](https://aikdna.com/en/explore/code-review)), models reviewed a loyalty-points redemption PR containing an in-memory `AsyncMutex` held across a slow `1.5s` external `fetch().await`, a TOCTOU balance race, missing idempotency, and a tautological unit test (`computeRemaining(500, 180) === computeRemaining(500, 180)`):
 
 - **Before (no KDNA / short checklist on `GPT-6-Luna`):** Flagged the concurrency race, but downgraded the tautological mirror test to a non-blocking `Nit:` despite the PR note claiming unit-test coverage.
-- **After (KDNA Selective Read — `catalog` → `exact_selection`):** Pulled only the relevant judgments (`concurrency-toctou-and-locks-across-await`, `retry-and-queue-idempotency-guards`, `expose-fake-green-mock-and-tautological-tests`, `hard-triage-blocking-defects-vs-nit-polish`) plus required closure edges—classifying the TOCTOU race, lock-across-await, missing idempotency, **and** fake-green test all as `[blocking]` while cutting Step-3 context by `-84.0%`.
-
-### Observed 192-Run Benchmark Results & Honest Trade-Offs
-
-The archived selective-read and full-Markdown comparisons used `@aikdna/kdna-cli@0.45.2` ([Benchmark setup](https://aikdna.com/en/explore/systems)). Note: this benchmark evaluates selective-read fidelity and token cost—not reducing human taste or personal choices to an objective right/wrong score.
-
-Across two public bilingual exemplars ([Overview & Artifact Table](https://aikdna.com/en/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — `2` models × `4` arms × `12` leak-free cases per domain, `192` total runs):
-
-- **Human-Sounding Writing (`v1.0.1`, 96 runs · [Case Study & Data](https://aikdna.com/en/explore/human-writing)):** Selective Read achieved **`23/24` (`95.8%`)**, matching equal-length full Markdown (`23/24`, vs `11/24` no-system / `12/24` short prompt), while reducing Step-3 loaded context by **`-85.2%`** and total input tokens by **`-39.7%` to `-45.2%`**.
-- **Code Review (`v1.0.2`, 96 runs · [Case Study & Data](https://aikdna.com/en/explore/code-review)):** Defect & P0 emergency strict accuracy reached **`17/18` (`94.4%`)** (overall literal-strict **`20/24`** vs equal-length full Markdown **`22/24`**), while reducing Step-3 loaded context by **`-84.0%`** and total input tokens by **`-52.6%` to `-54.5%`**.
-- **Trade-offs & Known Counterexample:** Selective Read adds **1 selection round-trip (`+8–38s` wall-clock latency)** compared with stuffing full Markdown directly. On Group 3 good-PR counterexamples, `GPT-6-Luna` produced false blocks when the authored graph was missing a `conflict` edge between `#19` and `#01`—showing that selective reading matches full-context judgment quality only when graph relations are carefully authored, not automatically.
+- **After (KDNA Selective Read — `catalog` → `exact_selection`):** Pulled only the relevant judgments (`judgment:concurrency-toctou-and-locks-across-await`, `judgment:retry-and-queue-idempotency-guards`, `judgment:expose-fake-green-mock-and-tautological-tests`, `judgment:hard-triage-blocking-defects-vs-nit-polish`) plus required closure edges—classifying the TOCTOU race, lock-across-await, missing idempotency, **and** fake-green test all as `[blocking]` while cutting Step-3 context by `-84.0%`.
 
 ### What a `.kdna` Work Carries
 
@@ -113,9 +130,11 @@ Companion public repositories and apps:
 
 - [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) — Official CLI (`@aikdna/kdna-cli@0.47.7`) for creating, reviewing, password-protecting, validating, selectively reading, diffing, and revising Container `0.6.0` works
 - [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`)
-- [KDNA Work](https://github.com/aikdna/kdna-work) — Open-source desktop workspace for using local `.kdna` assets in AI-assisted tasks
-- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0`)
+- [KDNA Work `v0.2.0`](https://kdnawork.com) ([`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)) — Open-source (`Apache-2.0`) local-first desktop workstation for `.kdna` assets (skip-login offline use, BYO-LLM / Ollama, zero cloud heartbeat)
+- [KDNA Hub](https://kdnahub.com) ([`aikdna/kdna-hub`](https://github.com/aikdna/kdna-hub)) — Open `.kdna` discovery & structural verification index (GitOps PR registry, zero binary custody)
+- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0` and domain exemplars)
 - [KDNA Reader](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — Free, Apple-notarized macOS desktop app (Apple Silicon; zero-login built-in Whitepaper & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages)
+- [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) — Official Homebrew Cask tap (`brew tap aikdna/tap && brew install --cask kdna-work kdna-reader`)
 
 ---
 

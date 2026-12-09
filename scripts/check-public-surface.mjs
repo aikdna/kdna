@@ -121,25 +121,53 @@ const FORBIDDEN_EXCEPTIONS_DIGEST =
   '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945';
 
 const CANDIDATE_PATTERN = /@?[A-Za-z0-9_]+(?:(?:\/|-)[A-Za-z0-9_]+)*/g;
+const DOTTED_HOST_PATTERN = /[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+/g;
+// Public standalone product showcase apex domain (SHA-256 of lowercase hostname),
+// admitted only as a standalone/URL apex host while keeping bare, repo-slug,
+// hyphenated, and subdomain forms blocked by FORBIDDEN_HASHES.
+const PUBLIC_APEX_DOMAIN_HASHES = new Set([
+  '6c88f0b113549c3a8a8501b48a1fdd54a9f5b8731418c328d18ea7ad7f6b8839',
+]);
 
 function sha256Hex(text) {
   return createHash('sha256').update(text).digest('hex');
 }
 
+function stripPublicApexDomains(content) {
+  return content.replace(DOTTED_HOST_PATTERN, (match, offset, full) => {
+    const prev = offset > 0 ? full[offset - 1] : '';
+    const prev3 = offset >= 3 ? full.slice(offset - 3, offset) : '';
+    if (prev === '@' || (prev === '/' && prev3 !== '://')) return match;
+    return PUBLIC_APEX_DOMAIN_HASHES.has(sha256Hex(match.toLowerCase()))
+      ? ' '.repeat(match.length)
+      : match;
+  });
+}
+
 function forbiddenLabelsFor(content) {
+  const normalizedContent = stripPublicApexDomains(content);
   const seen = new Set();
   const matched = new Set();
   CANDIDATE_PATTERN.lastIndex = 0;
   let m;
-  while ((m = CANDIDATE_PATTERN.exec(content)) !== null) {
+  while ((m = CANDIDATE_PATTERN.exec(normalizedContent)) !== null) {
     let token = m[0].toLowerCase();
     if (token.startsWith('@')) token = token.slice(1);
     const variants = [token];
-    const parts = token.split('-');
-    if (parts.length > 1) {
-      for (let i = 0; i < parts.length; i++) {
-        for (let j = i + 1; j <= parts.length; j++) {
-          variants.push(parts.slice(i, j).join('-'));
+    const slashParts = token.split('/');
+    for (let a = 0; a < slashParts.length; a++) {
+      for (let b = a + 1; b <= slashParts.length; b++) {
+        const slashSeg = slashParts.slice(a, b).join('/');
+        variants.push(slashSeg);
+        if (b === a + 1) {
+          const parts = slashSeg.split('-');
+          if (parts.length > 1) {
+            for (let i = 0; i < parts.length; i++) {
+              for (let j = i + 1; j <= parts.length; j++) {
+                variants.push(parts.slice(i, j).join('-'));
+              }
+            }
+          }
         }
       }
     }
