@@ -40,8 +40,11 @@ const { compareSemver } = require('./ecosystem-manifest.js');
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const policyPath = path.join(repoRoot, 'release-health-policy.json');
+const releaseCoordinatesPath = path.join(repoRoot, 'docs', 'release-coordinates.json');
 const stableSemver = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/u;
+const gitCommitSha = /^[a-f0-9]{40}$/u;
 const slsaPredicate = 'https://slsa.dev/provenance/v1';
+const ARCHIVED_LEGACY_LIFECYCLE = 'archived-legacy-0.5';
 // The exact advisory label that stands in for the retired
 // `main/manifest version mismatch` failure. It is intentionally prefixed so a
 // reader of the job summary can tell a warning from a failure.
@@ -219,6 +222,83 @@ async function selectRelease(entry, version) {
   return findLegacyRelease(entry, version);
 }
 
+export function indexReleaseCoordinates(releaseCoordinates) {
+  const byPackage = new Map();
+  for (const entry of releaseCoordinates?.packages || []) {
+    if (!entry?.name) continue;
+    byPackage.set(entry.name, {
+      version: entry.version,
+      repository: entry.repository,
+      release_tag: entry.release_tag || null,
+      source_commit: entry.source_commit || null,
+      lifecycle: entry.lifecycle || null,
+    });
+  }
+  for (const row of releaseCoordinates?.git_only || []) {
+    if (!row?.mcp_package || !row?.mcp_version) continue;
+    byPackage.set(row.mcp_package, {
+      version: row.mcp_version,
+      repository: row.name,
+      release_tag: row.release_tag || null,
+      source_commit: row.source_commit || null,
+      lifecycle: row.lifecycle || null,
+    });
+  }
+  return byPackage;
+}
+
+export function resolveTrackedEntry(entry, coordinate = null) {
+  if (!coordinate) {
+    return {
+      ...entry,
+      archivedPrivate: false,
+      expectedCommit: null,
+      expectedTag: null,
+    };
+  }
+  if (!stableSemver.test(coordinate.version || '')) {
+    throw new Error(`invalid published coordinate version for ${entry.npm_package}`);
+  }
+  if (coordinate.repository && coordinate.repository !== entry.repository) {
+    throw new Error(
+      `release coordinate repository mismatch for ${entry.npm_package}: ${coordinate.repository}`,
+    );
+  }
+  const archivedPrivate = coordinate.lifecycle === ARCHIVED_LEGACY_LIFECYCLE;
+  if (archivedPrivate) {
+    if (!gitCommitSha.test(coordinate.source_commit || '')) {
+      throw new Error(`archived coordinate missing source_commit for ${entry.npm_package}`);
+    }
+    if (typeof coordinate.release_tag !== 'string' || !coordinate.release_tag) {
+      throw new Error(`archived coordinate missing release_tag for ${entry.npm_package}`);
+    }
+  }
+  return {
+    ...entry,
+    version: coordinate.version,
+    archivedPrivate,
+    expectedCommit: coordinate.source_commit || null,
+    expectedTag: coordinate.release_tag || null,
+  };
+}
+
+// Archived legacy repositories are private and unreadable by anonymous GitHub
+// fetches, so the daily gate still enforces the public npm registry surface:
+// exact version, pinned gitHead source commit, and SLSA v1 provenance.
+export function classifyArchivedPrivateSurface(surface) {
+  const failures = [];
+  if (surface.npmVersion !== surface.expectedVersion) {
+    failures.push('manifest/npm version mismatch');
+  }
+  if (!surface.sourceBound) {
+    failures.push('npm gitHead/source commit mismatch');
+  }
+  if (!surface.provenance) {
+    failures.push('SLSA provenance missing');
+  }
+  return { failures, advisories: [] };
+}
+
 // Classify the observed surfaces into hard failures (published-surface
 // inconsistencies) and advisories (in-flight main leading the published
 // surface). Pure on purpose: the contract is testable without the network.
@@ -238,27 +318,54 @@ export function classifyReleaseSurface(surface) {
   return { failures, advisories };
 }
 
-async function auditPackage(entry) {
+async function auditPackage(entry, coordinate = null) {
+  const tracked = resolveTrackedEntry(entry, coordinate);
   const registry = await fetchJson(
-    `https://registry.npmjs.org/${encodeURIComponent(entry.npm_package)}/latest`,
+    `https://registry.npmjs.org/${encodeURIComponent(tracked.npm_package)}/latest`,
   );
   const npmVersion = registry.version;
   if (!stableSemver.test(npmVersion || '')) throw new Error('npm latest is not stable SemVer');
-  const expectedVersion = entry.version;
-  const mainExpectedVersion = expectedMainVersion(entry);
-
-  const source = await fetchJson(
-    `https://raw.githubusercontent.com/${entry.repository}/main/${entry.package_json}`,
-  );
-  const release = await selectRelease(entry, expectedVersion);
-  const taggedSource = release
-    ? await fetchJson(
-        `https://raw.githubusercontent.com/${entry.repository}/${release.commit}/${entry.package_json}`,
-      )
-    : null;
+  const expectedVersion = tracked.version;
+  const mainExpectedVersion = expectedMainVersion(tracked);
   const provenance =
     Boolean(registry.dist?.attestations?.url) &&
     registry.dist?.attestations?.provenance?.predicateType === slsaPredicate;
+
+  if (tracked.archivedPrivate) {
+    const sourceBound =
+      Boolean(tracked.expectedCommit) && registry.gitHead === tracked.expectedCommit;
+    const { failures, advisories } = classifyArchivedPrivateSurface({
+      npmVersion,
+      expectedVersion,
+      sourceBound,
+      provenance,
+    });
+    return {
+      entry: tracked,
+      expectedVersion,
+      mainVersion: 'archived-private',
+      npmVersion,
+      release: {
+        tag: tracked.expectedTag,
+        commit: tracked.expectedCommit,
+        legacy: false,
+        archivedPrivate: true,
+      },
+      provenance,
+      failures,
+      advisories,
+    };
+  }
+
+  const source = await fetchJson(
+    `https://raw.githubusercontent.com/${tracked.repository}/main/${tracked.package_json}`,
+  );
+  const release = await selectRelease(tracked, expectedVersion);
+  const taggedSource = release
+    ? await fetchJson(
+        `https://raw.githubusercontent.com/${tracked.repository}/${release.commit}/${tracked.package_json}`,
+      )
+    : null;
   const sourceBound =
     !registry.gitHead || !release ? Boolean(release) : registry.gitHead === release.commit;
 
@@ -274,7 +381,7 @@ async function auditPackage(entry) {
   });
 
   return {
-    entry,
+    entry: tracked,
     expectedVersion,
     mainVersion: source.version || null,
     npmVersion,
@@ -287,15 +394,17 @@ async function auditPackage(entry) {
 
 export async function run(
   policy = validatePolicy(JSON.parse(fs.readFileSync(policyPath, 'utf8'))),
+  releaseCoordinates = JSON.parse(fs.readFileSync(releaseCoordinatesPath, 'utf8')),
 ) {
+  const coordinatesByPackage = indexReleaseCoordinates(releaseCoordinates);
   const results = [];
   for (const entry of policy.packages) {
     try {
-      results.push(await auditPackage(entry));
+      results.push(await auditPackage(entry, coordinatesByPackage.get(entry.npm_package) || null));
     } catch (error) {
       results.push({
         entry,
-        expectedVersion: entry.version,
+        expectedVersion: coordinatesByPackage.get(entry.npm_package)?.version || entry.version,
         mainVersion: null,
         npmVersion: null,
         release: null,
@@ -311,9 +420,11 @@ export async function run(
   console.log('| --- | --- | --- | --- | --- | --- | --- |');
   for (const result of results) {
     const release = result.release
-      ? result.release.legacy
-        ? `historical release for ${result.expectedVersion}`
-        : result.release.tag
+      ? result.release.archivedPrivate
+        ? `archived-private (${result.release.tag})`
+        : result.release.legacy
+          ? `historical release for ${result.expectedVersion}`
+          : result.release.tag
       : '?';
     // Failures first, then the advisory, so a row that is both failing and
     // advisory shows the failure it is blocked on plus the visible warning.

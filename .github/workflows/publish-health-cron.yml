@@ -87,36 +87,6 @@ jobs:
           ref: c490300adba7a4867b6d236d19e7c34e820d18eb
           path: .ecosystem-repos/kdna-reader-releases
           fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-core
-          ref: b315ac7a0142ba594649eb764c525ba752a21e12
-          path: .ecosystem-repos/kdna-studio-core
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-cli
-          ref: c0fc93759d245fb1700849f5783822f3b4268ebf
-          path: .ecosystem-repos/kdna-studio-cli
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-core-swift
-          ref: c1f8495db5e5c094458ff62c295e28cd760fb166
-          path: .ecosystem-repos/kdna-core-swift
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-app-shared
-          ref: 017e759efb448bf99b3384ccafa7f25172169ebb
-          path: .ecosystem-repos/kdna-app-shared
-          fetch-depth: 0
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aikdna/kdna-studio-swift
-          ref: c784a1262b2481ba4504548feac2bb782f5d70e5
-          path: .ecosystem-repos/kdna-studio-swift
-          fetch-depth: 0
 
       - name: Install dependencies
         run: npm ci
@@ -136,7 +106,7 @@ jobs:
           KDNA_CONTROL_ROOT: ${{ github.workspace }}
         run: |
           node scripts/validate-ecosystem-manifest.js
-          node scripts/ecosystem-version-lock.js --strict
+          node scripts/ecosystem-version-lock.js --strict --historical-root-package-inputs
         continue-on-error: true
 
       - name: Run validate-public-truth

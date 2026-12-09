@@ -8,10 +8,13 @@ import { createRequire } from 'node:module';
 import {
   candidateTags,
   canonicalTag,
+  classifyArchivedPrivateSurface,
   classifyReleaseSurface,
   expectedMainVersion,
   fetchHeaders,
+  indexReleaseCoordinates,
   legacyTagDigest,
+  resolveTrackedEntry,
   validatePolicy,
 } from './publish-health.mjs';
 
@@ -23,6 +26,9 @@ const policy = JSON.parse(
 );
 const ecosystemManifest = JSON.parse(
   fs.readFileSync(new URL('../ecosystem-manifest.json', import.meta.url), 'utf8'),
+);
+const releaseCoordinates = JSON.parse(
+  fs.readFileSync(new URL('../docs/release-coordinates.json', import.meta.url), 'utf8'),
 );
 
 test('release-health policy is complete, unique, and structurally valid', () => {
@@ -193,4 +199,99 @@ test('GitHub credentials are never sent to registry or source hosts', () => {
     if (previous === undefined) delete process.env.GITHUB_TOKEN;
     else process.env.GITHUB_TOKEN = previous;
   }
+});
+
+test('release coordinates overlay live versions and identify archived-private packages', () => {
+  const coordinates = indexReleaseCoordinates(releaseCoordinates);
+  const coreEntry = policy.packages.find((entry) => entry.npm_package === '@aikdna/kdna-core');
+  const resolvedCore = resolveTrackedEntry(coreEntry, coordinates.get('@aikdna/kdna-core'));
+  assert.equal(resolvedCore.version, coordinates.get('@aikdna/kdna-core').version);
+  assert.equal(resolvedCore.archivedPrivate, false);
+
+  const mcpEntry = policy.packages.find((entry) => entry.npm_package === '@aikdna/kdna-mcp-server');
+  const resolvedMcp = resolveTrackedEntry(mcpEntry, coordinates.get('@aikdna/kdna-mcp-server'));
+  assert.equal(resolvedMcp.version, coordinates.get('@aikdna/kdna-mcp-server').version);
+  assert.equal(resolvedMcp.archivedPrivate, false);
+
+  for (const pkgName of ['@aikdna/kdna-studio-core', '@aikdna/kdna-studio-cli']) {
+    const studioEntry = policy.packages.find((entry) => entry.npm_package === pkgName);
+    const resolved = resolveTrackedEntry(studioEntry, coordinates.get(pkgName));
+    assert.equal(resolved.archivedPrivate, true);
+    assert.match(resolved.expectedCommit, /^[a-f0-9]{40}$/u);
+    assert.ok(resolved.expectedTag);
+  }
+
+  assert.throws(
+    () =>
+      resolveTrackedEntry(coreEntry, {
+        ...coordinates.get('@aikdna/kdna-core'),
+        repository: 'aikdna/other-repo',
+      }),
+    /repository mismatch/u,
+  );
+  assert.throws(
+    () =>
+      resolveTrackedEntry(coreEntry, {
+        version: '4.1.0',
+        repository: 'aikdna/kdna',
+        lifecycle: 'archived-legacy-0.5',
+        source_commit: null,
+        release_tag: '4.1.0',
+      }),
+    /missing source_commit/u,
+  );
+});
+
+test('archived-private packages fail closed on npm version, gitHead, or provenance drift', () => {
+  const aligned = {
+    npmVersion: '4.1.0',
+    expectedVersion: '4.1.0',
+    sourceBound: true,
+    provenance: true,
+  };
+  assert.deepEqual(classifyArchivedPrivateSurface(aligned), { failures: [], advisories: [] });
+  assert.deepEqual(
+    classifyArchivedPrivateSurface({
+      npmVersion: '4.0.0',
+      expectedVersion: '4.1.0',
+      sourceBound: false,
+      provenance: false,
+    }),
+    {
+      failures: [
+        'manifest/npm version mismatch',
+        'npm gitHead/source commit mismatch',
+        'SLSA provenance missing',
+      ],
+      advisories: [],
+    },
+  );
+});
+
+test('publish-health-cron excludes archived-private checkouts and keeps active public siblings', () => {
+  const workflow = fs.readFileSync(
+    new URL('../.github/workflows/publish-health-cron.yml', import.meta.url),
+    'utf8',
+  );
+  for (const archivedRepo of [
+    'aikdna/kdna-studio-core',
+    'aikdna/kdna-studio-cli',
+    'aikdna/kdna-core-swift',
+    'aikdna/kdna-app-shared',
+    'aikdna/kdna-studio-swift',
+  ]) {
+    assert.ok(!workflow.includes(archivedRepo), `unexpected archived checkout ${archivedRepo}`);
+  }
+  for (const publicRepo of [
+    'aikdna/kdna-cli',
+    'aikdna/kdna-assets',
+    'aikdna/kdna-skills',
+    'aikdna/kdna-reader-releases',
+  ]) {
+    assert.ok(workflow.includes(publicRepo), `missing active public checkout ${publicRepo}`);
+  }
+  assert.match(
+    workflow,
+    /node scripts\/ecosystem-version-lock\.js --strict --historical-root-package-inputs/u,
+  );
 });
