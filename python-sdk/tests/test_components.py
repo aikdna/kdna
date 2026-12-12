@@ -1,5 +1,10 @@
-import asyncio,json,re,unittest
+import asyncio,json,re,sys,unittest
 from pathlib import Path
+
+_SDK_ROOT = str(Path(__file__).resolve().parents[1])
+if _SDK_ROOT not in sys.path:
+    sys.path.insert(0, _SDK_ROOT)
+
 from kdna import admit_file, inspect_snapshot, component_semantics_contract
 from kdna.read import create_trusted_control_provider, create_trusted_host_provider, read_file
 from kdna.core._values import jcs, Rejection

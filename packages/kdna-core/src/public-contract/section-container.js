@@ -70,7 +70,7 @@ function parseSectionContainer(bytes, inflate, metadata) {
     if (decoded.length !== size || crc32(decoded) !== crc) reject('READ_CORE_INVALID');
     if (i === 0 && (name !== 'mimetype' || local !== 0 || method !== 0)) reject('READ_CORE_INVALID');
     entries[name] = decoded;
-    if (metadata) metadata.push({ name, type: 'file', mode });
+    if (metadata) metadata.push({ name, type: 'file', mode, method });
     offset += 46 + length + extra + comment;
   }
   ranges.sort((a,b)=>a[0]-b[0]);

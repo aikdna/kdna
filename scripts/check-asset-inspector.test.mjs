@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { inspectKdna, InspectError, LIMITS, readZip } from '../docs/inspector/inspector-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,5 +163,75 @@ test('inspector handles plain, metadataCodec, JSON-string, and CBOR-encoded repr
       (n) => n.level === 'warn' && /representation_metadata could not be decoded/.test(n.text),
     ),
     'unparseable representation_metadata must emit a warning notice rather than fail silently',
+  );
+});
+
+test('P1-5: inspector rejects forged tiny size header with oversized raw deflate ZIP bomb', async () => {
+  // Construct a ZIP whose central directory & local header claim size = 64
+  // while the raw deflate stream expands to 16 MiB (exceeding both declared size and maxEntryBytes).
+  const bombPlain = Buffer.alloc(16 * 1024 * 1024, 0x41);
+  const bombDeflated = zlib.deflateRawSync(bombPlain);
+  const forgedSize = 64;
+  const mimeBytes = Buffer.from('application/vnd.kdna.asset', 'utf8');
+
+  function makeEntry(name, method, rawData, declaredSize) {
+    const nameBytes = Buffer.from(name, 'utf8');
+    const crc = zlib.crc32(rawData) >>> 0;
+    return { nameBytes, method, rawData, declaredSize, crc };
+  }
+
+  const specs = [
+    makeEntry('mimetype', 0, mimeBytes, mimeBytes.length),
+    makeEntry('kdna.json', 8, bombDeflated, forgedSize),
+  ];
+
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const s of specs) {
+    const local = Buffer.alloc(30 + s.nameBytes.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(s.method, 8);
+    local.writeUInt32LE(s.crc, 14);
+    local.writeUInt32LE(s.rawData.length, 18);
+    local.writeUInt32LE(s.declaredSize, 22);
+    local.writeUInt16LE(s.nameBytes.length, 26);
+    s.nameBytes.copy(local, 30);
+    locals.push(local, s.rawData);
+
+    const central = Buffer.alloc(46 + s.nameBytes.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE((3 << 8) | 20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(s.method, 10);
+    central.writeUInt32LE(s.crc, 16);
+    central.writeUInt32LE(s.rawData.length, 20);
+    central.writeUInt32LE(s.declaredSize, 24);
+    central.writeUInt16LE(s.nameBytes.length, 28);
+    central.writeUInt32LE((0o100644 << 16) >>> 0, 38);
+    central.writeUInt32LE(offset, 42);
+    s.nameBytes.copy(central, 46);
+    centrals.push(central);
+    offset += local.length + s.rawData.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(specs.length, 8);
+  eocd.writeUInt16LE(specs.length, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  const bombZip = new Uint8Array(Buffer.concat([...locals, cd, eocd]));
+
+  await assert.rejects(
+    readZip(bombZip),
+    (e) => e instanceof InspectError && e.code === 'KDNA_TOO_LARGE',
+  );
+  await assert.rejects(
+    inspectKdna(bombZip),
+    (e) => e instanceof InspectError && e.code === 'KDNA_TOO_LARGE',
   );
 });

@@ -14,7 +14,7 @@ import zlib
 
 from ._cbor import decode_cbor
 from .core import admit_bytes, inspect_snapshot
-from .core._digests import digest as _sha256_digest
+from .core._digests import content_tree as _content_tree, digest as _sha256_digest, word as _word
 from .core._values import Rejection, entry_name, parse_json, scalar
 
 SECTION_LIMITS = {
@@ -25,8 +25,8 @@ SECTION_LIMITS = {
     'ratio': 100,
 }
 
-SUPPORTED_LOADER_VERSION = (0, 37, 16)
-SUPPORTED_LOADER_VERSION_STR = '0.37.16'
+SUPPORTED_LOADER_VERSION = (0, 37, 17)
+SUPPORTED_LOADER_VERSION_STR = '0.37.17'
 
 _STRICT_LOADER_VERSION_RE = re.compile(r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z')
 _PACK_NAME_RE = re.compile(r'^sections/pack-(0|[1-9][0-9]*)\.kdnab\Z')
@@ -87,24 +87,42 @@ def _read_container_file(path):
         _fail('READ_INPUT_INVALID', 'Path must be a str or os.PathLike', stage='input')
     if type(path_str) is not str:
         _fail('READ_INPUT_INVALID', 'Path must be a str or os.PathLike', stage='input')
+    if not hasattr(os, 'O_NOFOLLOW'):
+        try:
+            lstat = os.lstat(path_str)
+        except OSError as exc:
+            _fail('READ_CORE_INVALID', f'Cannot stat container file: {exc}', stage='input')
+        if stat.S_ISLNK(lstat.st_mode):
+            _fail('READ_CORE_INVALID', 'Symlink container path is refused', stage='input')
+        if not stat.S_ISREG(lstat.st_mode):
+            _fail('READ_CORE_INVALID', 'Container path is not a regular file', stage='input')
+    else:
+        lstat = None
+    open_flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
     try:
-        lstat = os.lstat(path_str)
+        fd = os.open(path_str, open_flags)
     except OSError as exc:
-        _fail('READ_CORE_INVALID', f'Cannot stat container file: {exc}', stage='input')
-    if stat.S_ISLNK(lstat.st_mode):
-        _fail('READ_CORE_INVALID', 'Symlink container path is refused', stage='input')
-    if not stat.S_ISREG(lstat.st_mode):
-        _fail('READ_CORE_INVALID', 'Container path is not a regular file', stage='input')
-    if lstat.st_size > SECTION_LIMITS['container']:
-        _fail('READ_CORE_INVALID', 'Container exceeds 25 MiB limit', stage='input')
+        _fail('READ_CORE_INVALID', f'Cannot open container file: {exc}', stage='input')
     try:
-        with open(path_str, 'rb', buffering=0) as stream:
+        stream = os.fdopen(fd, 'rb', buffering=0)
+    except OSError as exc:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _fail('READ_CORE_INVALID', f'Cannot wrap container file descriptor: {exc}', stage='input')
+    try:
+        with stream:
             meta = os.fstat(stream.fileno())
-            if not stat.S_ISREG(meta.st_mode) or (meta.st_dev, meta.st_ino) != (lstat.st_dev, lstat.st_ino):
-                _fail('READ_CORE_INVALID', 'Container file changed or is not regular', stage='input')
+            if not stat.S_ISREG(meta.st_mode):
+                _fail('READ_CORE_INVALID', 'Container path is not a regular file', stage='input')
+            if lstat is not None and (meta.st_dev, meta.st_ino) != (lstat.st_dev, lstat.st_ino):
+                _fail('READ_CORE_INVALID', 'Container file changed during open', stage='input')
             if meta.st_size > SECTION_LIMITS['container']:
                 _fail('READ_CORE_INVALID', 'Container exceeds 25 MiB limit', stage='input')
             data = stream.read(SECTION_LIMITS['container'] + 1)
+    except KdnaError:
+        raise
     except OSError as exc:
         _fail('READ_CORE_INVALID', f'Cannot read container file: {exc}', stage='input')
     if len(data) > SECTION_LIMITS['container']:
@@ -271,8 +289,69 @@ def _decode_representation_metadata(stored):
     if stored.get('codec') != 'node-order-index/1':
         _fail('READ_CORE_INVALID', 'Unsupported representation_metadata codec', stage='metadata')
     node_order = stored.get('node_order')
-    if type(node_order) is not list or not node_order or any(not _is_nonempty_str(n) for n in node_order):
+    if (
+        type(node_order) is not list
+        or not node_order
+        or any(not _is_nonempty_str(n) for n in node_order)
+        or len(set(node_order)) != len(node_order)
+    ):
         _fail('READ_CORE_INVALID', 'Invalid representation_metadata.node_order', stage='metadata')
+
+    asset = stored.get('asset')
+    if (
+        type(asset) is not dict
+        or not _is_nonempty_str(asset.get('asset_id'))
+        or not _is_nonempty_str(asset.get('asset_version'))
+        or not _is_nonempty_str(asset.get('judgment_version'))
+    ):
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.asset', stage='metadata')
+
+    catalog = stored.get('catalog')
+    if type(catalog) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.catalog', stage='metadata')
+    for row in catalog:
+        if (
+            type(row) is not dict
+            or not _is_nonempty_str(row.get('judgment_id'))
+            or not _is_nonempty_str(row.get('node_ref'))
+            or ('focus' in row and type(row.get('focus')) is not str)
+            or ('label' in row and type(row.get('label')) is not str)
+        ):
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.catalog entry', stage='metadata')
+
+    raw_refs = stored.get('references', [])
+    if type(raw_refs) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.references', stage='metadata')
+
+    raw_asset_index = stored.get('asset_index', [])
+    if type(raw_asset_index) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.asset_index', stage='metadata')
+
+    raw_closures = stored.get('mandatory_closures', [])
+    if type(raw_closures) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.mandatory_closures', stage='metadata')
+
+    raw_asset_closure = stored.get('asset_closure', [])
+    if type(raw_asset_closure) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.asset_closure', stage='metadata')
+
+    raw_rels = stored.get('relationships', [])
+    if type(raw_rels) is not list or any(type(r) is not dict for r in raw_rels):
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.relationships', stage='metadata')
+    for rel in raw_rels:
+        if 'participants' in rel:
+            ps = rel['participants']
+            if type(ps) is not list or any(type(p) is not dict for p in ps):
+                _fail('READ_CORE_INVALID', 'Invalid relationship participants', stage='metadata')
+
+    if 'tuple' in stored and stored['tuple'] is not None and type(stored['tuple']) is not dict:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.tuple', stage='metadata')
+    if 'ir_digest_claim' in stored and stored['ir_digest_claim'] is not None and type(stored['ir_digest_claim']) is not str:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.ir_digest_claim', stage='metadata')
+    if 'runtime_entry_names' in stored:
+        ren = stored['runtime_entry_names']
+        if type(ren) is not list or any(not _is_nonempty_str(x) for x in ren):
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.runtime_entry_names', stage='metadata')
 
     def node_at(idx):
         i = _as_int(idx)
@@ -280,30 +359,50 @@ def _decode_representation_metadata(stored):
             _fail('READ_CORE_INVALID', 'representation_metadata node index out of range', stage='metadata')
         return node_order[i]
 
-    out = copy.deepcopy(stored)
-    out['references'] = [
-        {
+    decoded_refs = []
+    for row in raw_refs:
+        if type(row) is not dict:
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.references row', stage='metadata')
+        decoded_refs.append({
             **{k: v for k, v in row.items() if k not in ('source_node_index', 'target_node_index')},
             'source_node': node_at(row.get('source_node_index')),
             'target_node': node_at(row.get('target_node_index')),
-        }
-        for row in stored.get('references', [])
-    ]
-    out['asset_index'] = [
-        {
+        })
+
+    decoded_asset_index = []
+    for row in raw_asset_index:
+        if type(row) is not dict:
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.asset_index row', stage='metadata')
+        decoded_asset_index.append({
             **{k: v for k, v in row.items() if k != 'node_index'},
             'node_ref': node_at(row.get('node_index')),
-        }
-        for row in stored.get('asset_index', [])
-    ]
-    out['mandatory_closures'] = [
-        {
+        })
+
+    decoded_closures = []
+    for row in raw_closures:
+        if type(row) is not dict:
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.mandatory_closures row', stage='metadata')
+        sel = row.get('selection')
+        if (
+            type(sel) is not dict
+            or not _is_nonempty_str(sel.get('judgment_id'))
+            or not _is_nonempty_str(sel.get('asset_id'))
+            or not _is_nonempty_str(sel.get('asset_version'))
+        ):
+            _fail('READ_CORE_INVALID', 'Invalid mandatory_closures.selection', stage='metadata')
+        node_indices = row.get('node_indices')
+        if type(node_indices) is not list:
+            _fail('READ_CORE_INVALID', 'Invalid mandatory_closures.node_indices', stage='metadata')
+        decoded_closures.append({
             **{k: v for k, v in row.items() if k != 'node_indices'},
-            'node_ids': [node_at(i) for i in row.get('node_indices', [])],
-        }
-        for row in stored.get('mandatory_closures', [])
-    ]
-    out['asset_closure'] = [node_at(i) for i in stored.get('asset_closure', [])]
+            'node_ids': [node_at(i) for i in node_indices],
+        })
+
+    out = dict(stored)
+    out['references'] = decoded_refs
+    out['asset_index'] = decoded_asset_index
+    out['mandatory_closures'] = decoded_closures
+    out['asset_closure'] = [node_at(i) for i in raw_asset_closure]
     out.pop('codec', None)
     return out
 
@@ -418,12 +517,17 @@ def _relationship_summary(relationships):
     conflicts = []
     qualifies = []
     supports = []
+    if type(relationships) is not list:
+        relationships = []
     for rel in relationships:
         if type(rel) is not dict:
             continue
         term = _relationship_kind_term(rel)
         if type(term) is str:
             by_kind[term] = by_kind.get(term, 0) + 1
+        raw_participants = rel.get('participants', [])
+        if type(raw_participants) is not list:
+            raw_participants = []
         entry = {
             'id': rel.get('id'),
             'kind': term,
@@ -432,7 +536,7 @@ def _relationship_summary(relationships):
                     'judgment_ref': p.get('judgment_ref'),
                     'role': p['role'].get('term') if type(p.get('role')) is dict else p.get('role'),
                 }
-                for p in rel.get('participants', [])
+                for p in raw_participants
                 if type(p) is dict
             ],
             'statement': rel.get('statement'),
@@ -456,14 +560,18 @@ def _relationship_summary(relationships):
 
 def _build_relation_edges(relationships):
     edges = []
+    if type(relationships) is not list:
+        return edges
     for rel in relationships:
         if type(rel) is not dict:
             continue
         term = _relationship_kind_term(rel)
         participants = rel.get('participants', [])
-        if len(participants) != 2:
+        if type(participants) is not list or len(participants) != 2:
             continue
         p0, p1 = participants[0], participants[1]
+        if type(p0) is not dict or type(p1) is not dict:
+            continue
         r0 = p0['role'].get('term') if type(p0.get('role')) is dict else p0.get('role')
         r1 = p1['role'].get('term') if type(p1.get('role')) is dict else p1.get('role')
         j0, j1 = p0.get('judgment_ref'), p1.get('judgment_ref')
@@ -543,10 +651,17 @@ class _SectionContainer06:
                 _fail('READ_CORE_INVALID', f'Unsupported 0.6.0 payload layout/encoding: {self.layout}/{self.encoding}', stage='metadata')
             if payload_desc.get('xref_codec') != 'frame-local-ordered-scope-dictionary/1':
                 _fail('READ_CORE_INVALID', 'Unsupported xref_codec', stage='metadata')
-            self.meta = _decode_representation_metadata(manifest.get('representation_metadata'))
-            asset = self.meta.get('asset', {})
             if (
-                asset.get('asset_id') != manifest.get('asset_id')
+                not _is_nonempty_str(manifest.get('asset_id'))
+                or not _is_nonempty_str(manifest.get('version'))
+                or not _is_nonempty_str(manifest.get('judgment_version'))
+            ):
+                _fail('READ_CORE_INVALID', 'Manifest missing identity coordinates', stage='metadata')
+            self.meta = _decode_representation_metadata(manifest.get('representation_metadata'))
+            asset = self.meta.get('asset')
+            if (
+                type(asset) is not dict
+                or asset.get('asset_id') != manifest.get('asset_id')
                 or asset.get('asset_version') != manifest.get('version')
                 or asset.get('judgment_version') != manifest.get('judgment_version')
             ):
@@ -554,6 +669,144 @@ class _SectionContainer06:
         else:
             if 'payload.kdnab' in entries and methods.get('payload.kdnab') != 0:
                 _fail('READ_CORE_INVALID', 'Encrypted payload.kdnab must use STORED method=0', stage='metadata')
+
+        self._verify_checksums()
+        self._verify_content_digest()
+
+    def _runtime_mandatory_entries(self):
+        runtime = self.manifest.get('runtime')
+        if type(runtime) is not dict:
+            _fail('READ_CORE_INVALID', 'Missing manifest.runtime', stage='metadata')
+        declared = runtime.get('mandatory_entries')
+        if type(declared) is not list:
+            _fail('READ_CORE_INVALID', 'Invalid manifest.runtime.mandatory_entries', stage='metadata')
+        seen = set()
+        for name in declared:
+            if (
+                type(name) is not str
+                or not entry_name(name)
+                or name in seen
+                or name not in self.entries
+                or name in ('checksums.json', 'signature.kdsig', 'mimetype', 'build-receipt.json')
+                or name.startswith('reports/')
+                or name.startswith('authoring/')
+            ):
+                _fail('READ_CORE_INVALID', f'Invalid runtime mandatory entry: {name!r}', stage='metadata')
+            seen.add(name)
+        return declared
+
+    def _verify_checksums(self):
+        if 'checksums.json' not in self.entries:
+            return
+        raw = self.entries['checksums.json']
+        if len(raw) > 1048576:
+            _fail('SECTION_CHECKSUMS_INVALID', 'checksums.json exceeds 1 MiB limit', stage='integrity')
+        try:
+            doc = parse_json(raw)
+        except Rejection:
+            _fail('SECTION_CHECKSUMS_INVALID', 'Malformed JSON in checksums.json', stage='integrity')
+        expected_keys = {
+            'profile',
+            'profile_version',
+            'algorithm',
+            'digest_profile',
+            'digest_profile_version',
+            'covered_entries',
+            'entries',
+            'entry_set_digest',
+        }
+        if type(doc) is not dict or set(doc.keys()) != expected_keys:
+            _fail('SECTION_CHECKSUMS_INVALID', 'Invalid checksums.json structure', stage='integrity')
+
+        try:
+            declared = self._runtime_mandatory_entries()
+        except KdnaError:
+            _fail('SECTION_CHECKSUMS_INVALID', 'Invalid runtime.mandatory_entries for checksums verification', stage='integrity')
+
+        if self.protected:
+            if 'payload.kdnab' not in self.entries:
+                _fail('SECTION_CHECKSUMS_INVALID', 'Protected container missing payload.kdnab for checksums', stage='integrity')
+            expected_profile = 'kdna.checksums.document/1'
+            expected_profile_version = '1.0.0'
+            expected_digest_profile_version = '0.2.0'
+            expected_names = sorted(
+                set(['kdna.json', 'payload.kdnab', *declared]),
+                key=lambda s: s.encode('utf-8'),
+            )
+            preimage_prefix = b'KDNA-RUNTIME-ENTRY-SET\x000.2.0\x00'
+        else:
+            expected_profile = 'kdna.checksums.document/2'
+            expected_profile_version = '2.0.0-candidate'
+            expected_digest_profile_version = '0.3.0-candidate'
+            actual_packs = [n for n in self.entries if n.startswith('sections/')]
+            expected_names = sorted(
+                set(['kdna.json', *actual_packs, *declared]),
+                key=lambda s: s.encode('utf-8'),
+            )
+            preimage_prefix = b'KDNA-RUNTIME-ENTRY-SET\x000.3.0-candidate\x00'
+
+        if (
+            doc.get('profile') != expected_profile
+            or doc.get('profile_version') != expected_profile_version
+            or doc.get('algorithm') != 'sha256'
+            or doc.get('digest_profile') != 'kdna.digest-basis.runtime-entry-set'
+            or doc.get('digest_profile_version') != expected_digest_profile_version
+        ):
+            _fail('SECTION_CHECKSUMS_INVALID', 'Unsupported or mismatched checksums.json profile', stage='integrity')
+
+        covered = doc.get('covered_entries')
+        if type(covered) is not list or covered != expected_names:
+            _fail('SECTION_CHECKSUMS_INVALID', 'checksums.json covered_entries mismatch', stage='integrity')
+
+        doc_entries = doc.get('entries')
+        if type(doc_entries) is not list or len(doc_entries) != len(expected_names):
+            _fail('SECTION_CHECKSUMS_INVALID', 'checksums.json entries length mismatch', stage='integrity')
+
+        hasher = hashlib.sha256()
+        hasher.update(preimage_prefix)
+        hasher.update(_word(len(expected_names), 4))
+        for idx, name in enumerate(expected_names):
+            row = doc_entries[idx]
+            if type(row) is not dict or set(row.keys()) != {'name', 'bytes', 'digest'}:
+                _fail('SECTION_CHECKSUMS_INVALID', f'Invalid checksums.json entry row at {idx}', stage='integrity')
+            if row.get('name') != name:
+                _fail('SECTION_CHECKSUMS_INVALID', f'checksums.json entry name mismatch at {idx}', stage='integrity')
+            member_bytes = self.entries[name]
+            if _as_int(row.get('bytes')) != len(member_bytes):
+                _fail('SECTION_CHECKSUMS_INVALID', f'checksums.json byte length mismatch for {name}', stage='integrity')
+            observed_digest = _sha256_digest(member_bytes)
+            if row.get('digest') != observed_digest:
+                _fail('SECTION_CHECKSUMS_INVALID', f'checksums.json SHA-256 digest mismatch for {name}', stage='integrity')
+            name_bytes = name.encode('utf-8')
+            hasher.update(_word(len(name_bytes), 4))
+            hasher.update(name_bytes)
+            hasher.update(_word(len(member_bytes), 8))
+            hasher.update(member_bytes)
+
+        observed_entry_set_digest = 'sha256:' + hasher.hexdigest()
+        if doc.get('entry_set_digest') != observed_entry_set_digest:
+            _fail('SECTION_CHECKSUMS_INVALID', 'checksums.json entry_set_digest mismatch', stage='integrity')
+
+    def _verify_content_digest(self):
+        has_root = 'content_digest' in self.manifest
+        authoring = self.manifest.get('authoring')
+        if 'authoring' in self.manifest and authoring is not None and type(authoring) is not dict:
+            _fail('READ_CORE_INVALID', 'Invalid manifest.authoring', stage='metadata')
+        has_author = type(authoring) is dict and 'content_digest' in authoring
+        if not has_root and not has_author:
+            return
+        try:
+            observed_c = _sha256_digest(_content_tree(self.entries))
+        except Rejection:
+            _fail('READ_CORE_INVALID', 'Failed to compute content tree digest', stage='integrity')
+        if has_root:
+            declared_root = self.manifest.get('content_digest')
+            if type(declared_root) is not str or not _DIGEST_RE.match(declared_root) or declared_root != observed_c:
+                _fail('READ_CORE_INVALID', 'manifest.content_digest mismatch', stage='integrity')
+        if has_author:
+            declared_author = authoring.get('content_digest')
+            if type(declared_author) is not str or not _DIGEST_RE.match(declared_author) or declared_author != observed_c:
+                _fail('READ_CORE_INVALID', 'manifest.authoring.content_digest mismatch', stage='integrity')
 
     def _decode_frame_bytes(self, row):
         _assert_row_encoding(row, self.compressed)
@@ -607,6 +860,8 @@ class _SectionContainer06:
         return decoded
 
     def _read_frame(self, row):
+        if type(row) is not dict or not _is_nonempty_str(row.get('section_id')):
+            _fail('READ_CORE_INVALID', 'Invalid section frame row', stage='content')
         sid = row['section_id']
         if sid in self._frame_cache:
             return self._frame_cache[sid]
@@ -625,16 +880,39 @@ class _SectionContainer06:
             _fail('READ_CORE_CAPABILITY_UNAVAILABLE', 'Protected 0.6.0 asset cannot be decoded without credentials', stage='input')
 
         tables = self.payload_desc.get('tables')
-        if type(tables) is not list or not tables:
-            _fail('READ_CORE_INVALID', 'Missing payload.tables', stage='metadata')
+        if type(tables) is not list or not tables or any(type(t) is not dict for t in tables):
+            _fail('READ_CORE_INVALID', 'Missing or malformed payload.tables', stage='metadata')
 
-        catalog = self.meta.get('catalog', [])
-        catalog_ids = [c['judgment_id'] for c in catalog]
+        catalog = self.meta.get('catalog')
+        if type(catalog) is not list:
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.catalog', stage='metadata')
+        catalog_ids = []
+        for cat_row in catalog:
+            if (
+                type(cat_row) is not dict
+                or not _is_nonempty_str(cat_row.get('judgment_id'))
+                or not _is_nonempty_str(cat_row.get('node_ref'))
+            ):
+                _fail('READ_CORE_INVALID', 'Invalid catalog row', stage='metadata')
+            catalog_ids.append(cat_row['judgment_id'])
         if len(set(catalog_ids)) != len(catalog_ids):
             _fail('READ_CORE_INVALID', 'Duplicate judgment_id in catalog', stage='metadata')
-        closures = self.meta.get('mandatory_closures', [])
-        if len(closures) != len(catalog_ids):
+
+        closures = self.meta.get('mandatory_closures')
+        if type(closures) is not list or len(closures) != len(catalog_ids):
             _fail('READ_CORE_INVALID', 'mandatory_closures count differs from catalog', stage='metadata')
+        meta_asset = self.meta['asset']
+        for idx, cl in enumerate(closures):
+            sel = cl.get('selection') if type(cl) is dict else None
+            if (
+                type(cl) is not dict
+                or type(sel) is not dict
+                or sel.get('judgment_id') != catalog_ids[idx]
+                or sel.get('asset_id') != meta_asset['asset_id']
+                or sel.get('asset_version') != meta_asset['asset_version']
+                or type(cl.get('node_ids')) is not list
+            ):
+                _fail('READ_CORE_INVALID', 'CLOSURE_BINDING mismatch in mandatory_closures', stage='metadata')
 
         table_keys = {'sections': 'section_id', 'topics': 'judgment_id', 'node_sections': 'node_ref'}
         ti = 0
@@ -649,12 +927,14 @@ class _SectionContainer06:
                 ti += 1
                 if _as_int(row.get('part')) != part or row.get('section_id') != f'table:{table_name}:{part}':
                     _fail('READ_CORE_INVALID', f'Unexpected table part sequence for {table_name}', stage='content')
+                if part != 0 and len(rows) != 4096 * part:
+                    _fail('READ_CORE_INVALID', f'TABLE_UNIQUE_CUT violation in {table_name}', stage='content')
                 row_count = _as_int(row.get('rows'))
                 if row_count is None or row_count < 0 or (row_count == 0 and part != 0):
                     _fail('READ_CORE_INVALID', f'Invalid table row count in {row.get("section_id")}', stage='content')
                 items = self._read_frame(row)
-                if type(items) is not list or len(items) != row_count:
-                    _fail('READ_CORE_INVALID', f'Table frame row count mismatch in {row["section_id"]}', stage='content')
+                if type(items) is not list or len(items) != row_count or any(type(it) is not dict for it in items):
+                    _fail('READ_CORE_INVALID', f'Table frame row count or shape mismatch in {row["section_id"]}', stage='content')
                 expected_first = items[0].get(sort_key) if items else None
                 expected_last = items[-1].get(sort_key) if items else None
                 if row.get('first_key') != expected_first or row.get('last_key') != expected_last:
@@ -664,8 +944,8 @@ class _SectionContainer06:
                 part += 1
             if part == 0:
                 _fail('READ_CORE_INVALID', f'Missing required table {table_name}', stage='content')
-            keys = [r.get(sort_key) for r in rows if type(r) is dict]
-            if len(keys) != len(rows) or any(type(k) is not str for k in keys):
+            keys = [r.get(sort_key) for r in rows]
+            if any(not _is_nonempty_str(k) for k in keys):
                 _fail('READ_CORE_INVALID', f'Invalid keys in table {table_name}', stage='content')
             for idx in range(1, len(keys)):
                 if keys[idx - 1].encode('utf-8') >= keys[idx].encode('utf-8'):
@@ -678,8 +958,22 @@ class _SectionContainer06:
         sections = table_rows['sections']
         for s_row in sections:
             _assert_row_encoding(s_row, self.compressed)
+            if (
+                not _is_nonempty_str(s_row.get('section_id'))
+                or _as_int(s_row.get('pack_ordinal')) is None
+                or s_row.get('kind') not in ('topic', 'volume', 'xref')
+            ):
+                _fail('READ_CORE_INVALID', 'Invalid section row fields', stage='content')
         section_map = {s_row['section_id']: s_row for s_row in sections}
-        node_map = {r['node_ref']: r['section_id'] for r in table_rows['node_sections']}
+
+        node_map = {}
+        for r in table_rows['node_sections']:
+            nref = r.get('node_ref')
+            nsid = r.get('section_id')
+            if not _is_nonempty_str(nref) or not _is_nonempty_str(nsid):
+                _fail('READ_CORE_INVALID', 'Invalid node_sections row', stage='content')
+            node_map[nref] = nsid
+
         node_order = self.meta['node_order']
         if len(node_map) != len(node_order) or any(nid not in node_map for nid in node_order):
             _fail('READ_CORE_INVALID', 'node_sections does not cover node_order', stage='content')
@@ -687,7 +981,17 @@ class _SectionContainer06:
             if sid not in section_map or section_map[sid].get('kind') == 'xref':
                 _fail('READ_CORE_INVALID', f'Invalid node_sections target section: {sid}', stage='content')
 
-        topic_map = {r['judgment_id']: r for r in table_rows['topics']}
+        for cl in closures:
+            if any(not _is_nonempty_str(nid) or nid not in node_map for nid in cl['node_ids']):
+                _fail('READ_CORE_INVALID', 'CLOSURE_NODE_MISSING in mandatory_closures', stage='content')
+
+        topic_map = {}
+        for r in table_rows['topics']:
+            tjid = r.get('judgment_id')
+            tsid = r.get('section_id')
+            if not _is_nonempty_str(tjid) or not _is_nonempty_str(tsid):
+                _fail('READ_CORE_INVALID', 'Invalid topics row', stage='content')
+            topic_map[tjid] = r
         if len(topic_map) != len(catalog_ids):
             _fail('READ_CORE_INVALID', 'topics table count mismatch with catalog', stage='content')
         for cat in catalog:
@@ -707,9 +1011,13 @@ class _SectionContainer06:
 
         def add_xref_anchor(ordinal):
             prefix = f'xref:{ordinal}:'
-            xs = sorted((s for s in sections if s['section_id'].startswith(prefix)), key=lambda r: r['pack_ordinal'])
+            xs = sorted((s for s in sections if s['section_id'].startswith(prefix)), key=lambda r: _as_int(r['pack_ordinal']))
             for idx, r in enumerate(xs):
-                if r.get('kind') != 'xref' or r['section_id'] != f'{prefix}{idx}':
+                if (
+                    r.get('kind') != 'xref'
+                    or r['section_id'] != f'{prefix}{idx}'
+                    or (idx < len(xs) - 1 and _as_int(r.get('entry_count')) != 1024)
+                ):
                     _fail('READ_CORE_INVALID', f'Invalid xref chunk {r.get("section_id")}', stage='content')
             ordered.extend(xs)
 
@@ -717,11 +1025,22 @@ class _SectionContainer06:
         for idx, jid in enumerate(catalog_ids):
             ordered.append(section_map[f'topic:{jid}'])
             add_xref_anchor(idx + 1)
-        volumes = sorted((s for s in sections if s.get('kind') == 'volume'), key=lambda r: r['pack_ordinal'])
+        volumes = sorted((s for s in sections if s.get('kind') == 'volume'), key=lambda r: _as_int(r['pack_ordinal']))
         for idx, v_row in enumerate(volumes):
             if v_row['section_id'] != f'volume:{idx}':
                 _fail('READ_CORE_INVALID', f'Invalid volume sequence {v_row["section_id"]}', stage='content')
         ordered.extend(volumes)
+
+        volume_ids = sorted(
+            (r['node_ref'] for r in table_rows['node_sections'] if section_map.get(r['section_id'], {}).get('kind') == 'volume'),
+            key=lambda s: s.encode('utf-8'),
+        )
+        expected_vol_chunks = (len(volume_ids) + 511) // 512
+        if len(volumes) != expected_vol_chunks:
+            _fail('READ_CORE_INVALID', 'VOLUME_FIXED_CHUNKS count mismatch', stage='content')
+        for idx, vid in enumerate(volume_ids):
+            if node_map.get(vid) != f'volume:{idx // 512}':
+                _fail('READ_CORE_INVALID', f'VOLUME_FIXED_CHUNKS assignment mismatch for {vid}', stage='content')
 
         if len(ordered) != len(sections) or len({r['section_id'] for r in ordered}) != len(sections):
             _fail('READ_CORE_INVALID', 'Section coverage mismatch', stage='content')
@@ -932,25 +1251,26 @@ def inspect_asset(path):
 
 def _overview_from_nodes(fmt, encoding, asset, catalog, relationships, nodes_by_id, ir_digest, manifest=None):
     nodes = list(nodes_by_id.values())
-    asset_decl = next((n.get('value') for n in nodes if n.get('role') == 'asset_declaration'), None)
-    if asset_decl is None and manifest:
-        asset_decl = manifest
+    asset_decl = next((n.get('value') for n in nodes if type(n) is dict and n.get('role') == 'asset_declaration'), None)
+    if type(asset_decl) is not dict:
+        asset_decl = manifest if type(manifest) is dict else {}
 
-    hq_raw = (asset_decl or {}).get('declarations', {}).get('highest_question')
+    decls = asset_decl.get('declarations')
+    hq_raw = decls.get('highest_question') if type(decls) is dict else None
     highest_question = None
     if _is_nonempty_str(hq_raw):
         highest_question = hq_raw
     elif type(hq_raw) is dict and hq_raw.get('state') == 'provided' and _is_nonempty_str(hq_raw.get('value')):
         highest_question = hq_raw['value']
     if highest_question is None:
-        decl_node = next((n.get('value') for n in nodes if n.get('role') == 'declaration'), None)
+        decl_node = next((n.get('value') for n in nodes if type(n) is dict and n.get('role') == 'declaration'), None)
         if type(decl_node) is dict and _is_nonempty_str(decl_node.get('highest_question')):
             highest_question = decl_node['highest_question']
 
     worldview = []
     value_order = []
     for node in nodes:
-        if node.get('role') != 'shared_declaration':
+        if type(node) is not dict or node.get('role') != 'shared_declaration':
             continue
         sd = node.get('value', {})
         if type(sd) is not dict:
@@ -971,6 +1291,8 @@ def _overview_from_nodes(fmt, encoding, asset, catalog, relationships, nodes_by_
     boundaries = []
     misuse = []
     for node in nodes:
+        if type(node) is not dict:
+            continue
         role = node.get('role')
         val = node.get('value')
         if type(val) is not dict:
@@ -980,29 +1302,32 @@ def _overview_from_nodes(fmt, encoding, asset, catalog, relationships, nodes_by_
         elif role == 'misuse' and node.get('owner_judgment_id') is None:
             misuse.append({'id': val.get('id'), 'statement': val.get('statement')})
 
-    sections = _extract_reading_sections((asset_decl or {}).get('extensions'))
+    sections = _extract_reading_sections(asset_decl.get('extensions'))
     purpose = None
-    if type((asset_decl or {}).get('kernel')) is dict:
-        p = asset_decl['kernel'].get('purpose')
+    kernel = asset_decl.get('kernel')
+    if type(kernel) is dict:
+        p = kernel.get('purpose')
         if type(p) is dict and _is_nonempty_str(p.get('statement')):
             purpose = p['statement']
     scope_stmt = None
-    if type((asset_decl or {}).get('scope')) is dict and _is_nonempty_str(asset_decl['scope'].get('statement')):
-        scope_stmt = asset_decl['scope']['statement']
+    scope_obj = asset_decl.get('scope')
+    if type(scope_obj) is dict and _is_nonempty_str(scope_obj.get('statement')):
+        scope_stmt = scope_obj['statement']
 
+    langs = asset_decl.get('languages')
     asset_info = {
-        **copy.deepcopy(asset),
-        'asset_uid': (asset_decl or {}).get('asset_uid'),
-        'title': (asset_decl or {}).get('title'),
-        'summary': (asset_decl or {}).get('summary'),
+        **(copy.deepcopy(asset) if type(asset) is dict else {}),
+        'asset_uid': asset_decl.get('asset_uid'),
+        'title': asset_decl.get('title'),
+        'summary': asset_decl.get('summary'),
         'purpose': purpose,
         'scope': scope_stmt,
-        'languages': copy.deepcopy((asset_decl or {}).get('languages', [])),
-        'creator': copy.deepcopy((asset_decl or {}).get('creator')),
-        'license': copy.deepcopy((asset_decl or {}).get('license')),
-        'created_at': (asset_decl or {}).get('created_at'),
-        'updated_at': (asset_decl or {}).get('updated_at'),
-        'history': copy.deepcopy((asset_decl or {}).get('history')),
+        'languages': copy.deepcopy(langs) if type(langs) is list else [],
+        'creator': copy.deepcopy(asset_decl.get('creator')),
+        'license': copy.deepcopy(asset_decl.get('license')),
+        'created_at': asset_decl.get('created_at'),
+        'updated_at': asset_decl.get('updated_at'),
+        'history': copy.deepcopy(asset_decl.get('history')),
     }
 
     topics = [
@@ -1065,7 +1390,7 @@ def read_overview(path):
     )
 
 
-def read_catalog(path, *, include_details=True):
+def read_catalog(path, *, include_details=False):
     """Read the full topic and judgment catalog of a 0.6.0 or 0.2.0 KDNA asset."""
     fmt, obj = _open_any(path)
     if fmt == '0.2.0':
@@ -1075,11 +1400,13 @@ def read_catalog(path, *, include_details=True):
         judgments = []
         for item in ir['catalog']:
             jid = item['judgment_id']
-            j_val = j_by_id.get(jid, {})
+            j_val = j_by_id.get(jid, {}) if include_details else {}
             focus = item.get('focus', item.get('label'))
-            answer_kind = j_val.get('answer_kind')
-            form = j_val.get('form')
-            method_term = (j_val.get('method') or {}).get('method', {}).get('term')
+            answer_kind = j_val.get('answer_kind') if type(j_val) is dict else None
+            form = j_val.get('form') if type(j_val) is dict else None
+            method_obj = j_val.get('method') if type(j_val) is dict else None
+            inner_method = method_obj.get('method') if type(method_obj) is dict else None
+            method_term = inner_method.get('term') if type(inner_method) is dict else None
             tags = [t for t in (form, answer_kind, method_term) if _is_nonempty_str(t)]
             judgments.append(
                 {
@@ -1108,8 +1435,8 @@ def read_catalog(path, *, include_details=True):
 
     session = obj
     vol_nodes, _ = session.load_volumes()
-    asset_decl = next((n.get('value') for n in vol_nodes.values() if n.get('role') == 'asset_declaration'), None)
-    sections = _extract_reading_sections((asset_decl or {}).get('extensions'))
+    asset_decl = next((n.get('value') for n in vol_nodes.values() if type(n) is dict and n.get('role') == 'asset_declaration'), None)
+    sections = _extract_reading_sections(asset_decl.get('extensions') if type(asset_decl) is dict else None)
     topic_for_jid = {}
     for sec in sections:
         for jid in sec.get('judgment_ids', []):
@@ -1121,19 +1448,22 @@ def read_catalog(path, *, include_details=True):
         j_val = None
         if include_details:
             t_nodes, _ = session.load_topic(jid)
-            j_node = next((n for n in t_nodes.values() if n.get('role') == 'judgment'), None)
-            if j_node is None:
+            j_node = next((n for n in t_nodes.values() if type(n) is dict and n.get('role') == 'judgment'), None)
+            if j_node is None or type(j_node.get('value')) is not dict:
                 _fail('READ_CORE_INVALID', f'Missing judgment node in topic:{jid}', stage='content')
             j_val = j_node['value']
-        answer_kind = j_val.get('answer_kind') if j_val else None
-        form = j_val.get('form') if j_val else None
-        method_term = (j_val.get('method') or {}).get('method', {}).get('term') if j_val else None
+        answer_kind = j_val.get('answer_kind') if type(j_val) is dict else None
+        form = j_val.get('form') if type(j_val) is dict else None
+        method_obj = j_val.get('method') if type(j_val) is dict else None
+        inner_method = method_obj.get('method') if type(method_obj) is dict else None
+        method_term = inner_method.get('term') if type(inner_method) is dict else None
         tags = [t for t in (form, answer_kind, method_term) if _is_nonempty_str(t)]
+        focus = item.get('focus', item.get('label'))
         entry = {
             'id': jid,
             'judgment_id': jid,
-            'title': item['focus'],
-            'focus': item['focus'],
+            'title': focus,
+            'focus': focus,
             'node_ref': item['node_ref'],
             'parent_ref': item.get('parent_ref'),
             'topic_id': topic_for_jid.get(jid, item.get('parent_ref')),
@@ -1165,35 +1495,40 @@ def _compute_mandatory_edges(relationships, dependencies):
         if _is_nonempty_str(src) and _is_nonempty_str(dst) and src != dst:
             adj.setdefault(src, set()).add(dst)
 
-    for rel in relationships:
-        if type(rel) is not dict:
-            continue
-        term = _relationship_kind_term(rel)
-        participants = rel.get('participants', [])
-        if len(participants) != 2:
-            continue
-        p0, p1 = participants[0], participants[1]
-        j0, j1 = p0.get('judgment_ref'), p1.get('judgment_ref')
-        by_role = {
-            (p['role'].get('term') if type(p.get('role')) is dict else p.get('role')): p.get('judgment_ref')
-            for p in participants
-            if type(p) is dict
-        }
-        if term == 'conflict':
-            link(j0, j1)
-            link(j1, j0)
-        elif term == 'qualify':
-            if 'qualified' in by_role and 'qualifier' in by_role:
-                link(by_role['qualified'], by_role['qualifier'])
-        elif term == 'support':
-            if 'claim' in by_role and 'supporter' in by_role:
-                link(by_role['claim'], by_role['supporter'])
+    if type(relationships) is list:
+        for rel in relationships:
+            if type(rel) is not dict:
+                continue
+            term = _relationship_kind_term(rel)
+            participants = rel.get('participants', [])
+            if type(participants) is not list or len(participants) != 2:
+                continue
+            p0, p1 = participants[0], participants[1]
+            if type(p0) is not dict or type(p1) is not dict:
+                continue
+            j0, j1 = p0.get('judgment_ref'), p1.get('judgment_ref')
+            by_role = {}
+            for p in participants:
+                role_val = p['role'].get('term') if type(p.get('role')) is dict else p.get('role')
+                if _is_nonempty_str(role_val):
+                    by_role[role_val] = p.get('judgment_ref')
+            if term == 'conflict':
+                link(j0, j1)
+                link(j1, j0)
+            elif term == 'qualify':
+                if 'qualified' in by_role and 'qualifier' in by_role:
+                    link(by_role['qualified'], by_role['qualifier'])
+            elif term == 'support':
+                if 'claim' in by_role and 'supporter' in by_role:
+                    link(by_role['claim'], by_role['supporter'])
 
-    for dep in dependencies:
-        if type(dep) is not dict:
-            continue
-        if dep.get('required', True) is not False and (dep.get('producer') or {}).get('kind') == 'judgment_result':
-            link(dep.get('consumer_judgment_ref'), dep['producer'].get('judgment_ref'))
+    if type(dependencies) is list:
+        for dep in dependencies:
+            if type(dep) is not dict:
+                continue
+            producer = dep.get('producer')
+            if dep.get('required', True) is not False and type(producer) is dict and producer.get('kind') == 'judgment_result':
+                link(dep.get('consumer_judgment_ref'), producer.get('judgment_ref'))
 
     return adj
 
@@ -1294,17 +1629,21 @@ def read_selection(path, judgment_ids):
 
     selected_jids = [jid for jid in catalog_order if jid in requested_set]
     relationships = meta.get('relationships', [])
-    dependencies = [n['value'] for n in vol_nodes.values() if n.get('role') == 'dependency']
+    dependencies = [n['value'] for n in vol_nodes.values() if type(n) is dict and n.get('role') == 'dependency' and type(n.get('value')) is dict]
     adj = _compute_mandatory_edges(relationships, dependencies)
     closures_by_jid = {c['selection']['judgment_id']: c['node_ids'] for c in meta.get('mandatory_closures', [])}
 
-    # Map node_ref -> topic judgment_id for any node residing in a topic section
+    # Map primary judgment node_ref -> judgment_id ONLY (never auxiliary nodes like result_contract).
+    catalog_node_to_jid = {c['node_ref']: c['judgment_id'] for c in catalog}
+
+    # Map any node_ref -> topic judgment_id for on-demand extraction of auxiliary cross-topic nodes.
     node_to_topic_jid = {}
     for nid, sid in session.node_map.items():
         if sid.startswith('topic:'):
             node_to_topic_jid[nid] = sid[6:]
 
     loaded_nodes = dict(vol_nodes)
+    loaded_section_set = set(loaded_sections)
     judgments_by_id = {}
     closure_jids = set(selected_jids)
     queue = list(selected_jids)
@@ -1313,47 +1652,79 @@ def read_selection(path, judgment_ids):
     while queue:
         jid = queue.pop(0)
         t_nodes, sid = session.load_topic(jid)
-        loaded_sections.append(sid)
+        if sid not in loaded_section_set:
+            loaded_sections.append(sid)
+            loaded_section_set.add(sid)
         loaded_nodes.update(t_nodes)
-        j_node = next((n for n in t_nodes.values() if n.get('role') == 'judgment'), None)
-        if j_node is None or j_node['value'].get('id') != jid:
+        j_node = next((n for n in t_nodes.values() if type(n) is dict and n.get('role') == 'judgment'), None)
+        if j_node is None or type(j_node.get('value')) is not dict or j_node['value'].get('id') != jid:
             _fail('READ_CORE_INVALID', f'Topic frame {sid} missing matching judgment node', stage='content')
         judgments_by_id[jid] = j_node['value']
 
-        closure_node_ids.update(t_nodes.keys())
+        closure_node_ids.add(j_node['id'])
         closure_node_ids.update(closures_by_jid.get(jid, ()))
 
-        # Deterministic mandatory edges from relationships & dependencies
+        # Deterministic mandatory edges from relationships & required dependencies
         for nxt in adj.get(jid, ()):
             if nxt in catalog_set and nxt not in closure_jids:
                 closure_jids.add(nxt)
                 queue.append(nxt)
 
         # Lifecycle local replacements
-        for rep in j_node['value'].get('lifecycle', {}).get('superseded_by', []):
-            if type(rep) is dict:
-                rep_asset = rep.get('asset')
-                if rep_asset is None or rep_asset == meta['asset']:
-                    rep_jid = rep.get('judgment_id')
-                    if rep_jid in catalog_set and rep_jid not in closure_jids:
-                        closure_jids.add(rep_jid)
-                        queue.append(rep_jid)
+        lifecycle = j_node['value'].get('lifecycle')
+        superseded = lifecycle.get('superseded_by') if type(lifecycle) is dict else None
+        if type(superseded) is list:
+            for rep in superseded:
+                if type(rep) is dict:
+                    rep_asset = rep.get('asset')
+                    if rep_asset is None or rep_asset == meta['asset']:
+                        rep_jid = rep.get('judgment_id')
+                        if _is_nonempty_str(rep_jid) and rep_jid in catalog_set and rep_jid not in closure_jids:
+                            closure_jids.add(rep_jid)
+                            queue.append(rep_jid)
 
-        # Mandatory closures node mapping
+        # Promote peer judgment ONLY when its primary judgment node_ref is in closures_by_jid[jid]
         for nid in closures_by_jid.get(jid, ()):
-            other_jid = node_to_topic_jid.get(nid)
+            other_jid = catalog_node_to_jid.get(nid)
             if other_jid and other_jid in catalog_set and other_jid not in closure_jids:
                 closure_jids.add(other_jid)
                 queue.append(other_jid)
+
+    # Extract any auxiliary cross-topic nodes (e.g., optional dependency result_contract)
+    # without promoting their owning judgment into closure_jids or dumping unrelated nodes.
+    aux_topic_cache = {}
+    for nid in list(closure_node_ids):
+        if nid in loaded_nodes:
+            continue
+        aux_jid = node_to_topic_jid.get(nid)
+        if not aux_jid:
+            continue
+        if aux_jid not in aux_topic_cache:
+            aux_nodes, aux_sid = session.load_topic(aux_jid)
+            aux_topic_cache[aux_jid] = aux_nodes
+            if aux_sid not in loaded_section_set:
+                loaded_sections.append(aux_sid)
+                loaded_section_set.add(aux_sid)
+        aux_node = aux_topic_cache[aux_jid].get(nid)
+        if aux_node is not None:
+            loaded_nodes[nid] = aux_node
 
     # Also ensure every relationship node involving a judgment in closure_jids is in closure_node_ids
     rel_nodes_by_rel_id = {
         n['value']['id']: n['id']
         for n in vol_nodes.values()
-        if n.get('role') == 'relationship' and type(n.get('value')) is dict
+        if type(n) is dict
+        and n.get('role') == 'relationship'
+        and type(n.get('value')) is dict
+        and _is_nonempty_str(n['value'].get('id'))
     }
     for rel in relationships:
-        participants = [p.get('judgment_ref') for p in rel.get('participants', []) if type(p) is dict]
+        if type(rel) is not dict:
+            continue
+        ps = rel.get('participants', [])
+        if type(ps) is not list:
+            continue
+        participants = [p.get('judgment_ref') for p in ps if type(p) is dict]
         if any(p in closure_jids for p in participants):
             rnid = rel_nodes_by_rel_id.get(rel.get('id'))
             if rnid:
@@ -1361,7 +1732,7 @@ def read_selection(path, judgment_ids):
 
     # Include asset-level declarations & referenced root nodes
     for nid, node in vol_nodes.items():
-        if node.get('role') in ('asset_declaration', 'declaration', 'scope', 'cohesion', 'attribution'):
+        if type(node) is dict and node.get('role') in ('asset_declaration', 'declaration', 'scope', 'cohesion', 'attribution'):
             closure_node_ids.add(nid)
 
     ordered_closure_jids = [jid for jid in catalog_order if jid in closure_jids]
@@ -1372,12 +1743,19 @@ def read_selection(path, judgment_ids):
         for nid in meta['node_order']
         if nid in closure_node_ids and nid in loaded_nodes
     ]
-    rel_ids_in_closure = {n['value']['id'] for n in closure_nodes if n.get('role') == 'relationship'}
-    closure_rels = [copy.deepcopy(r) for r in relationships if r.get('id') in rel_ids_in_closure]
+    rel_ids_in_closure = {
+        n['value']['id']
+        for n in closure_nodes
+        if type(n) is dict
+        and n.get('role') == 'relationship'
+        and type(n.get('value')) is dict
+        and _is_nonempty_str(n['value'].get('id'))
+    }
+    closure_rels = [copy.deepcopy(r) for r in relationships if type(r) is dict and r.get('id') in rel_ids_in_closure]
     closure_refs = [
         copy.deepcopy(r)
         for r in meta.get('references', [])
-        if r['source_node'] in closure_node_ids and r['target_node'] in closure_node_ids
+        if type(r) is dict and r.get('source_node') in closure_node_ids and r.get('target_node') in closure_node_ids
     ]
 
     return {

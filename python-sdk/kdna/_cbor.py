@@ -14,24 +14,28 @@ Fail-closed rejections:
 """
 import math
 import struct
-from .core._values import reject, scalar
+from .core._values import reject
 
 MAX_FRAME_BYTES = 8 * 1024 * 1024
 MAX_DEPTH = 64
 MAX_STRING_BYTES = 1024 * 1024
 MAX_COLLECTION_ITEMS = 10000
+MAX_TOTAL_ITEMS = 250000
+MAX_SAFE_INT = 9007199254740991
 
 
 def decode_cbor(data, max_bytes=MAX_FRAME_BYTES):
     """Decode a single CBOR-encoded frame into JSON-domain Python values."""
     if type(data) not in (bytes, bytearray, memoryview):
         reject('READ_CORE_INVALID')
-    buf = bytes(data)
-    if len(buf) == 0 or len(buf) > max_bytes:
+    byte_len = data.nbytes if type(data) is memoryview else len(data)
+    if byte_len == 0 or byte_len > max_bytes:
         reject('READ_CORE_INVALID')
+    buf = bytes(data)
 
     offset = 0
     total_len = len(buf)
+    items_decoded = 0
 
     def take(length):
         nonlocal offset
@@ -55,7 +59,11 @@ def decode_cbor(data, max_bytes=MAX_FRAME_BYTES):
         reject('READ_CORE_INVALID')
 
     def read_value(depth):
+        nonlocal items_decoded
         if depth > MAX_DEPTH:
+            reject('READ_CORE_INVALID')
+        items_decoded += 1
+        if items_decoded > MAX_TOTAL_ITEMS:
             reject('READ_CORE_INVALID')
         initial = take(1)[0]
         major = initial >> 5
@@ -64,11 +72,7 @@ def decode_cbor(data, max_bytes=MAX_FRAME_BYTES):
         if major in (0, 1):
             n = read_uint(info)
             result = n if major == 0 else -1 - n
-            try:
-                as_float = float(result)
-            except OverflowError:
-                reject('READ_CORE_INVALID')
-            if not math.isfinite(as_float) or int(as_float) != result:
+            if abs(result) > MAX_SAFE_INT:
                 reject('READ_CORE_INVALID')
             return result
 
@@ -82,12 +86,9 @@ def decode_cbor(data, max_bytes=MAX_FRAME_BYTES):
                 reject('READ_CORE_INVALID')
             raw_text = take(length)
             try:
-                text = raw_text.decode('utf-8')
+                return raw_text.decode('utf-8')
             except UnicodeDecodeError:
                 reject('READ_CORE_INVALID')
-            if not scalar(text, maximum=MAX_STRING_BYTES):
-                reject('READ_CORE_INVALID')
-            return text
 
         if major == 4:
             length = read_uint(info)

@@ -42,12 +42,9 @@ def uint(value):
 
 def copy_json(value):
     seen = set()
-    count = 0
 
     def copy(x, depth):
-        nonlocal count
-        count += 1
-        if depth > 64 or count > 100000:
+        if depth > 64:
             reject('READ_INPUT_INVALID')
         if x is None or type(x) is bool:
             return x
@@ -79,117 +76,107 @@ def copy_json(value):
     return copy(value, 0)
 
 
-def parse_json(value):
+def _parse_json_number(token):
     try:
-        text = value.decode('utf-8-sig') if type(value) in (bytes, bytearray) else value
-    except UnicodeDecodeError:
-        reject('READ_CORE_INVALID')
-    if type(text) is not str:
+        result = float(token)
+    except (ValueError, OverflowError):
         reject('READ_INPUT_INVALID')
-    at, count = 0, 0
+    if not math.isfinite(result):
+        reject('READ_INPUT_INVALID')
+    return result
 
-    def whitespace():
-        nonlocal at
-        while at < len(text) and text[at] in ' \t\n\r':
-            at += 1
 
-    def string():
-        nonlocal at
-        start = at
-        at += 1
-        while True:
-            if at >= len(text):
-                reject('READ_INPUT_INVALID')
-            char = text[at]
-            at += 1
-            if char == '"':
-                break
-            if char == '\\':
-                at += 1
-            elif ord(char) < 32:
-                reject('READ_INPUT_INVALID')
+def _parse_json_constant(_token):
+    reject('READ_INPUT_INVALID')
+
+
+def _parse_json_object_pairs(pairs):
+    result = {}
+    for key, val in pairs:
+        if key in result:
+            reject('READ_INPUT_INVALID')
+        result[key] = val
+    return result
+
+
+def parse_json(value):
+    if type(value) in (bytes, bytearray):
+        if len(value) > 8 * 1024 * 1024:
+            reject('READ_INPUT_INVALID')
         try:
-            result = json.loads(text[start:at])
-        except ValueError:
+            text = value.decode('utf-8-sig')
+        except UnicodeDecodeError:
             reject('READ_CORE_INVALID')
-        if not scalar(result):
+        text_utf8_len = len(value)
+    elif type(value) is str:
+        try:
+            text_utf8_len = len(value.encode('utf-8'))
+        except UnicodeEncodeError:
             reject('READ_INPUT_INVALID')
-        return result
-
-    def parse(depth):
-        nonlocal at, count
-        count += 1
-        if depth > 64 or count > 100000:
+        if text_utf8_len > 8 * 1024 * 1024:
             reject('READ_INPUT_INVALID')
-        whitespace()
-        char = text[at] if at < len(text) else ''
-        if char == '"':
-            return string()
-        if char == '{':
-            at += 1
-            whitespace()
-            result = {}
-            if at < len(text) and text[at] == '}':
-                at += 1
-                return result
-            while True:
-                whitespace()
-                if at >= len(text) or text[at] != '"':
-                    reject('READ_INPUT_INVALID')
-                key = string()
-                if key in result:
-                    reject('READ_INPUT_INVALID')
-                whitespace()
-                if at >= len(text) or text[at] != ':':
-                    reject('READ_INPUT_INVALID')
-                at += 1
-                result[key] = parse(depth + 1)
-                whitespace()
-                if at >= len(text):
-                    reject('READ_INPUT_INVALID')
-                end = text[at]
-                at += 1
-                if end == '}':
-                    return result
-                if end != ',':
-                    reject('READ_INPUT_INVALID')
-        if char == '[':
-            at += 1
-            whitespace()
-            result = []
-            if at < len(text) and text[at] == ']':
-                at += 1
-                return result
-            while True:
-                if len(result) >= 10000:
-                    reject('READ_INPUT_INVALID')
-                result.append(parse(depth + 1))
-                whitespace()
-                if at >= len(text):
-                    reject('READ_INPUT_INVALID')
-                end = text[at]
-                at += 1
-                if end == ']':
-                    return result
-                if end != ',':
-                    reject('READ_INPUT_INVALID')
-        for token, result in [('true', True), ('false', False), ('null', None)]:
-            if text.startswith(token, at):
-                at += len(token)
-                return result
-        token = re.match(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?', text[at:])
-        if token is None:
-            reject('READ_INPUT_INVALID')
-        at += len(token[0])
-        result = float(token[0])
-        if not math.isfinite(result):
-            reject('READ_INPUT_INVALID')
-        return result
-
-    result = parse(0)
-    whitespace()
-    if at != len(text):
+        text = value
+    else:
         reject('READ_INPUT_INVALID')
+
+    try:
+        result = json.loads(
+            text,
+            object_pairs_hook=_parse_json_object_pairs,
+            parse_float=_parse_json_number,
+            parse_int=_parse_json_number,
+            parse_constant=_parse_json_constant,
+        )
+    except json.JSONDecodeError as exc:
+        if 'escape' in exc.msg.lower():
+            reject('READ_CORE_INVALID')
+        reject('READ_INPUT_INVALID')
+    except (ValueError, RecursionError):
+        reject('READ_INPUT_INVALID')
+
+    # Raw UTF-8 input cannot contain lone surrogates unless decoded from \uXXXX escapes,
+    # and no decoded string can exceed 1 MiB when the entire UTF-8 document is <= 1 MiB.
+    need_str_check = text_utf8_len > 1048576 or ('\\u' in text)
+    root_type = type(result)
+    if root_type is str:
+        if need_str_check and not scalar(result):
+            reject('READ_INPUT_INVALID')
+        return result
+    if root_type not in (list, dict):
+        return result
+
+    stack = [(result, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > 64:
+            reject('READ_INPUT_INVALID')
+        if type(node) is list:
+            nlen = len(node)
+            if nlen > 10000:
+                reject('READ_INPUT_INVALID')
+            if nlen:
+                next_depth = depth + 1
+                if next_depth > 64:
+                    reject('READ_INPUT_INVALID')
+                for item in node:
+                    it = type(item)
+                    if it is list or it is dict:
+                        stack.append((item, next_depth))
+                    elif need_str_check and it is str and not scalar(item):
+                        reject('READ_INPUT_INVALID')
+        else:
+            if node:
+                next_depth = depth + 1
+                if next_depth > 64:
+                    reject('READ_INPUT_INVALID')
+                for k, v in node.items():
+                    if need_str_check and not scalar(k):
+                        reject('READ_INPUT_INVALID')
+                    vt = type(v)
+                    if vt is list or vt is dict:
+                        stack.append((v, next_depth))
+                    elif need_str_check and vt is str and not scalar(v):
+                        reject('READ_INPUT_INVALID')
     return result
 
 
