@@ -339,10 +339,15 @@ def _decode_representation_metadata(stored):
     if type(raw_rels) is not list or any(type(r) is not dict for r in raw_rels):
         _fail('READ_CORE_INVALID', 'Invalid representation_metadata.relationships', stage='metadata')
     for rel in raw_rels:
+        if not _is_nonempty_str(rel.get('id')):
+            _fail('READ_CORE_INVALID', 'Invalid relationship id', stage='metadata')
         if 'participants' in rel:
             ps = rel['participants']
             if type(ps) is not list or any(type(p) is not dict for p in ps):
                 _fail('READ_CORE_INVALID', 'Invalid relationship participants', stage='metadata')
+            for p in ps:
+                if not _is_nonempty_str(p.get('judgment_ref')):
+                    _fail('READ_CORE_INVALID', 'Invalid relationship participant judgment_ref', stage='metadata')
 
     if 'tuple' in stored and stored['tuple'] is not None and type(stored['tuple']) is not dict:
         _fail('READ_CORE_INVALID', 'Invalid representation_metadata.tuple', stage='metadata')
@@ -1724,9 +1729,14 @@ def read_selection(path, judgment_ids):
         ps = rel.get('participants', [])
         if type(ps) is not list:
             continue
-        participants = [p.get('judgment_ref') for p in ps if type(p) is dict]
+        participants = [
+            p.get('judgment_ref')
+            for p in ps
+            if type(p) is dict and _is_nonempty_str(p.get('judgment_ref'))
+        ]
         if any(p in closure_jids for p in participants):
-            rnid = rel_nodes_by_rel_id.get(rel.get('id'))
+            rel_id = rel.get('id')
+            rnid = rel_nodes_by_rel_id.get(rel_id) if _is_nonempty_str(rel_id) else None
             if rnid:
                 closure_node_ids.add(rnid)
 
@@ -1751,7 +1761,11 @@ def read_selection(path, judgment_ids):
         and type(n.get('value')) is dict
         and _is_nonempty_str(n['value'].get('id'))
     }
-    closure_rels = [copy.deepcopy(r) for r in relationships if type(r) is dict and r.get('id') in rel_ids_in_closure]
+    closure_rels = [
+        copy.deepcopy(r)
+        for r in relationships
+        if type(r) is dict and _is_nonempty_str(r.get('id')) and r.get('id') in rel_ids_in_closure
+    ]
     closure_refs = [
         copy.deepcopy(r)
         for r in meta.get('references', [])
