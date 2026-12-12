@@ -6,9 +6,14 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
+
+_SDK_ROOT = str(Path(__file__).resolve().parents[1])
+if _SDK_ROOT not in sys.path:
+    sys.path.insert(0, _SDK_ROOT)
 
 from kdna import (
     KdnaError,
@@ -18,7 +23,9 @@ from kdna import (
     read_selection,
 )
 from kdna._cbor import decode_cbor
-from kdna.core._values import jcs
+from kdna._sections import SUPPORTED_LOADER_VERSION, SUPPORTED_LOADER_VERSION_STR
+from kdna.core._digests import content_tree as _content_tree, digest as _sha256_digest, word as _word
+from kdna.core._values import Rejection, jcs, parse_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NATIVE_TEAM_UPDATE_110 = REPO_ROOT / 'examples' / 'native-team-update' / 'team-update-1.1.0.kdna'
@@ -597,7 +604,7 @@ def _build_synthetic_06_container(judgment_count=6, tier1=True, min_frame_compre
         'created_at': '2026-12-12T00:00:00Z',
         'updated_at': '2026-12-12T00:00:00Z',
         'compatibility': {
-            'min_loader_version': '0.37.16',
+            'min_loader_version': '0.37.17' if tier1 else '0.37.16',
             'profile': 'kdna.payload.judgment',
             'profile_version': '0.5.1',
         },
@@ -655,7 +662,8 @@ class Container06AndRFC0024Tests(unittest.TestCase):
 
         sel = read_selection(NATIVE_TEAM_UPDATE_110, ['update:order'])
         self.assertEqual(sel['selected_judgment_ids'], ['update:order'])
-        self.assertEqual(sel['brake_judgment_ids'], ['update:rationale'])
+        self.assertEqual(sel['brake_judgment_ids'], [])
+        self.assertEqual(len(sel['closure']), 9)
         self.assertNotIn('topic:update:evidence', sel['loaded_sections'])
 
         info100 = inspect_asset(NATIVE_TEAM_UPDATE_100)
@@ -689,7 +697,11 @@ class Container06AndRFC0024Tests(unittest.TestCase):
         cat = read_catalog(tier1_path)
         self.assertEqual(cat['judgment_count'], 40)
         self.assertEqual(cat['judgments'][0]['topic_id'], 'sec:core')
-        self.assertEqual(cat['judgments'][0]['answer_kind'], 'determination')
+        self.assertIsNone(cat['judgments'][0]['answer_kind'])
+
+        cat_full = read_catalog(tier1_path, include_details=True)
+        self.assertEqual(cat_full['judgment_count'], 40)
+        self.assertEqual(cat_full['judgments'][0]['answer_kind'], 'determination')
 
         # Transitive closure: j:0 -> support j:1 -> qualify j:2 -> conflict j:3 (complement j:4 excluded!)
         sel = read_selection(tier1_path, ['j:0'])
@@ -1166,6 +1178,424 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         sel = read_selection(legacy_path, [cat['judgments'][0]['id']])
         self.assertEqual(sel['selected_judgment_ids'], ['j:0'])
         self.assertEqual(sel['brake_judgment_ids'], [])
+
+    def test_p01_cross_language_loader_version_parity(self):
+        node = shutil.which('node')
+        loader_compat = REPO_ROOT / 'packages' / 'kdna-core' / 'src' / 'loader-compatibility.js'
+        if not node or not loader_compat.is_file():
+            self.skipTest('Node or @aikdna/kdna-core loader-compatibility.js not available')
+        proc = subprocess.run(
+            [
+                node,
+                '-e',
+                (
+                    "const m = require('./packages/kdna-core/src/loader-compatibility.js');"
+                    "console.log(JSON.stringify({"
+                    "tier1Min: m.RFC0024_TIER1_MIN_LOADER_VERSION,"
+                    "supported: m.SUPPORTED_LOADER_VERSION"
+                    "}));"
+                ),
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        js_versions = json.loads(proc.stdout.strip())
+        js_tier1_tuple = tuple(int(p) for p in js_versions['tier1Min'].split('.'))
+        js_supported_tuple = tuple(int(p) for p in js_versions['supported'].split('.'))
+        self.assertLessEqual(js_tier1_tuple, SUPPORTED_LOADER_VERSION)
+        self.assertEqual(js_versions['supported'], SUPPORTED_LOADER_VERSION_STR)
+        self.assertEqual(js_supported_tuple, SUPPORTED_LOADER_VERSION)
+
+        # Python accepts 0.37.17 Tier-1 containers and rejects 0.37.18 / 0.38.0 / 99.0.0
+        tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)
+        ok_path = self._write_asset('p01-ok.kdna', tier1_bytes)
+        info = inspect_asset(ok_path)
+        self.assertEqual(info['min_loader_version'], '0.37.17')
+        for future_ver in ('0.37.18', '0.38.0', '99.0.0'):
+            specs = _unpack_zip_specs(tier1_bytes)
+            k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+            m = json.loads(specs[k_idx][3].decode('utf-8'))
+            m['compatibility']['min_loader_version'] = future_ver
+            raw_j = json.dumps(m).encode('utf-8')
+            specs[k_idx][1], specs[k_idx][2], specs[k_idx][3] = 0, raw_j, raw_j
+            with self.assertRaises(KdnaError) as ctx:
+                inspect_asset(self._write_asset(f'p01-{future_ver}.kdna', _build_zip(specs)))
+            self.assertEqual(ctx.exception.code, 'LOADER_VERSION_UNSUPPORTED')
+
+    def test_p11_malformed_06_kdna_json_strict_fail_closed(self):
+        tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)
+
+        def mutate_and_expect_kdna_error(label, mutator):
+            specs = _unpack_zip_specs(tier1_bytes)
+            k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+            m = json.loads(specs[k_idx][3].decode('utf-8'))
+            mutator(m)
+            raw_j = json.dumps(m).encode('utf-8')
+            specs[k_idx][1], specs[k_idx][2], specs[k_idx][3] = 0, raw_j, raw_j
+            p = self._write_asset(f'malformed-{label}.kdna', _build_zip(specs))
+            for fn in (inspect_asset, read_overview, read_catalog):
+                with self.subTest(case=label, fn=fn.__name__):
+                    with self.assertRaises(KdnaError) as ctx:
+                        fn(p)
+                    self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+
+        mutate_and_expect_kdna_error('refs-int', lambda m: m['representation_metadata'].__setitem__('references', 123))
+        mutate_and_expect_kdna_error('asset-null', lambda m: m['representation_metadata'].__setitem__('asset', None))
+        mutate_and_expect_kdna_error(
+            'catalog-unhashable',
+            lambda m: m['representation_metadata'].__setitem__('catalog', [{'judgment_id': ['unhashable'], 'node_ref': 'n:1'}]),
+        )
+        mutate_and_expect_kdna_error('refs-non-dict-row', lambda m: m['representation_metadata'].__setitem__('references', [123]))
+        mutate_and_expect_kdna_error('closures-non-list', lambda m: m['representation_metadata'].__setitem__('mandatory_closures', 'bad'))
+        mutate_and_expect_kdna_error(
+            'closures-bad-node-indices',
+            lambda m: m['representation_metadata']['mandatory_closures'][0].__setitem__('node_indices', 42),
+        )
+        mutate_and_expect_kdna_error('tables-non-dict-row', lambda m: m['payload'].__setitem__('tables', ['not-a-dict']))
+        mutate_and_expect_kdna_error('asset-index-bad', lambda m: m['representation_metadata'].__setitem__('asset_index', 99))
+        mutate_and_expect_kdna_error('asset-closure-bad', lambda m: m['representation_metadata'].__setitem__('asset_closure', {}))
+        mutate_and_expect_kdna_error('relationships-bad', lambda m: m['representation_metadata'].__setitem__('relationships', [1]))
+
+    def test_p12_optional_dependency_not_promoted_to_brake(self):
+        # 1. Self-contained synthetic 0.6.0 fixture with an optional (required: false) dependency
+        #    whose result_contract node lives in topic:j:1 and is included in j:0's mandatory_closures.
+        base_bytes, _, _ = _build_synthetic_06_container(judgment_count=2, tier1=False)
+        specs = _unpack_zip_specs(base_bytes)
+        k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+        m = json.loads(specs[k_idx][3].decode('utf-8'))
+
+        # Decode existing frames from pack-0
+        p0_spec = next(s for s in specs if s[0] == 'sections/pack-0.kdnab')
+        p0_bytes = p0_spec[3]
+        tbl_sec_row = m['payload']['tables'][0]
+        sec_rows = decode_cbor(p0_bytes[tbl_sec_row['offset_bytes']:tbl_sec_row['offset_bytes'] + tbl_sec_row['length_bytes']])
+        sec_by_id = {r['section_id']: r for r in sec_rows}
+
+        def read_raw_frame(sid):
+            r = sec_by_id[sid]
+            ps = next(s for s in specs if s[0] == r['member'])
+            return decode_cbor(ps[3][r['offset_bytes']:r['offset_bytes'] + r['length_bytes']])
+
+        t0_frame = read_raw_frame('topic:j:0')
+        t1_frame = read_raw_frame('topic:j:1')
+        vol_frame = read_raw_frame('volume:0')
+
+        aux_rc_id = 'result_contract:aux-j1-contract'
+        aux_rc_node = {
+            'id': aux_rc_id,
+            'role': 'result_contract',
+            'owner_judgment_id': 'j:1',
+            'target': {'kind': 'result_contract', 'id': 'rc:j:1'},
+            'owner': {'kind': 'judgment', 'id': 'j:1'},
+            'value': {'id': 'rc:j:1', 'statement': 'Optional contract from j:1'},
+        }
+        aux_extra_id = 'result:aux-j1-unrelated'
+        aux_extra_node = {
+            'id': aux_extra_id,
+            'role': 'result',
+            'owner_judgment_id': 'j:1',
+            'target': {'kind': 'result', 'id': 'res:j:1'},
+            'owner': {'kind': 'judgment', 'id': 'j:1'},
+            'value': {'id': 'res:j:1', 'statement': 'Unrelated result inside topic:j:1'},
+        }
+        dep_id = 'dependency:opt-j0-j1'
+        dep_node = {
+            'id': dep_id,
+            'role': 'dependency',
+            'owner_judgment_id': None,
+            'target': {'kind': 'dependency', 'id': 'dep:opt'},
+            'owner': {'kind': 'asset', 'id': 'uid:py-synth-06'},
+            'value': {
+                'id': 'dep:opt',
+                'producer': {'kind': 'judgment_result', 'judgment_ref': 'j:1', 'result_contract_ref': 'rc:j:1'},
+                'consumer_judgment_ref': 'j:0',
+                'required': False,
+            },
+        }
+        t1_frame['records'].extend([aux_rc_node, aux_extra_node])
+        vol_frame['records'].append(dep_node)
+        vol_frame['records'].sort(key=lambda n: n['id'].encode('utf-8'))
+
+        meta = m['representation_metadata']
+        meta['node_order'].extend([aux_rc_id, aux_extra_id, dep_id])
+        aux_rc_idx = meta['node_order'].index(aux_rc_id)
+        # j:0 mandatory_closure includes j:1's result_contract ONLY (not j:1 judgment!)
+        meta['mandatory_closures'][0]['node_indices'].append(aux_rc_idx)
+
+        ordered_frames = [
+            ('xref:0:0', 'xref', {'section_id': 'xref:0:0', 'kind': 'xref', 'scope_dictionary': [], 'records': []}),
+            ('topic:j:0', 'topic', t0_frame),
+            ('xref:1:0', 'xref', {'section_id': 'xref:1:0', 'kind': 'xref', 'scope_dictionary': [], 'records': []}),
+            ('topic:j:1', 'topic', t1_frame),
+            ('xref:2:0', 'xref', {'section_id': 'xref:2:0', 'kind': 'xref', 'scope_dictionary': [], 'records': []}),
+            ('volume:0', 'volume', vol_frame),
+        ]
+        new_sec_rows = []
+        chunks = []
+        pack_offsets = {}
+        for ordinal, (sid, kind, obj) in enumerate(ordered_frames):
+            raw = _encode_cbor(obj)
+            member = f'sections/pack-{ordinal // 8}.kdnab'
+            off = pack_offsets.get(member, 0)
+            pack_offsets[member] = off + len(raw)
+            row = {
+                'section_id': sid,
+                'kind': kind,
+                'member': member,
+                'offset_bytes': off,
+                'length_bytes': len(raw),
+                'pack_ordinal': ordinal,
+                'digest': _sha256_digest(raw),
+            }
+            if kind == 'xref':
+                row['entry_count'] = 0
+            new_sec_rows.append(row)
+            chunks.append((member, raw))
+
+        sec_by_id_new = {r['section_id']: r for r in new_sec_rows}
+        ns_rows = sorted(
+            [
+                {'node_ref': n['id'], 'section_id': 'topic:j:0'} for n in t0_frame['records']
+            ]
+            + [{'node_ref': n['id'], 'section_id': 'topic:j:1'} for n in t1_frame['records']]
+            + [{'node_ref': n['id'], 'section_id': 'volume:0'} for n in vol_frame['records']],
+            key=lambda r: r['node_ref'].encode('utf-8'),
+        )
+        topic_rows = sorted(
+            [
+                {
+                    'judgment_id': jid,
+                    'section_id': f'topic:{jid}',
+                    'member': sec_by_id_new[f'topic:{jid}']['member'],
+                    'offset_bytes': sec_by_id_new[f'topic:{jid}']['offset_bytes'],
+                    'length_bytes': sec_by_id_new[f'topic:{jid}']['length_bytes'],
+                    'pack_ordinal': sec_by_id_new[f'topic:{jid}']['pack_ordinal'],
+                    'digest': sec_by_id_new[f'topic:{jid}']['digest'],
+                }
+                for jid in ('j:0', 'j:1')
+            ],
+            key=lambda r: r['judgment_id'].encode('utf-8'),
+        )
+        sec_sorted = sorted(new_sec_rows, key=lambda r: r['section_id'].encode('utf-8'))
+        table_rows = []
+        base_ord = len(ordered_frames)
+        for t_idx, (t_name, key_f, items) in enumerate([
+            ('sections', 'section_id', sec_sorted),
+            ('topics', 'judgment_id', topic_rows),
+            ('node_sections', 'node_ref', ns_rows),
+        ]):
+            raw = _encode_cbor(items)
+            ordinal = base_ord + t_idx
+            member = f'sections/pack-{ordinal // 8}.kdnab'
+            off = pack_offsets.get(member, 0)
+            pack_offsets[member] = off + len(raw)
+            table_rows.append({
+                'table': t_name,
+                'part': 0,
+                'section_id': f'table:{t_name}:0',
+                'member': member,
+                'offset_bytes': off,
+                'length_bytes': len(raw),
+                'rows': len(items),
+                'first_key': items[0][key_f],
+                'last_key': items[-1][key_f],
+                'pack_ordinal': ordinal,
+                'digest': _sha256_digest(raw),
+            })
+            chunks.append((member, raw))
+        packs_map = {}
+        for member, raw in chunks:
+            packs_map.setdefault(member, []).append(raw)
+        m['payload']['tables'] = table_rows
+        manifest_bytes = json.dumps(m, separators=(',', ':')).encode('utf-8')
+        opt_bytes = _build_zip([
+            ('mimetype', 0, b'application/vnd.kdna.asset'),
+            ('kdna.json', 0, manifest_bytes),
+            *[(name, 0, b''.join(parts)) for name, parts in sorted(packs_map.items())],
+        ])
+        opt_path = self._write_asset('opt-dep.kdna', opt_bytes)
+        sel = read_selection(opt_path, ['j:0'])
+        self.assertEqual(sel['selected_judgment_ids'], ['j:0'])
+        self.assertEqual(sel['brake_judgment_ids'], [])
+        self.assertEqual(sel['closure_judgment_ids'], ['j:0'])
+        closure_ids = {n['id'] for n in sel['closure']}
+        self.assertIn(aux_rc_id, closure_ids)
+        self.assertNotIn(aux_extra_id, closure_ids)
+        self.assertEqual([n['value']['id'] for n in sel['closure'] if n['role'] == 'judgment'], ['j:0'])
+
+        # 2. Real public fixture in sibling kdna-assets checkout (when present)
+        real_fixture = REPO_ROOT.parent / 'kdna-assets' / 'tests' / 'current-fixtures' / 'native-0.6' / 'asset.kdna'
+        if real_fixture.is_file():
+            real_sel = read_selection(real_fixture, ['update:order'])
+            self.assertEqual(real_sel['selected_judgment_ids'], ['update:order'])
+            self.assertEqual(real_sel['brake_judgment_ids'], [])
+            self.assertEqual(len(real_sel['closure']), 7)
+            self.assertEqual(
+                [n['value']['id'] for n in real_sel['closure'] if n['role'] == 'judgment'],
+                ['update:order'],
+            )
+
+    def test_p14_06_checksums_and_content_digest_verification(self):
+        tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=4, tier1=True)
+        specs = _unpack_zip_specs(tier1_bytes)
+        entries_map = {s[0]: s[3] for s in specs}
+
+        # Stamp valid manifest.content_digest and valid ChecksumsDocument06
+        k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+        m = json.loads(specs[k_idx][3].decode('utf-8'))
+        m['content_digest'] = _sha256_digest(_content_tree(entries_map))
+        new_manifest_bytes = json.dumps(m, separators=(',', ':')).encode('utf-8')
+        specs[k_idx][1] = 8
+        specs[k_idx][2] = _deflate_raw(new_manifest_bytes)
+        specs[k_idx][3] = new_manifest_bytes
+        entries_map['kdna.json'] = new_manifest_bytes
+
+        covered = sorted(
+            ['kdna.json', *[n for n in entries_map if n.startswith('sections/')]],
+            key=lambda s: s.encode('utf-8'),
+        )
+        hasher = hashlib.sha256()
+        hasher.update(b'KDNA-RUNTIME-ENTRY-SET\x000.3.0-candidate\x00')
+        hasher.update(_word(len(covered), 4))
+        cs_entries = []
+        for name in covered:
+            eb = entries_map[name]
+            cs_entries.append({'name': name, 'bytes': len(eb), 'digest': _sha256_digest(eb)})
+            nb = name.encode('utf-8')
+            hasher.update(_word(len(nb), 4))
+            hasher.update(nb)
+            hasher.update(_word(len(eb), 8))
+            hasher.update(eb)
+        cs_doc = {
+            'profile': 'kdna.checksums.document/2',
+            'profile_version': '2.0.0-candidate',
+            'algorithm': 'sha256',
+            'digest_profile': 'kdna.digest-basis.runtime-entry-set',
+            'digest_profile_version': '0.3.0-candidate',
+            'covered_entries': covered,
+            'entries': cs_entries,
+            'entry_set_digest': 'sha256:' + hasher.hexdigest(),
+        }
+        cs_bytes = jcs(cs_doc).encode('utf-8')
+        valid_specs = [*specs, ['checksums.json', 8, _deflate_raw(cs_bytes), cs_bytes, 0o100644]]
+        ok_path = self._write_asset('p14-valid.kdna', _build_zip(valid_specs))
+        info = inspect_asset(ok_path)
+        self.assertTrue(info['has_checksums'])
+
+        # 1. Tampered checksums.json entry digest -> SECTION_CHECKSUMS_INVALID
+        bad_cs = json.loads(cs_bytes.decode('utf-8'))
+        bad_cs['entries'][0]['digest'] = 'sha256:' + '0' * 64
+        bad_cs_bytes = json.dumps(bad_cs).encode('utf-8')
+        tampered_specs = [*specs, ['checksums.json', 0, bad_cs_bytes, bad_cs_bytes, 0o100644]]
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('p14-bad-cs-entry.kdna', _build_zip(tampered_specs)))
+        self.assertEqual(ctx.exception.code, 'SECTION_CHECKSUMS_INVALID')
+
+        # 2. Tampered checksums.json entry_set_digest -> SECTION_CHECKSUMS_INVALID
+        bad_cs2 = json.loads(cs_bytes.decode('utf-8'))
+        bad_cs2['entry_set_digest'] = 'sha256:' + 'f' * 64
+        bad_cs2_bytes = json.dumps(bad_cs2).encode('utf-8')
+        tampered_specs2 = [*specs, ['checksums.json', 0, bad_cs2_bytes, bad_cs2_bytes, 0o100644]]
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('p14-bad-cs-set.kdna', _build_zip(tampered_specs2)))
+        self.assertEqual(ctx.exception.code, 'SECTION_CHECKSUMS_INVALID')
+
+        # 3. Corrupt checksums.json profile -> SECTION_CHECKSUMS_INVALID
+        corrupt_cs = b'{"profile":"corrupt","entry_set_digest":"sha256:' + b'0' * 64 + b'"}'
+        tampered_specs3 = [*specs, ['checksums.json', 0, corrupt_cs, corrupt_cs, 0o100644]]
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('p14-corrupt-cs.kdna', _build_zip(tampered_specs3)))
+        self.assertEqual(ctx.exception.code, 'SECTION_CHECKSUMS_INVALID')
+
+        # 4. Tampered manifest.content_digest -> READ_CORE_INVALID
+        bad_m = dict(m)
+        bad_m['content_digest'] = 'sha256:' + 'e' * 64
+        bad_m_bytes = json.dumps(bad_m, separators=(',', ':')).encode('utf-8')
+        bad_c_specs = [list(s) for s in specs]
+        bad_c_specs[k_idx][1], bad_c_specs[k_idx][2], bad_c_specs[k_idx][3] = 0, bad_m_bytes, bad_m_bytes
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('p14-bad-content-digest.kdna', _build_zip(bad_c_specs)))
+        self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+
+    def test_p13_parse_json_no_100k_cap_and_strict_checks(self):
+        # > 100,000 total nodes (nested 25x5000 = 125,000 numbers) parses cleanly and fast
+        big_payload = json.dumps([[i for i in range(5000)] for _ in range(25)]).encode('utf-8')
+        parsed = parse_json(big_payload)
+        self.assertEqual(len(parsed), 25)
+        self.assertEqual(len(parsed[0]), 5000)
+
+        for bad_json in (
+            b'{"a":1,"a":2}',          # duplicate key
+            b'{"a":NaN}',              # NaN
+            b'{"a":Infinity}',         # Infinity
+            b'{"a":1e400}',            # overflow float
+            b'[' * 66 + b']' * 66,     # depth > 64
+            b'"\\uD800"',              # lone surrogate
+            b'{} trailing',            # trailing tokens
+        ):
+            with self.subTest(bad=bad_json[:24]):
+                with self.assertRaises(Rejection):
+                    parse_json(bad_json)
+
+    def test_p2_cbor_limits_invariants_fifo_and_toml_fallback(self):
+        # 1. _cbor.py: safe integer bound (> 2**53 - 1) and aggregate item cap
+        with self.assertRaises(Rejection):
+            decode_cbor(b'\x1b' + (1 << 53).to_bytes(8, 'big'))  # 9007199254740992 > MAX_SAFE_INT
+        with self.assertRaises(Rejection):
+            decode_cbor(b'\x3b' + (1 << 53).to_bytes(8, 'big'))  # -9007199254740993 < -MAX_SAFE_INT
+        # Aggregate item bomb: 26 arrays of 10,000 1-byte ints = 260,000+ items > 250,000 cap
+        inner_10k = b'\x99' + (10000).to_bytes(2, 'big') + b'\x00' * 10000
+        bomb_260k = b'\x98\x1a' + inner_10k * 26
+        with self.assertRaises(Rejection):
+            decode_cbor(bomb_260k)
+        # Oversized bytearray rejected before copy
+        with self.assertRaises(Rejection):
+            decode_cbor(bytearray(32), max_bytes=16)
+
+        # 2. CLOSURE_BINDING mismatch rejected
+        tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)
+        specs = _unpack_zip_specs(tier1_bytes)
+        k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+        m = json.loads(specs[k_idx][3].decode('utf-8'))
+        m['representation_metadata']['mandatory_closures'][0]['selection']['asset_version'] = '9.9.9'
+        raw_j = json.dumps(m).encode('utf-8')
+        specs[k_idx][1], specs[k_idx][2], specs[k_idx][3] = 0, raw_j, raw_j
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('p2-bad-closure-binding.kdna', _build_zip(specs)))
+        self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+
+        # 3. FIFO path does not hang and fails closed with READ_CORE_INVALID
+        if hasattr(os, 'mkfifo'):
+            fifo_path = self.tmp / 'named.fifo'
+            os.mkfifo(fifo_path)
+            with self.assertRaises(KdnaError) as ctx:
+                inspect_asset(fifo_path)
+            self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+
+        # 4. build_support/backend.py Python 3.10 TOML fallback handles inline comments & multi-line arrays
+        backend_path = Path(__file__).resolve().parents[1] / 'build_support' / 'backend.py'
+        if backend_path.is_file():
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('kdna_build_backend_test', backend_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            sample_toml = (
+                '[project]\n'
+                'name = "aikdna"  # inline comment with # hash\n'
+                'version = "0.9.0" # version comment\n'
+                'description = "Pure-Python # not a comment"\n'
+                'keywords = [\n'
+                '  "kdna", # first\n'
+                '  "judgment",\n'
+                ']\n'
+            )
+            parsed = mod._parse_project_metadata_fallback(sample_toml)
+            self.assertEqual(parsed['name'], 'aikdna')
+            self.assertEqual(parsed['version'], '0.9.0')
+            self.assertEqual(parsed['description'], 'Pure-Python # not a comment')
+            self.assertEqual(parsed['keywords'], ['kdna', 'judgment'])
 
     def test_stdlib_wheel_and_sdist_build_cleanly(self):
         builder = Path(__file__).resolve().parents[1] / 'scripts' / 'build-source-distribution.py'

@@ -77,7 +77,8 @@ function produce(entries,manifest,observations,metadata,captureId,requestDigest,
  if(options.checksums==='document_2'){const doc=require('./section-checksums.js').documentFor(working,observations);C.validate('ChecksumsDocument06',doc);working['checksums.json']=Buffer.from(C.strict.canonicalJson(doc),'utf8');C.need(working['checksums.json'].length<=1048576,'SECTION_CHECKSUMS_INVALID');}
  working['signature.kdsig']=original.signEntries(working,seed);
  const members=metadata.map(row=>({name:row.name,mode:row.mode,bytes:working[row.name]}));for(const name of ['checksums.json','signature.kdsig'])if(Object.hasOwn(working,name)&&!Object.hasOwn(entries,name))members.push({name,mode:0o100644,bytes:working[name]});
- const bytes=encodeStored(members),output=parseSectionContainer(bytes,inflateRawStrict);
+ const hasDeflatedSource=metadata.some(row=>row.method===8&&!row.name.startsWith('sections/'))||manifest?.payload?.encoding==='strict-cbor-frames-compressed/1';
+ const bytes=encodeStored(members,hasDeflatedSource?{compression:'rfc0024-tier0'}:{}),output=parseSectionContainer(bytes,inflateRawStrict);
  for(const [name,value]of Object.entries(entries))if(name!=='signature.kdsig'&&!(name==='checksums.json'&&options.checksums==='document_2'))C.need(Buffer.from(output[name]).equals(Buffer.from(value)),'SECTION_PRODUCER_MEMBER_CHANGED');
  C.need(Object.keys(output).length===Object.keys(working).length,'SECTION_PRODUCER_MEMBER_CHANGED');
  const observed=observeWhole(bytes,output,manifest,packNames);C.need(observed.C===observations.C&&observed.E.digest===observations.E.digest,'SECTION_PRODUCER_DIGEST_CHANGED');require('./section-checksums.js').verifyChecksums(output,observed,captureId,requestDigest);

@@ -19,23 +19,82 @@ except ModuleNotFoundError:  # Python 3.10 stdlib fallback
     tomllib = None
 
 
-def _read_project_metadata(pyproject_path):
-    text = pyproject_path.read_text(encoding='utf-8')
-    if tomllib is not None:
-        return tomllib.loads(text)['project']
+def _strip_toml_comment(line):
+    in_quote = None
+    escaped = False
+    for idx, ch in enumerate(line):
+        if in_quote:
+            if escaped:
+                escaped = False
+            elif ch == '\\' and in_quote == '"':
+                escaped = True
+            elif ch == in_quote:
+                in_quote = None
+        else:
+            if ch in ('"', "'"):
+                in_quote = ch
+            elif ch == '#':
+                return line[:idx]
+    return line
+
+
+def _bracket_balance(text):
+    balance = 0
+    in_quote = None
+    escaped = False
+    for ch in text:
+        if in_quote:
+            if escaped:
+                escaped = False
+            elif ch == '\\' and in_quote == '"':
+                escaped = True
+            elif ch == in_quote:
+                in_quote = None
+        else:
+            if ch in ('"', "'"):
+                in_quote = ch
+            elif ch == '[':
+                balance += 1
+            elif ch == ']':
+                balance -= 1
+    return balance
+
+
+def _parse_project_metadata_fallback(text):
     section = None
     project = {}
+    pending_key = None
+    pending_val = []
     for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith('#'):
+        line = _strip_toml_comment(raw_line).strip()
+        if not line:
+            continue
+        if pending_key is not None:
+            pending_val.append(line)
+            joined = ' '.join(pending_val)
+            if _bracket_balance(joined) <= 0:
+                project[pending_key] = ast.literal_eval(joined)
+                pending_key = None
+                pending_val = []
             continue
         if line.startswith('[') and line.endswith(']'):
             section = line[1:-1].strip()
             continue
         if section == 'project' and '=' in line:
             key, val = (part.strip() for part in line.split('=', 1))
-            project[key] = ast.literal_eval(val)
+            if _bracket_balance(val) > 0:
+                pending_key = key
+                pending_val = [val]
+            else:
+                project[key] = ast.literal_eval(val)
     return project
+
+
+def _read_project_metadata(pyproject_path):
+    text = pyproject_path.read_text(encoding='utf-8')
+    if tomllib is not None:
+        return tomllib.loads(text)['project']
+    return _parse_project_metadata_fallback(text)
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

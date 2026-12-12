@@ -2,7 +2,7 @@
 
 const { Encoder } = require('cbor-x/index-no-eval');
 const { deflateRaw } = require('pako/lib/deflate.js');
-const { KDNA_LOADER_VERSION, compareLoaderVersions } = require('../loader-compatibility.js');
+const { SUPPORTED_LOADER_VERSION, compareLoaderVersions } = require('../loader-compatibility.js');
 const C = require('./browser-native/section-common.js');
 const B = require('./browser-native/bytes.js');
 const D = require('./browser-native/digests.js');
@@ -426,9 +426,9 @@ function createSectionAssetBytes(input, options = {}) {
 
   if (
     compressionCfg.tier1 &&
-    compareLoaderVersions(manifest.compatibility.min_loader_version, KDNA_LOADER_VERSION) < 0
+    compareLoaderVersions(manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION) < 0
   ) {
-    manifest.compatibility.min_loader_version = KDNA_LOADER_VERSION;
+    manifest.compatibility.min_loader_version = SUPPORTED_LOADER_VERSION;
   }
 
   manifest.payload = {
@@ -519,10 +519,13 @@ function extractBytesInput(input, fnName) {
 function createSectionChecksumsBytes(input, options = {}) {
   const sourceBytes = extractBytesInput(input, 'createSectionChecksumsBytes');
   const source = verifyPublicSectionsBytes(sourceBytes, null);
+  const hasDeflatedSource =
+    source.metadata.some((row) => row.method === 8 && !row.name.startsWith('sections/')) ||
+    source.manifest.payload.encoding === 'strict-cbor-frames-compressed/1';
   const compressionCfg = normalizeCompressionOptionsBrowser(
     options && Object.keys(options).length > 0
       ? options
-      : source.manifest.payload.encoding === 'strict-cbor-frames-compressed/1'
+      : hasDeflatedSource
         ? { compression: 'rfc0024-tier0' }
         : {},
   );

@@ -7,6 +7,10 @@ import subprocess
 import sys
 import unittest
 
+_SDK_ROOT = str(Path(__file__).resolve().parents[1])
+if _SDK_ROOT not in sys.path:
+    sys.path.insert(0, _SDK_ROOT)
+
 from kdna import admit_bytes, admit_file, inspect_snapshot, plan_capability, version_tuple
 from kdna.core._values import jcs, number_text
 from kdna.read import admit_read_request, create_trusted_control_provider, project, read_snapshot

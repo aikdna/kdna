@@ -27,15 +27,59 @@ function fail(code, message) {
   throw new InspectError(code, message);
 }
 
-async function inflateRaw(bytes) {
+async function inflateRaw(bytes, maxBytes) {
   if (typeof DecompressionStream !== 'function') {
     fail(
       'KDNA_UNSUPPORTED_BROWSER',
       'This browser lacks DecompressionStream for deflated entries.',
     );
   }
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const cap =
+    Number.isInteger(maxBytes) && maxBytes >= 0
+      ? Math.min(maxBytes, LIMITS.maxEntryBytes)
+      : LIMITS.maxEntryBytes;
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  const reader = ds.readable.getReader();
+  const writePromise = (async () => {
+    try {
+      await writer.write(bytes);
+      await writer.close();
+    } catch {
+      // Aborted/cancelled by bounded reader on overflow or corrupt stream.
+    }
+  })();
+
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > cap) {
+        await reader.cancel('Entry exceeded declared or maximum decompressed byte bound');
+        await writer.abort().catch(() => {});
+        fail('KDNA_TOO_LARGE', `Deflated entry exceeded ${cap}-byte limit.`);
+      }
+      chunks.push(value);
+    }
+  } catch (err) {
+    if (err instanceof InspectError) throw err;
+    fail('KDNA_BAD_ZIP', 'Corrupt raw deflate stream.');
+  } finally {
+    reader.releaseLock();
+    await writePromise;
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 /** Parse a ZIP archive into [{name, method, size, data}] with strict bounds. */
@@ -108,7 +152,7 @@ export async function readZip(input) {
     const comp = buf.subarray(start, start + compSize);
     let data;
     if (method === 0) data = comp;
-    else if (method === 8) data = await inflateRaw(comp);
+    else if (method === 8) data = await inflateRaw(comp, Math.min(size, LIMITS.maxEntryBytes));
     else fail('KDNA_BAD_ZIP', `Unsupported compression method ${method} for ${name}.`);
     if (data.length !== size) fail('KDNA_BAD_ZIP', `Entry size mismatch for ${name}.`);
     entries.push({ name, method, size, data });

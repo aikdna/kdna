@@ -28,7 +28,8 @@ function produceChecksums(entries,manifest,observations,metadata,captureId,reque
  const doc=documentFor(entries,observations);C.validate('ChecksumsDocument06',doc);const documentBytes=Buffer.from(C.strict.canonicalJson(doc),'utf8');C.need(documentBytes.length<=1048576,'SECTION_CHECKSUMS_INVALID');
  const members=metadata.map(row=>({name:row.name,mode:row.mode,bytes:row.name==='checksums.json'?documentBytes:entries[row.name]}));
  if(!Object.hasOwn(entries,'checksums.json'))members.push({name:'checksums.json',mode:0o100644,bytes:documentBytes});
- const bytes=encodeStored(members),output=parseSectionContainer(bytes,inflateRawStrict);
+ const hasDeflatedSource=metadata.some(row=>row.method===8&&!row.name.startsWith('sections/'))||manifest?.payload?.encoding==='strict-cbor-frames-compressed/1';
+ const bytes=encodeStored(members,hasDeflatedSource?{compression:'rfc0024-tier0'}:{}),output=parseSectionContainer(bytes,inflateRawStrict);
  for(const [name,value]of Object.entries(entries))if(name!=='checksums.json')C.need(Buffer.from(output[name]).equals(Buffer.from(value)),'SECTION_PRODUCER_MEMBER_CHANGED');
  C.need(Object.keys(output).length===Object.keys(entries).length+(Object.hasOwn(entries,'checksums.json')?0:1),'SECTION_PRODUCER_MEMBER_CHANGED');
  const observed=observeWhole(bytes,output,manifest,packNames);C.need(observed.C===observations.C&&observed.E.digest===observations.E.digest,'SECTION_PRODUCER_DIGEST_CHANGED');

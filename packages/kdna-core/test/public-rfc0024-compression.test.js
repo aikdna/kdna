@@ -9,7 +9,12 @@ const { test } = require('node:test');
 const zlib = require('node:zlib');
 
 const F = require('../../../conformance/public-contract/test/bytes-fixtures.cjs');
-const { assessLoaderCompatibility } = require('../src/loader-compatibility.js');
+const {
+  RFC0024_TIER1_MIN_LOADER_VERSION,
+  SUPPORTED_LOADER_VERSION,
+  compareLoaderVersions,
+  assessLoaderCompatibility,
+} = require('../src/loader-compatibility.js');
 const {
   createSectionAssetBytes,
   createSectionChecksumsBytes,
@@ -23,6 +28,8 @@ const {
   admitSectionRequest,
   createSectionReadAuthority,
   admitSectionNode,
+  createSectionChecksumsNode,
+  createSectionSignatureNode,
   inspectWholeSectionSnapshot,
 } = require('../src/public-contract/sections-node.js');
 const {
@@ -408,10 +415,18 @@ test('cmp-case-03, cmp-case-05, cmp-case-06, cmp-case-08: 40-judgment whitepaper
     `Expected > 75% reduction on 40-judgment fixture, got ${reductionPct.toFixed(2)}%`,
   );
 
-  // Verify manifest metadata & min_loader_version
+  // Verify manifest metadata & min_loader_version (strictly > published 0.37.16)
   assert.equal(tier1Browser.manifest.format_version, '0.6.0');
   assert.equal(tier1Browser.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
-  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, coreVersion);
+  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+  assert.ok(
+    compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0,
+    'Tier-1 min_loader_version must be >= RFC0024_TIER1_MIN_LOADER_VERSION (0.37.17)',
+  );
+  assert.ok(
+    compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, '0.37.16') > 0,
+    'Tier-1 min_loader_version must exceed published 0.37.16 so old loaders reject with LOADER_VERSION_UNSUPPORTED',
+  );
 
   // Verify mixed frames (cmp-case-05: small/incompressible frame uses compression: 'none', larger frames use 'deflate-raw')
   const smallMixed = createSectionAssetBytes(makeWhitepaper40Input({ judgmentCount: 1 }), {
@@ -826,5 +841,159 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
       assert.equal(r.status, 'rejected');
       assert.ok(['SECTION_TYPED_SHAPE', 'READ_CORE_INVALID'].includes(r.reason), r.reason);
     }
+  }
+});
+
+test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 / 0.38.0 / 99.0.0', async () => {
+  assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
+  assert.ok(compareLoaderVersions(SUPPORTED_LOADER_VERSION, '0.37.17') >= 0);
+
+  const input = makeWhitepaper40Input({ judgmentCount: 4 });
+  const tier1Browser = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
+  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+
+  const createReq = admitNativeCreationRequest({
+    request_id: 'req:p01-tier1-node',
+    tuple: structuredClone(nativeTuple),
+    operation: 'create_public_asset',
+    timeout_ms: 30000,
+  });
+  assert.equal(createReq.status, 'admitted_request');
+  const tier1Node = await createSectionAssetNode(
+    makeWhitepaper40Input({ judgmentCount: 4 }),
+    createReq.request,
+    createNativeCreationAuthority(() => true),
+    { compression: 'rfc0024-tier1' },
+  );
+  assert.equal(tier1Node.status, 'produced');
+  const nodeZip = inspectZipHeaders(tier1Node.bytes);
+  const nodeManifest = JSON.parse(nodeZip.entries.find((e) => e.name === 'kdna.json').decoded.toString('utf8'));
+  assert.equal(nodeManifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+
+  // Admits min_loader_version === 0.37.17 cleanly across Node, Node-bytes, and Browser
+  for (const r of [
+    await admitNodeWhole(tier1Browser.bytes),
+    await admitNodeBytesWhole(tier1Browser.bytes),
+    await admitBrowserWhole(tier1Browser.bytes),
+  ]) {
+    assert.equal(r.status, 'accepted');
+  }
+
+  // Rejects 0.37.18, 0.38.0, 99.0.0 with LOADER_VERSION_UNSUPPORTED
+  const tier1Zip = inspectZipHeaders(tier1Browser.bytes);
+  for (const futureVersion of ['0.37.18', '0.38.0', '99.0.0']) {
+    const specs = tier1Zip.entries.map((e) => ({
+      name: e.name,
+      method: e.method,
+      rawData: Buffer.from(e.raw),
+      uncompressedData: Buffer.from(e.decoded),
+    }));
+    const kdnaIdx = specs.findIndex((s) => s.name === 'kdna.json');
+    const manifest = JSON.parse(specs[kdnaIdx].uncompressedData.toString('utf8'));
+    manifest.compatibility.min_loader_version = futureVersion;
+    const rawJson = Buffer.from(JSON.stringify(manifest), 'utf8');
+    specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: rawJson, uncompressedData: rawJson };
+    const bad = buildCustomZip(specs);
+    for (const r of [await admitNodeWhole(bad), await admitNodeBytesWhole(bad), await admitBrowserWhole(bad)]) {
+      assert.equal(r.status, 'rejected', futureVersion);
+      assert.equal(r.reason, 'LOADER_VERSION_UNSUPPORTED', futureVersion);
+    }
+  }
+});
+
+test('P0-2: checksums & signatures repacking preserves Tier-0 DEFLATE on tier0/tier1 while keeping uncompressed method=0', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-p02-repack-'));
+  try {
+    const auth = createSectionReadAuthority(() => true);
+    const seed = new Uint8Array(32).fill(7);
+
+    const makeReq = (id) =>
+      admitSectionRequest({
+        request_id: id,
+        tuple: structuredClone(nativeTuple),
+        budget_bytes: 12 * 1024 * 1024,
+        mode: 'whole_asset',
+        selection: null,
+        handle: null,
+      });
+
+    for (const mode of ['none', 'rfc0024-tier0', 'rfc0024-tier1']) {
+      const input = makeWhitepaper40Input({ judgmentCount: 12 });
+      const created = createSectionAssetBytes(
+        input,
+        mode === 'none' ? { includeChecksums: false } : { compression: mode, includeChecksums: false },
+      );
+      const srcPath = path.join(tmpDir, `src-${mode}.kdna`);
+      fs.writeFileSync(srcPath, created.bytes);
+
+      // 1. Browser createSectionChecksumsBytes
+      const browserCs = createSectionChecksumsBytes(created.bytes);
+      const bZip = inspectZipHeaders(browserCs.bytes);
+      const bKdna = bZip.entries.find((e) => e.name === 'kdna.json');
+      const bCs = bZip.entries.find((e) => e.name === 'checksums.json');
+      assert.ok(bCs, `${mode}: browser checksums.json missing`);
+      assert.equal(bZip.entries[0].method, 0, `${mode}: mimetype must remain method=0`);
+      for (const e of bZip.entries.filter((x) => x.name.startsWith('sections/'))) {
+        assert.equal(e.method, 0, `${mode}: ${e.name} must remain method=0`);
+      }
+      if (mode === 'none') {
+        assert.equal(bKdna.method, 0, 'none: browser checksums repack must keep kdna.json method=0');
+        assert.equal(bCs.method, 0, 'none: browser checksums repack must keep checksums.json method=0');
+      } else {
+        assert.equal(bKdna.method, 8, `${mode}: browser checksums repack must preserve kdna.json method=8`);
+        assert.equal(bCs.method, 8, `${mode}: browser checksums repack must deflate checksums.json method=8`);
+      }
+
+      // 2. Node createSectionChecksumsNode
+      const nodeCs = await createSectionChecksumsNode(srcPath, makeReq(`req:cs:${mode}`), auth);
+      assert.equal(nodeCs.status, 'produced', `${mode}: createSectionChecksumsNode failed`);
+      const nZip = inspectZipHeaders(nodeCs.bytes);
+      const nKdna = nZip.entries.find((e) => e.name === 'kdna.json');
+      const nCs = nZip.entries.find((e) => e.name === 'checksums.json');
+      assert.equal(nZip.entries[0].method, 0);
+      for (const e of nZip.entries.filter((x) => x.name.startsWith('sections/'))) {
+        assert.equal(e.method, 0);
+      }
+      if (mode === 'none') {
+        assert.equal(nKdna.method, 0, 'none: node checksums repack must keep kdna.json method=0');
+        assert.equal(nCs.method, 0, 'none: node checksums repack must keep checksums.json method=0');
+      } else {
+        assert.equal(nKdna.method, 8, `${mode}: node checksums repack must preserve kdna.json method=8`);
+        assert.equal(nCs.method, 8, `${mode}: node checksums repack must deflate checksums.json method=8`);
+      }
+
+      // 3. Node createSectionSignatureNode (with checksums: 'document_2')
+      const nodeSig = await createSectionSignatureNode(
+        srcPath,
+        makeReq(`req:sig:${mode}`),
+        auth,
+        { checksums: 'document_2' },
+        seed,
+      );
+      assert.equal(nodeSig.status, 'produced', `${mode}: createSectionSignatureNode failed`);
+      const sZip = inspectZipHeaders(nodeSig.bytes);
+      const sKdna = sZip.entries.find((e) => e.name === 'kdna.json');
+      const sCs = sZip.entries.find((e) => e.name === 'checksums.json');
+      const sSig = sZip.entries.find((e) => e.name === 'signature.kdsig');
+      assert.ok(sSig, `${mode}: signature.kdsig missing`);
+      assert.equal(sZip.entries[0].method, 0);
+      for (const e of sZip.entries.filter((x) => x.name.startsWith('sections/'))) {
+        assert.equal(e.method, 0);
+      }
+      if (mode === 'none') {
+        assert.equal(sKdna.method, 0, 'none: node signature repack must keep kdna.json method=0');
+        assert.equal(sCs.method, 0, 'none: node signature repack must keep checksums.json method=0');
+        assert.equal(sSig.method, 0, 'none: node signature repack must keep signature.kdsig method=0');
+      } else {
+        assert.equal(sKdna.method, 8, `${mode}: node signature repack must preserve kdna.json method=8`);
+        assert.equal(sCs.method, 8, `${mode}: node signature repack must deflate checksums.json method=8`);
+      }
+      // Verify re-admission of all repacked containers
+      assert.equal((await admitNodeWhole(browserCs.bytes)).status, 'accepted');
+      assert.equal((await admitNodeWhole(nodeCs.bytes)).status, 'accepted');
+      assert.equal((await admitNodeWhole(nodeSig.bytes)).status, 'accepted');
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

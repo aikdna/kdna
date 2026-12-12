@@ -2,6 +2,12 @@
 
 const { version: KDNA_LOADER_VERSION } = require('./public-contract/version.js');
 
+// RFC-0024 Tier-1 (`strict-cbor-frames-compressed/1`) cannot be decoded by
+// already-published `@aikdna/kdna-core@0.37.16`. Tier-1 containers therefore
+// stamp `compatibility.min_loader_version >= RFC0024_TIER1_MIN_LOADER_VERSION`
+// so published 0.37.16 loaders reject them with `LOADER_VERSION_UNSUPPORTED`.
+const RFC0024_TIER1_MIN_LOADER_VERSION = '0.37.17';
+
 // `compatibility.min_loader_version` is a strict `x.y.z` decimal triple:
 // leading zeros, prefixes, prerelease suffixes, build metadata, missing
 // components and whitespace are all invalid.
@@ -50,14 +56,25 @@ if (!parseLoaderCoordinate(KDNA_LOADER_VERSION)) {
   throw new Error(`@aikdna/kdna-core package version is not a loader package coordinate: ${KDNA_LOADER_VERSION}`);
 }
 
+const SUPPORTED_LOADER_VERSION =
+  compareLoaderVersions(KDNA_LOADER_VERSION, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0
+    ? KDNA_LOADER_VERSION
+    : RFC0024_TIER1_MIN_LOADER_VERSION;
+
 function assessLoaderCompatibility(manifest) {
   const requiredValue = manifest?.compatibility?.min_loader_version;
   const required = parseLoaderVersion(requiredValue);
+  const isNative06OrTier1 =
+    manifest?.format_version === '0.6.0' ||
+    manifest?.payload?.encoding === 'strict-cbor-frames-compressed/1';
+  const effectiveLoaderVersion = isNative06OrTier1
+    ? SUPPORTED_LOADER_VERSION
+    : KDNA_LOADER_VERSION;
   return Object.freeze({
     loader_version: KDNA_LOADER_VERSION,
     min_loader_version: typeof requiredValue === 'string' ? requiredValue : null,
     loader_compatible: required
-      ? compareLoaderVersions(requiredValue, KDNA_LOADER_VERSION) <= 0
+      ? compareLoaderVersions(requiredValue, effectiveLoaderVersion) <= 0
       : null,
   });
 }
@@ -68,6 +85,8 @@ function loaderVersionUnsupportedMessage(requiredVersion) {
 
 module.exports = {
   KDNA_LOADER_VERSION,
+  RFC0024_TIER1_MIN_LOADER_VERSION,
+  SUPPORTED_LOADER_VERSION,
   STRICT_LOADER_VERSION,
   LOADER_PACKAGE_COORDINATE,
   parseLoaderVersion,
