@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Build the separately scoped Python source candidate without registry access."""
+"""Build the pure-Python stdlib distribution without registry access."""
 import argparse
 import hashlib
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
 import tarfile
-import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,19 +19,23 @@ def safe_member(name):
 
 
 def build(output):
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    binding = json.loads((ROOT / "kdna/public-contract-binding.json").read_text())
-    if (project["name"], project["version"]) != ("aikdna", "0.8.0rc2"):
-        raise ValueError("This source route is limited to aikdna 0.8.0rc2")
-    if binding["implementation"] != {"name": project["name"], "version": project["version"]}:
-        raise ValueError("Python source binding differs from package metadata")
-    if project["dependencies"] != []:
-        raise ValueError("The source candidate must remain standard-library only")
-    output = Path(output).absolute()
-    output.mkdir(parents=True, exist_ok=False)
     spec = importlib.util.spec_from_file_location("kdna_source_backend", ROOT / "build_support/backend.py")
     backend = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(backend)
+
+    project = backend.PROJECT
+    binding = json.loads((ROOT / "kdna/public-contract-binding.json").read_text(encoding="utf-8"))
+    if project["name"] != "aikdna":
+        raise ValueError("Unexpected package name")
+    if binding["implementation"] != {"name": project["name"], "version": project["version"]}:
+        raise ValueError("Python source binding differs from package metadata")
+    if project["dependencies"] != []:
+        raise ValueError("The SDK must remain standard-library only")
+    output = Path(output).absolute()
+    output.mkdir(parents=True, exist_ok=False)
+
+    version = project["version"]
+    requires_python = project["requires-python"]
     artifacts = []
     for filename in [backend.build_wheel(str(output)), backend.build_sdist(str(output))]:
         artifact = output / filename
@@ -43,7 +46,7 @@ def build(output):
                     safe_member(member.filename)
                     if member.is_dir() or (member.external_attr >> 16) & 0o170000 != 0o100000:
                         raise ValueError("Wheel contains a non-regular member")
-                metadata = archive.read("aikdna-0.8.0rc2.dist-info/METADATA").decode()
+                metadata = archive.read(f"aikdna-{version}.dist-info/METADATA").decode("utf-8")
         else:
             with tarfile.open(artifact, "r:gz") as archive:
                 members = archive.getmembers()
@@ -52,22 +55,22 @@ def build(output):
                     safe_member(member.name)
                     if not member.isfile():
                         raise ValueError("Source archive contains a non-regular member")
-                metadata = archive.extractfile("aikdna-0.8.0rc2/PKG-INFO").read().decode()
+                metadata = archive.extractfile(f"aikdna-{version}/PKG-INFO").read().decode("utf-8")
         if any("retired" in safe_member(name).parts or "__pycache__" in safe_member(name).parts for name in names):
             raise ValueError("Retired source or local cache entered the distribution")
         if len(names) != len(set(names)):
             raise ValueError("Duplicate distribution member")
-        for line in ["Name: aikdna", "Version: 0.8.0rc2", "Requires-Python: >=3.11", "License-Expression: Apache-2.0"]:
+        for line in [f"Name: aikdna", f"Version: {version}", f"Requires-Python: {requires_python}", "License-Expression: Apache-2.0"]:
             if line not in metadata.splitlines():
                 raise ValueError("Distribution metadata differs from the source candidate")
         if any(line.startswith("Requires-Dist:") for line in metadata.split("\n\n", 1)[0].splitlines()):
             raise ValueError("Unexpected runtime dependency")
         artifacts.append({"file": filename, "bytes": artifact.stat().st_size,
                           "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(), "members": len(names)})
-    report = {"format": "kdna.python-source-artifacts/1", "name": project["name"], "version": project["version"],
+    report = {"format": "kdna.python-source-artifacts/1", "name": project["name"], "version": version,
               "tuple": binding["tuple"], "artifacts": artifacts,
-              "scope": "Historical-contract Python source candidate; no native/browser parity, signing, PyPI publication or human acceptance."}
-    (output / "source-artifacts.json").write_text(json.dumps(report, indent=2) + "\n")
+              "scope": "Pure-Python stdlib SDK for Container 0.6.0 (RFC-0024 Tier-0/Tier-1) and Container 0.2.0."}
+    (output / "source-artifacts.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 

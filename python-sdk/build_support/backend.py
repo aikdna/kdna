@@ -3,6 +3,7 @@
 Only the explicit source allowlist is distributable; retired source and local
 test outputs cannot enter the wheel. No build-time executable hooks run.
 """
+import ast
 import base64
 import csv
 import gzip
@@ -10,11 +11,35 @@ import hashlib
 import io
 import pathlib
 import tarfile
-import tomllib
 import zipfile
 
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 stdlib fallback
+    tomllib = None
+
+
+def _read_project_metadata(pyproject_path):
+    text = pyproject_path.read_text(encoding='utf-8')
+    if tomllib is not None:
+        return tomllib.loads(text)['project']
+    section = None
+    project = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1].strip()
+            continue
+        if section == 'project' and '=' in line:
+            key, val = (part.strip() for part in line.split('=', 1))
+            project[key] = ast.literal_eval(val)
+    return project
+
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PROJECT = tomllib.loads((ROOT / 'pyproject.toml').read_text())['project']
+PROJECT = _read_project_metadata(ROOT / 'pyproject.toml')
 NAME = PROJECT['name'].replace('-', '_')
 VERSION = PROJECT['version']
 DIST = f'{NAME}-{VERSION}.dist-info'
@@ -32,8 +57,8 @@ def _metadata():
     text = (f'Metadata-Version: 2.4\nName: {PROJECT["name"]}\nVersion: {VERSION}\n'
             f'Summary: {PROJECT["description"]}\nRequires-Python: {PROJECT["requires-python"]}\n'
             'License-Expression: Apache-2.0\nLicense-File: LICENSE\nLicense-File: NOTICE\n'
-            'Description-Content-Type: text/markdown\n\n' + (ROOT / 'README.md').read_text())
-    return {f'{DIST}/METADATA': text.encode(),
+            'Description-Content-Type: text/markdown\n\n' + (ROOT / 'README.md').read_text(encoding='utf-8'))
+    return {f'{DIST}/METADATA': text.encode('utf-8'),
             f'{DIST}/WHEEL': b'Wheel-Version: 1.0\nGenerator: kdna-stdlib-pep517/1\nRoot-Is-Purelib: true\nTag: py3-none-any\n',
             f'{DIST}/licenses/LICENSE': (ROOT / 'LICENSE').read_bytes(),
             f'{DIST}/licenses/NOTICE': (ROOT / 'NOTICE').read_bytes()}
