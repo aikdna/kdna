@@ -171,9 +171,9 @@ test('pure-JS FIPS 180-4 SHA-256 and RFC 3394 AES-256-KW match node:crypto acros
 test('scalar version modules match package.json and dead validate-pure.js is absent', () => {
   const corePkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/kdna-core/package.json'), 'utf8'));
   const readPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/kdna-read/package.json'), 'utf8'));
-  assert.equal(coreVersionMeta.version, '0.37.16');
+  assert.equal(coreVersionMeta.version, '0.37.17');
   assert.equal(coreVersionMeta.version, corePkg.version);
-  assert.equal(readVersionMeta.version, '0.13.10');
+  assert.equal(readVersionMeta.version, '0.13.11');
   assert.equal(readVersionMeta.version, readPkg.version);
   assert.equal(readVersionMeta.peerCoreVersion, coreVersionMeta.version);
 

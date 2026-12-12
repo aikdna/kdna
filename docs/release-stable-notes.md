@@ -4,6 +4,25 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.17
+
+- Implements RFC-0024 deterministic container compression: opt-in Tier-0
+  `deflate-raw` section members and Tier-1 per-frame
+  `strict-cbor-frames-compressed/1`, with every default still STORED and
+  byte-identical to `0.37.16`. Decompression is bounded on the container,
+  frame-graph, capture and inspector paths before bytes reach a reader.
+- Raises the package coordinate to `0.37.17`, matching
+  `RFC0024_TIER1_MIN_LOADER_VERSION`, so this loader admits the Tier-1
+  containers it stamps while published `0.37.16` keeps rejecting them. Pairs
+  with exact Read `0.13.11`.
+
+## Read 0.13.11
+
+- Carries the sibling Core `0.37.17` exact peer and the RFC-0024
+  section-aware reading path. Section frames are inflated with strict bounds;
+  containers without opt-in compression keep their existing STORED bytes.
+  Pairs with exact Core `0.37.17`.
+
 ## Core 0.37.16
 
 - Exports zero-`fs` / zero-`@noble` browser subpaths

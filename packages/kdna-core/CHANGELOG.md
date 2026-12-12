@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.37.17 (2026-12-12)
+
+- Implements RFC-0024 deterministic container compression: opt-in Tier-0
+  `deflate-raw` section members and Tier-1 per-frame
+  `strict-cbor-frames-compressed/1`, with every default still STORED and
+  byte-identical to `0.37.16`. Inflate bounds are enforced before and during
+  decompression on Node, browser, frame-graph, capture and inspector paths.
+- Raises the package coordinate to match
+  `RFC0024_TIER1_MIN_LOADER_VERSION` (`0.37.17`) so this loader admits the
+  Tier-1 containers it declares, while published `0.37.16` continues to reject
+  them. Pairs with exact `@aikdna/kdna-read@0.13.11`.
+
 ## 0.37.16 (2026-12-07)
 
 - Adds zero-`fs` / zero-`@noble` browser subpaths
