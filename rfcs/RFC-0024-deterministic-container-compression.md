@@ -1,10 +1,14 @@
 # RFC-0024: Deterministic Container Compression for KDNA 0.6.x and 0.7.0
 
-**Status:** draft - not implemented. Internal identifier
-`kdna-rfc/deterministic-container-compression`. This RFC changes no published
-coordinate, package, or Container `0.6.0` wire schema by itself. All existing
-`0.6.0` containers using uncompressed (`STORED`, method `0`) ZIP entries remain
-valid and accepted permanently.
+**Status:** accepted - implemented (2026-12-12). Internal identifier
+`kdna-rfc/deterministic-container-compression`. Acceptance and conformance
+evidence are recorded in
+[`decisions/2026-12-12-RFC-0024-acceptance.md`](./decisions/2026-12-12-RFC-0024-acceptance.md).
+The candidate implementation is `@aikdna/kdna-core@0.37.17` /
+`@aikdna/kdna-read@0.13.11`; public publication and release signing still
+require Founder sign-off. This RFC changes no published coordinate by itself.
+All existing `0.6.0` containers using uncompressed (`STORED`, method `0`) ZIP
+entries remain valid and accepted permanently.
 
 ## Summary
 
@@ -427,9 +431,10 @@ Accordingly, this RFC establishes a strict three-part determinism contract:
 
 ## 5. Conformance requirements
 
-No package or schema changes until this RFC is accepted. Once implemented, the
-following conformance test vectors MUST pass in both Node and browser runtimes
-(and Python SDK where applicable):
+RFC-0024 is accepted and implemented as of 2026-12-12; see
+[`decisions/2026-12-12-RFC-0024-acceptance.md`](./decisions/2026-12-12-RFC-0024-acceptance.md).
+The following conformance test vectors MUST pass in both Node and browser
+runtimes (and Python SDK where applicable):
 
 | Vector ID | Polarity | Scenario | Required Gate / Expected Outcome |
 | --- | --- | --- | --- |
