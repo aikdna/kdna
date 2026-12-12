@@ -54,7 +54,7 @@ function classify(e){
   const known=new Set(['READ_INPUT_INVALID','READ_CORE_INVALID','READ_CORE_CAPABILITY_UNAVAILABLE','READ_UNSUPPORTED_CRITICAL','READ_INTERPRETATION_INCOMPLETE','READ_STATIC_POLICY_INVALID',...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
   return known.has(e?.reason)?e.reason:'READ_CORE_CAPABILITY_UNAVAILABLE';
 }
-async function execute(input,token,authority,operation,editsInput,optionsInput,outputSecretProvider){
+async function execute(input,token,authority,operation,editsInput,optionsInput,outputSecretProvider,packOptions){
   let capture,stage='input';
   try{
     const record=requests.get(token),callback=authorities.get(authority);
@@ -135,7 +135,7 @@ async function execute(input,token,authority,operation,editsInput,optionsInput,o
       const bundle={observation:frozen(observation),manifest:frozen(structuredClone(source.manifest)),payload:frozen(structuredClone(source.payload)),original_members:source.metadata.map(row=>Object.freeze({...row,bytes:new Uint8Array(source.entries[row.name])})),logical_payload:Object.freeze({entry:'payload.kdnab',bytes:new Uint8Array(logical),encoding:'derived_deterministic_cbor'})};
       current('return');return Object.freeze({status:'source_opened',source:Object.freeze(bundle)});
     }
-    stage='output';current('semantic');const packed=packPublic(source,edits,record.data.signature_policy,capture.identity.capture_id,record.digest);
+    stage='output';current('semantic');const packed=packPublic(source,edits,record.data.signature_policy,capture.identity.capture_id,record.digest,packOptions);
     const encoded=Buffer.from(encoder.encode(packed.output.payload));
     const evidence={contract:routeContract,source_A:source.observed.A,source_profile:'public_sections06',output_profile:'public_sections06',output:{A:packed.output.observed.A,C:packed.output.observed.C,E:packed.output.observed.E.digest},E_profile:packed.output.observed.E.profile,payload_source:packed.payloadExplicit?'explicit_edit':'derived_deterministic_cbor',payload_digest:D.digest(encoded),member_actions:packed.actions,proof:'producer_observation_not_consumer_admission',output_delivery:'not_published'};
     S.validate('SourceRouteProductionEvidence06',evidence);await capture.assertUnchanged();current('return');
@@ -147,7 +147,7 @@ async function execute(input,token,authority,operation,editsInput,optionsInput,o
   }finally{if(capture)await capture.close();}
 }
 function openSectionSourceNode(input,request,authority){return execute(input,request,authority,'open_source');}
-function packSectionSourceNode(input,request,authority,edits){return execute(input,request,authority,'pack_source',edits);}
+function packSectionSourceNode(input,request,authority,edits,options){return execute(input,request,authority,'pack_source',edits,undefined,undefined,options);}
 function protectSectionSourceNode(input,request,authority,options,outputSecretProvider){
   return execute(input,request,authority,'protect_source',undefined,options,outputSecretProvider);
 }

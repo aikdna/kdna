@@ -1,9 +1,8 @@
 'use strict';
 const knownSemanticReasons=new Set(['READ_INPUT_INVALID','READ_CORE_INVALID','READ_CORE_CAPABILITY_UNAVAILABLE','READ_UNSUPPORTED_CRITICAL','READ_INTERPRETATION_INCOMPLETE','READ_STATIC_POLICY_INVALID',...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
-const {inflateRawSync}=require('node:zlib');
 const fsp=require('node:fs/promises');
 const fsFlags=require('node:fs').constants;
-const C=require('./section-common.js'),{openSectionCapture}=require('./section-capture-node.js'),{parseSectionContainer}=require('./section-container.js'),{restoreWholeFrames}=require('./section-frame-graph.js'),{reconstructPayload}=require('./section-reconstruct.js'),{observeWhole}=require('./section-digests.js');
+const C=require('./section-common.js'),{openSectionCapture}=require('./section-capture-node.js'),{parseSectionContainer,inflateRawStrict}=require('./section-container.js'),{restoreWholeFrames}=require('./section-frame-graph.js'),{reconstructPayload}=require('./section-reconstruct.js'),{observeWhole}=require('./section-digests.js');
 const {validateDecodedPayload,assertContentBindings}=require('./semantic-admission.js'),{buildIR}=require('./canonical-ir.js'),{digestCanonical,evidence}=require('./digests.js');
 const {requests,snapshots,byteOrigins}=require('./section-native-state.js'),authorities=new WeakMap();
 const tuple=C.contract.module.versionTuple;
@@ -25,7 +24,7 @@ async function executeSectionNode(input,admitted,authority,operation='read',opti
   if(manifest.payload.encrypted||manifest.encryption||manifest.entitlement)return failure('unsupported','PROTECTION_BINDING_UNIMPLEMENTED',null,structuredClone(capture.io));
   const authorization=signatures.authorizationContext({request:structuredClone(request.data),request_digest:request.digest,capture:structuredClone(capture.identity),manifest_identity:{asset_id:manifest.asset_id,asset_version:manifest.version,judgment_version:manifest.judgment_version},mode:'whole_asset'},capture,signaturePolicy,operation);stage='authorization';let grant;try{grant=await authorize(authorization);}catch{C.need(false,'READ_CORE_CAPABILITY_UNAVAILABLE');}
   C.need(grant===true,'SECTION_PERMISSION_DENIED');
-  stage='content';const bytes=await capture.wholeAfterAuthorization(),metadata=[],entries=parseSectionContainer(bytes,(b,maxOutputLength)=>inflateRawSync(b,{maxOutputLength}),metadata);
+  stage='content';const bytes=await capture.wholeAfterAuthorization(),metadata=[],entries=parseSectionContainer(bytes,inflateRawStrict,metadata);
   C.need(Buffer.from(entries['kdna.json']).equals(Buffer.from(capture.manifestBytes)),'SECTION_CAPTURE_CHANGED');
   const restored=restoreWholeFrames(entries,manifest),payload=reconstructPayload(restored.ir);
   stage='semantic';validateDecodedPayload(manifest,payload);

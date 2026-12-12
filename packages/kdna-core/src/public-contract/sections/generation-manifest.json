@@ -3,14 +3,14 @@
   "candidate_only": true,
   "source": {
     "path": "specs/public-semantic-source.json",
-    "bytes": 1558539,
-    "sha256": "ea189e33f99f2664c6bf9314dfa4c2d4c952030433f907183c8498a8c58dcfcf"
+    "bytes": 1565064,
+    "sha256": "ad64d24d45c05bb02b05afae15c4d021d421a43ea4f8513b8c2277dab18b234d"
   },
   "producer": {
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "4c883ffa9598d5e2b450d420fd93f0c2c05037a34a1a37916b450775af202c6e"
+      "sha256": "86df3b1b3287d9b1c271012e9b388edc0bd3664b4697ede2bcf304dc862196b9"
     },
     "scripts": [
       {
@@ -658,13 +658,13 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/sections/types.d.ts",
-      "bytes": 124756,
-      "sha256": "8e7fd4beec45fa182bb064ba0fd19c11aa04eca5e94828507b727a40eae0ea78"
+      "bytes": 125959,
+      "sha256": "06f34a5e422e513f11b712bef249e83264f51b8477e1c8d1cf0f89fe2a320733"
     },
     {
       "path": "packages/kdna-core/src/public-contract/sections/contract.json",
-      "bytes": 375511,
-      "sha256": "a69684af156f969bb1678cb7bbca395de4bf40469fb26a9440e3e70c3c853d06"
+      "bytes": 378286,
+      "sha256": "5954b6e266996bc34a3d864cc9f52ea5f33f32b5b96c6f514eb6c766c1e22166"
     },
     {
       "path": "packages/kdna-core/src/public-contract/protected-sections-node.d.ts",

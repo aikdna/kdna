@@ -41,7 +41,14 @@ function parseSectionContainer(bytes, inflate, metadata) {
     if (nameBytes.some((b, j) => bytes[local + 30 + j] !== b)) reject('READ_CORE_INVALID');
     const encoded = bytes.subarray(start, start + compressed); let decoded;
     if (method === 0) decoded = new Uint8Array(encoded);
-    else if (method === 8 && typeof inflate === 'function') decoded = new Uint8Array(inflate(encoded, LIMITS.entry));
+    else if (method === 8 && typeof inflate === 'function') {
+      try {
+        decoded = new Uint8Array(inflate(encoded, Math.max(1, size)));
+      } catch (e) {
+        if (e && e.reason) throw e;
+        reject('READ_CORE_INVALID');
+      }
+    }
     else reject('READ_CORE_CAPABILITY_UNAVAILABLE');
     if (decoded.length !== size || crc32(decoded) !== crc) reject('READ_CORE_INVALID');
     if (i === 0 && (name !== 'mimetype' || local !== 0 || method !== 0)) reject('READ_CORE_INVALID');

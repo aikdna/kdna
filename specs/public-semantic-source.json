@@ -13918,6 +13918,138 @@
             "digest"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "section_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "type": "string",
+              "const": "xref"
+            },
+            "member": {
+              "type": "string",
+              "pattern": "^sections/pack-(0|[1-9][0-9]*)\\.kdnab$"
+            },
+            "compression": {
+              "type": "string",
+              "enum": [
+                "none",
+                "deflate-raw"
+              ]
+            },
+            "offset_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stored_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "decoded_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "entry_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1024
+            },
+            "pack_ordinal": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            }
+          },
+          "required": [
+            "section_id",
+            "kind",
+            "member",
+            "compression",
+            "offset_bytes",
+            "stored_length_bytes",
+            "decoded_length_bytes",
+            "entry_count",
+            "pack_ordinal",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "section_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "topic",
+                "volume"
+              ]
+            },
+            "member": {
+              "type": "string",
+              "pattern": "^sections/pack-(0|[1-9][0-9]*)\\.kdnab$"
+            },
+            "compression": {
+              "type": "string",
+              "enum": [
+                "none",
+                "deflate-raw"
+              ]
+            },
+            "offset_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stored_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "decoded_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "entry_count": {
+              "type": "integer",
+              "const": 0
+            },
+            "pack_ordinal": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            }
+          },
+          "required": [
+            "section_id",
+            "kind",
+            "member",
+            "compression",
+            "offset_bytes",
+            "stored_length_bytes",
+            "decoded_length_bytes",
+            "entry_count",
+            "pack_ordinal",
+            "digest"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -13956,89 +14088,192 @@
       "additionalProperties": false
     },
     "Representation06TableDirectoryRow": {
-      "type": "object",
-      "properties": {
-        "table": {
-          "type": "string",
-          "enum": [
-            "sections",
-            "topics",
-            "node_sections"
-          ]
-        },
-        "part": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "section_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "member": {
-          "type": "string",
-          "pattern": "^sections/pack-(0|[1-9][0-9]*)\\.kdnab$"
-        },
-        "offset_bytes": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "length_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 8388608
-        },
-        "rows": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4096
-        },
-        "first_key": {
-          "anyOf": [
-            {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "enum": [
+                "sections",
+                "topics",
+                "node_sections"
+              ]
+            },
+            "part": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "section_id": {
               "type": "string",
               "minLength": 1
             },
-            {
-              "type": "null"
+            "member": {
+              "type": "string",
+              "pattern": "^sections/pack-(0|[1-9][0-9]*)\\.kdnab$"
+            },
+            "offset_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "first_key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pack_ordinal": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
             }
-          ]
+          },
+          "required": [
+            "table",
+            "part",
+            "section_id",
+            "member",
+            "offset_bytes",
+            "length_bytes",
+            "rows",
+            "first_key",
+            "last_key",
+            "pack_ordinal",
+            "digest"
+          ],
+          "additionalProperties": false
         },
-        "last_key": {
-          "anyOf": [
-            {
+        {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "enum": [
+                "sections",
+                "topics",
+                "node_sections"
+              ]
+            },
+            "part": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "section_id": {
               "type": "string",
               "minLength": 1
             },
-            {
-              "type": "null"
+            "member": {
+              "type": "string",
+              "pattern": "^sections/pack-(0|[1-9][0-9]*)\\.kdnab$"
+            },
+            "compression": {
+              "type": "string",
+              "enum": [
+                "none",
+                "deflate-raw"
+              ]
+            },
+            "offset_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stored_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "decoded_length_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "first_key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pack_ordinal": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
             }
-          ]
-        },
-        "pack_ordinal": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "digest": {
-          "$ref": "#/$defs/Digest"
+          },
+          "required": [
+            "table",
+            "part",
+            "section_id",
+            "member",
+            "compression",
+            "offset_bytes",
+            "stored_length_bytes",
+            "decoded_length_bytes",
+            "rows",
+            "first_key",
+            "last_key",
+            "pack_ordinal",
+            "digest"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "table",
-        "part",
-        "section_id",
-        "member",
-        "offset_bytes",
-        "length_bytes",
-        "rows",
-        "first_key",
-        "last_key",
-        "pack_ordinal",
-        "digest"
-      ],
-      "additionalProperties": false
+      ]
     },
     "ExperimentalOrderedScope06": {
       "type": "array",
@@ -14161,7 +14396,10 @@
           "type": "string"
         },
         "encoding": {
-          "const": "strict-cbor-frames",
+          "enum": [
+            "strict-cbor-frames",
+            "strict-cbor-frames-compressed/1"
+          ],
           "type": "string"
         },
         "encrypted": {

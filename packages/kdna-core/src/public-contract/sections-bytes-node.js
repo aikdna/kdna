@@ -1,11 +1,10 @@
 'use strict';
 const knownSemanticReasons=new Set(['READ_INPUT_INVALID','READ_CORE_INVALID','READ_CORE_CAPABILITY_UNAVAILABLE','READ_UNSUPPORTED_CRITICAL','READ_INTERPRETATION_INCOMPLETE','READ_STATIC_POLICY_INVALID',...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
-const {inflateRawSync}=require('node:zlib');
 const C=require('./section-common.js');
 const {requests,snapshots,byteOrigins}=require('./section-native-state.js');
 const {openOwnedSectionCapture}=require('./section-capture-bytes.js');
 const {ownBytes}=require('./section-owned-bytes.js');
-const {parseSectionContainer}=require('./section-container.js');
+const {parseSectionContainer,inflateRawStrict}=require('./section-container.js');
 const {restoreWholeFrames}=require('./section-frame-graph.js');
 const {reconstructPayload}=require('./section-reconstruct.js');
 const {observeWhole}=require('./section-digests.js');
@@ -96,7 +95,7 @@ async function admitSectionBytesNode(input,admitted,authority){
   stage='authorization';let grant;
   try{grant=await authorize(authorization);}catch{C.need(false,'READ_CORE_CAPABILITY_UNAVAILABLE');}
   C.need(grant===true,'SECTION_PERMISSION_DENIED');
-  stage='content';const bytes=await capture.wholeAfterAuthorization(),metadata=[],entries=parseSectionContainer(bytes,(b,maxOutputLength)=>inflateRawSync(b,{maxOutputLength}),metadata);
+  stage='content';const bytes=await capture.wholeAfterAuthorization(),metadata=[],entries=parseSectionContainer(bytes,inflateRawStrict,metadata);
   C.need(Buffer.from(entries['kdna.json']).equals(Buffer.from(capture.manifestBytes)),'SECTION_CAPTURE_CHANGED');
   const restored=restoreWholeFrames(entries,manifest),payload=reconstructPayload(restored.ir);
   stage='semantic';validateDecodedPayload(manifest,payload);

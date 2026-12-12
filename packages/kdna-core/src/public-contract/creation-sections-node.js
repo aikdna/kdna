@@ -7,11 +7,11 @@ const D = require('./digests.js');
 const {rejected} = require('./admit.js');
 const {validateDecodedPayload} = require('./semantic-admission.js');
 const {buildIR} = require('./canonical-ir.js');
-const {buildFrames} = require('./source-route-frame-writer.js');
+const {buildFrames, normalizeCompressionOptions} = require('./source-route-frame-writer.js');
+const {KDNA_LOADER_VERSION, compareLoaderVersions} = require('../loader-compatibility.js');
 const metadataCodec = require('./section-metadata-codec.js');
 const {encodeStored} = require('./container-writer.js');
-const {inflateRawSync} = require('node:zlib');
-const {parseSectionContainer} = require('./section-container.js');
+const {parseSectionContainer, inflateRawStrict} = require('./section-container.js');
 const {restoreWholeFrames} = require('./section-frame-graph.js');
 const {reconstructPayload} = require('./section-reconstruct.js');
 const {observeWhole} = require('./section-digests.js');
@@ -163,7 +163,7 @@ function originalReason(error) {
   const known = new Set(['READ_INPUT_INVALID', 'READ_CORE_INVALID', 'READ_CORE_CAPABILITY_UNAVAILABLE', 'READ_UNSUPPORTED_CRITICAL', 'READ_INTERPRETATION_INCOMPLETE', 'READ_STATIC_POLICY_INVALID', ...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
   return known.has(error?.reason) ? error.reason : null;
 }
-function construct(owned, current, outputStage) {
+function construct(owned, current, outputStage, compressionCfg) {
   const manifest = C.strict.copyJson(owned.manifest), payload = owned.payload;
   // This partial internal view is not an admitted Manifest or old05 snapshot.
   // Original semantic functions consume the authored fields and exact resources;
@@ -185,9 +185,13 @@ function construct(owned, current, outputStage) {
   current('semantic');
   outputStage();
   current('output');
-  const built = buildFrames(ir), packNames = Object.keys(built.packs);
+  const built = buildFrames(ir, compressionCfg), packNames = Object.keys(built.packs);
   current('output');
-  manifest.payload = {layout: 'sections', encoding: 'strict-cbor-frames', encrypted: false, tables: built.tables, xref_codec: 'frame-local-ordered-scope-dictionary/1'};
+  const actions = ['/format_version', '/payload', '/representation_metadata'].map(path => ({path, action: 'added'}));
+  if (compressionCfg.tier1 && compareLoaderVersions(manifest.compatibility.min_loader_version, KDNA_LOADER_VERSION) < 0) {
+    manifest.compatibility.min_loader_version = KDNA_LOADER_VERSION;
+  }
+  manifest.payload = {layout: 'sections', encoding: compressionCfg.tier1 ? 'strict-cbor-frames-compressed/1' : 'strict-cbor-frames', encrypted: false, tables: built.tables, xref_codec: 'frame-local-ordered-scope-dictionary/1'};
   const {nodes, expansion_targets, ...metadata} = ir;
   metadata.node_order = nodes.map(node => node.id);
   metadata.ir_digest_claim = D.digestCanonical(ir);
@@ -196,7 +200,6 @@ function construct(owned, current, outputStage) {
   C.validate('Manifest06Candidate', manifest);
   Object.assign(entries, built.packs);
   entries['kdna.json'] = Buffer.from(JSON.stringify(manifest));
-  const actions = ['/format_version', '/payload', '/representation_metadata'].map(path => ({path, action: 'added'}));
   const hasRootC = Object.hasOwn(manifest, 'content_digest'), hasAuthorC = Object.hasOwn(manifest.authoring ?? {}, 'content_digest');
   if (hasRootC || hasAuthorC) {
     const actualC = D.digest(D.contentTreePreimage(entries));
@@ -209,7 +212,12 @@ function construct(owned, current, outputStage) {
   const members = [...generated, ...owned.members];
   C.need(members.length <= 128, 'READ_CORE_INVALID');
   // The original writer checks each actual member, decoded total and physical ZIP.
-  const bytes = encodeStored(members);
+  const containerEncodeOpts = compressionCfg.tier1
+    ? {compression: 'rfc0024-tier1', deflateLevel: compressionCfg.deflateLevel}
+    : compressionCfg.tier0
+      ? {compression: 'rfc0024-tier0', deflateLevel: compressionCfg.deflateLevel}
+      : {};
+  const bytes = encodeStored(members, containerEncodeOpts);
   current('output');
   return {bytes, manifest, payload, members, actions, ir, metadata};
 }
@@ -218,7 +226,7 @@ function construct(owned, current, outputStage) {
 // receipt with an invented capture_id. Its declared initial output is unsigned.
 function admitCreatedBytes(bytes) {
   const metadata = [];
-  const entries = parseSectionContainer(bytes, (raw, maxOutputLength) => inflateRawSync(raw, {maxOutputLength}), metadata);
+  const entries = parseSectionContainer(bytes, inflateRawStrict, metadata);
   if (Object.hasOwn(entries, 'checksums.json') || Object.hasOwn(entries, 'signature.kdsig')) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
   const manifest = C.strict.parseJson(entries['kdna.json']);
   C.validate('Manifest06Candidate', manifest);
@@ -232,9 +240,10 @@ function admitCreatedBytes(bytes) {
   assertContentBindings(manifest, observed.C);
   return {manifest, payload, ir, entries, metadata, observed};
 }
-async function createSectionAssetNode(input, token, authority) {
+async function createSectionAssetNode(input, token, authority, options = {}) {
   let stage = 'input', construction = false;
   try {
+    const compressionCfg = normalizeCompressionOptions(options);
     const record = requests.get(token), callback = authorities.get(authority);
     if (!record || !callback) fail('SOURCE_INPUT_INVALID', 'input');
     const started = Date.now(), deadline = started + record.data.timeout_ms;
@@ -253,7 +262,7 @@ async function createSectionAssetNode(input, token, authority) {
     current('authorization');
     if (grant !== true) fail('SOURCE_PERMISSION_REJECTED', 'authorization');
     stage = 'admission';
-    const built = construct(owned, current, () => { stage = 'output'; });
+    const built = construct(owned, current, () => { stage = 'output'; }, compressionCfg);
     stage = 'output';
     const output = admitCreatedBytes(built.bytes);
     current('output');
@@ -264,6 +273,9 @@ async function createSectionAssetNode(input, token, authority) {
     for (const key of ['format_version', 'payload', 'representation_metadata']) delete retainedManifest[key];
     if (Object.hasOwn(owned.manifest, 'content_digest')) retainedManifest.content_digest = owned.manifest.content_digest;
     if (Object.hasOwn(owned.manifest, 'authoring')) retainedManifest.authoring = C.strict.copyJson(owned.manifest.authoring);
+    if (compressionCfg.tier1 && retainedManifest.compatibility?.min_loader_version === built.manifest.compatibility.min_loader_version) {
+      retainedManifest.compatibility.min_loader_version = owned.manifest.compatibility.min_loader_version;
+    }
     if (!isDeepStrictEqual(retainedManifest, owned.manifest) || !isDeepStrictEqual(metadataCodec.decode(output.manifest.representation_metadata), built.metadata)) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
     if (output.metadata.length !== built.members.length) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
     for (let i = 0; i < built.members.length; i++) {

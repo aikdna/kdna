@@ -1,8 +1,7 @@
 'use strict';
 // Candidate section capture. Metadata first; complete bytes only after native authorization.
 const fs = require('node:fs/promises');
-const { inflateRawSync } = require('node:zlib');
-const { LIMITS, crc32 } = require('./section-container.js');
+const { LIMITS, crc32, inflateRawStrict } = require('./section-container.js');
 const { entryName, reject } = require('./strict-input.js');
 const { digest } = require('./digests.js');
 const decoder = new TextDecoder('utf-8', {
@@ -134,9 +133,7 @@ async function openSourceRouteCapture(input) {
             if (row.method === 0)
                 b = raw;
             else if (row.method === 8)
-                b = inflateRawSync(raw, {
-                    maxOutputLength: LIMITS.entry
-                });
+                b = inflateRawStrict(raw, Math.max(1, row.size));
             else
                 reject('READ_CORE_CAPABILITY_UNAVAILABLE');
             need(b.length === row.size && crc32(b) === row.crc);
@@ -164,9 +161,7 @@ async function openSourceRouteCapture(input) {
                 bigint: true
             })) === statKey(initial));
             need(same(bytes.subarray(cdStart, cdStart + cdSize), directory) && same(bytes.subarray(end), footerObservation));
-            const raw = bytes.subarray(manifestRow.start, manifestRow.end), m = manifestRow.method === 0 ? raw : inflateRawSync(raw, {
-                maxOutputLength: LIMITS.entry
-            });
+            const raw = bytes.subarray(manifestRow.start, manifestRow.end), m = manifestRow.method === 0 ? raw : inflateRawStrict(raw, Math.max(1, manifestRow.size));
             need(same(m, manifestBytes));
             return bytes;
         }

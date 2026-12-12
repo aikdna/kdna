@@ -1,9 +1,24 @@
 'use strict';
 
-const { crc32: nativeCrc32 } = require('node:zlib');
+const { crc32: nativeCrc32, inflateRawSync } = require('node:zlib');
 const { entryName, reject } = require('./strict-input.js');
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ratio: 100 });
+function inflateRawStrict(bytes, maxOutputLength) {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0 || !Number.isSafeInteger(maxOutputLength) || maxOutputLength < 0) {
+    reject('READ_CORE_INVALID');
+  }
+  let res;
+  try {
+    res = inflateRawSync(bytes, { maxOutputLength: Math.max(1, maxOutputLength), info: true });
+  } catch {
+    reject('READ_CORE_INVALID');
+  }
+  if (!res || !(res.buffer instanceof Uint8Array) || res.buffer.length > maxOutputLength || res.engine?.bytesWritten !== bytes.length) {
+    reject('READ_CORE_INVALID');
+  }
+  return new Uint8Array(res.buffer);
+}
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;
@@ -42,7 +57,15 @@ function parseSectionContainer(bytes, inflate, metadata) {
     if (nameBytes.some((b, j) => bytes[local + 30 + j] !== b)) reject('READ_CORE_INVALID');
     const encoded = bytes.subarray(start, start + compressed); let decoded;
     if (method === 0) decoded = new Uint8Array(encoded);
-    else if (method === 8 && typeof inflate === 'function') decoded = new Uint8Array(inflate(encoded, LIMITS.entry));
+    else if (method === 8 && typeof inflate === 'function') {
+      try {
+        const inflated = inflate(encoded, Math.max(1, size));
+        decoded = new Uint8Array(inflated);
+      } catch (e) {
+        if (e && e.reason) throw e;
+        reject('READ_CORE_INVALID');
+      }
+    }
     else reject('READ_CORE_CAPABILITY_UNAVAILABLE');
     if (decoded.length !== size || crc32(decoded) !== crc) reject('READ_CORE_INVALID');
     if (i === 0 && (name !== 'mimetype' || local !== 0 || method !== 0)) reject('READ_CORE_INVALID');
@@ -57,4 +80,4 @@ function parseSectionContainer(bytes, inflate, metadata) {
   if (offset !== end || decoder.decode(entries.mimetype) !== 'application/vnd.kdna.asset' || !entries['kdna.json']) reject('READ_CORE_INVALID');
   return entries;
 }
-module.exports = { parseSectionContainer, crc32, LIMITS };
+module.exports = { parseSectionContainer, inflateRawStrict, crc32, LIMITS };

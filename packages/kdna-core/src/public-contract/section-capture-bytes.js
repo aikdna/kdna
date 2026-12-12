@@ -1,7 +1,6 @@
 'use strict';
 // Owned memory only. No asset-source filesystem operation or fabricated file identity.
-const {inflateRawSync}=require('node:zlib');
-const {LIMITS,crc32}=require('./section-container.js');
+const {LIMITS,crc32,inflateRawStrict}=require('./section-container.js');
 const {entryName,reject}=require('./strict-input.js');
 const {digest}=require('./digests.js');
 const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -37,11 +36,11 @@ async function openOwnedSectionCapture(owned,io){
   need(at===cdSize);let position=0;for(const row of [...rows].sort((a,b)=>a.local-b.local)){need(row.local===position);position=row.end;}need(position===cdStart);
   const directory=await range(cdStart,cdSize,'zip_directory');
   const manifestRow=rows.find(r=>r.name==='kdna.json'),mimeRow=rows.find(r=>r.name==='mimetype');need(manifestRow&&mimeRow);
-  async function member(row,purpose){const raw=await range(row.start,row.compressed,purpose);let b;if(row.method===0)b=raw;else if(row.method===8)b=inflateRawSync(raw,{maxOutputLength:LIMITS.entry});else reject('READ_CORE_CAPABILITY_UNAVAILABLE');need(b.length===row.size&&crc32(b)===row.crc);return b;}
+  async function member(row,purpose){const raw=await range(row.start,row.compressed,purpose);let b;if(row.method===0)b=raw;else if(row.method===8)b=inflateRawStrict(raw,Math.max(1,row.size));else reject('READ_CORE_CAPABILITY_UNAVAILABLE');need(b.length===row.size&&crc32(b)===row.crc);return b;}
   const mime=await member(mimeRow,'mimetype');need(decoder.decode(mime)==='application/vnd.kdna.asset');const manifestBytes=await member(manifestRow,'manifest');
   const identity=Object.freeze({capture_id:'capture:'+globalThis.crypto.randomUUID(),input_byte_length:length,manifest_bytes_digest:digest(manifestBytes),zip_directory_bytes_digest:digest(directory),identity_scope:'observed_metadata_and_loaded_sections_only',table_frames:[]});
   let consumed=false;const touchedMembers=new Set();
-  async function wholeAfterAuthorization(){need(!consumed);consumed=true;const bytes=await range(0,length,'whole_after_authorization');need(same(bytes.subarray(cdStart,cdStart+cdSize),directory)&&same(bytes.subarray(end),footerObservation));const raw=bytes.subarray(manifestRow.start,manifestRow.end),m=manifestRow.method===0?raw:inflateRawSync(raw,{maxOutputLength:LIMITS.entry});need(same(m,manifestBytes));return bytes;}
+  async function wholeAfterAuthorization(){need(!consumed);consumed=true;const bytes=await range(0,length,'whole_after_authorization');need(same(bytes.subarray(cdStart,cdStart+cdSize),directory)&&same(bytes.subarray(end),footerObservation));const raw=bytes.subarray(manifestRow.start,manifestRow.end),m=manifestRow.method===0?raw:inflateRawStrict(raw,Math.max(1,manifestRow.size));need(same(m,manifestBytes));return bytes;}
 
  return {identity,manifestBytes,rows:rows.map(row=>Object.freeze({...row})),io,
   wholeAfterAuthorization,assertUnchanged:async()=>{},close:async()=>{owned=null;}};
