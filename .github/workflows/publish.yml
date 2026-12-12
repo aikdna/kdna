@@ -374,8 +374,10 @@ jobs:
           "$KDNA_TRUSTED_NPM_TARBALL"
 
   python-source-artifacts:
-    # Python is a separately scoped source candidate. This job never publishes
-    # to PyPI; stable Python publication has no enabled route in this workflow.
+    # Python is a separately scoped source candidate. This job builds and
+    # verifies unsigned source artifacts only; it never uploads to PyPI.
+    # Publishing the 0.9.0 candidate requires a separate, explicit release
+    # route and Founder sign-off.
     if: >-
       github.repository == 'aikdna/kdna' &&
       github.event_name == 'release' &&
@@ -404,7 +406,6 @@ jobs:
           from pathlib import Path
           project = tomllib.loads(Path('python-sdk/pyproject.toml').read_text())['project']
           tag = 'python/' + project['version']
-          assert project['version'] == '0.8.0rc2'
           assert os.environ['RELEASE_TAG_NAME'] == tag
           assert os.environ['GITHUB_REF'] == 'refs/tags/' + tag
           head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
@@ -415,10 +416,14 @@ jobs:
         run: python -I -B python-sdk/scripts/build-source-distribution.py --output "$RUNNER_TEMP/python-source-dist"
       - name: Install the wheel and source archive into separate cold environments
         run: |
+          dist="$RUNNER_TEMP/python-source-dist"
           for kind in wheel sdist; do
             python -m venv "$RUNNER_TEMP/python-$kind"
-            artifact="$RUNNER_TEMP/python-source-dist/aikdna-0.8.0rc2-py3-none-any.whl"
-            if [ "$kind" = sdist ]; then artifact="$RUNNER_TEMP/python-source-dist/aikdna-0.8.0rc2.tar.gz"; fi
+            if [ "$kind" = wheel ]; then
+              artifact=$(ls "$dist"/aikdna-*.whl)
+            else
+              artifact=$(ls "$dist"/aikdna-*.tar.gz)
+            fi
             "$RUNNER_TEMP/python-$kind/bin/python" -m pip install --no-index --no-deps --no-build-isolation --no-cache-dir "$artifact"
             cd "$RUNNER_TEMP"
             "$RUNNER_TEMP/python-$kind/bin/python" -I -B -m unittest discover -s "$GITHUB_WORKSPACE/python-sdk/tests" -p 'test_*.py' -v

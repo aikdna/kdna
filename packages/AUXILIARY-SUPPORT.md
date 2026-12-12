@@ -4,7 +4,7 @@ These deliverables have separate contracts and publication states. They do not e
 
 | Deliverable | Published baseline | Complete-source scope | Native/browser parity |
 | --- | --- | --- | --- |
-| Python `aikdna` | PyPI `0.6.0`, different implementation/dependencies | Stdlib `0.8.0rc2`; Container/Payload `0.2.0`, Core `0.3.0`, IR/Read `0.2.0`; unsigned wheel/sdist source route | Not implemented or claimed |
+| Python `aikdna` | PyPI `0.6.0` (stable) and `0.8.0rc2` (prerelease) implement the retired historical `0.1.0` line; in-repo source candidate `0.9.0` is unpublished | Stdlib `0.9.0`; native Container `0.6.0` with RFC-0024 Tier-0/Tier-1 plus preserved Container `0.2.0` Core/Read compatibility; unsigned wheel/sdist source route | Native Container `0.6.0` path is implemented and tested in source; no published PyPI `0.9.0`, installed-consumer or registry evidence yet |
 | `@aikdna/kdna-conformance` | npm `0.2.0`, historical default loading suite and vector bundle | Additional dispatcher requires the complete Git worker, frozen 94 vectors and an explicit matching isolated runtime; its tuple is separate from native Read | Not established by either historical npm or frozen expectations |
 | `@aikdna/kdna` | npm `0.14.0`, CLI `0.36.1` / Core `0.21.0`, Node `>=20` | Same version marker with Core `0.22.0`, Node `>=22`; historical alias behavior | No migration bridge implemented |
 
