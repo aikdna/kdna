@@ -1,8 +1,27 @@
 'use strict';
+const {deflateRawSync}=require('node:zlib');
 const C=require('./section-common.js'), Codec=require('./section-scope-codec.js');
+const {LIMITS}=require('./section-container.js');
 const encoder=new (require('cbor-x/index-no-eval').Encoder)({useRecords:false,mapsAsObjects:true,structuredClone:false,alwaysUseFloat:true});
-function buildFrames(ir) {
+function normalizeCompressionOptions(options={}){
+  if(options===undefined||options===null)return {tier0:false,tier1:false,deflateLevel:6,minFrameCompressBytes:128};
+  if(typeof options!=='object'||Array.isArray(options))C.strict.reject('READ_INPUT_INVALID');
+  const compression=options.compression??'none';
+  if(!['none','rfc0024-tier0','rfc0024-tier1'].includes(compression))C.strict.reject('READ_INPUT_INVALID');
+  const frameCompression=options.frameCompression??(compression==='rfc0024-tier1'?'deflate-raw':'none');
+  if(!['none','deflate-raw'].includes(frameCompression))C.strict.reject('READ_INPUT_INVALID');
+  if(compression==='rfc0024-tier1'&&frameCompression==='none')C.strict.reject('READ_INPUT_INVALID');
+  const deflateLevel=options.deflateLevel??6;
+  if(!Number.isInteger(deflateLevel)||deflateLevel<1||deflateLevel>9)C.strict.reject('READ_INPUT_INVALID');
+  const minFrameCompressBytes=options.minFrameCompressBytes??128;
+  if(!Number.isSafeInteger(minFrameCompressBytes)||minFrameCompressBytes<0)C.strict.reject('READ_INPUT_INVALID');
+  const tier1=compression==='rfc0024-tier1'||frameCompression==='deflate-raw'||options.tier1===true;
+  const tier0=tier1||compression==='rfc0024-tier0'||options.deflateNonSection===true||options.tier0===true;
+  return {tier0,tier1,deflateLevel,minFrameCompressBytes};
+}
+function buildFrames(ir,options={}) {
   C.need(ir && Array.isArray(ir.nodes));
+  const {tier1,deflateLevel,minFrameCompressBytes}=normalizeCompressionOptions(options);
   const catalog = ir.catalog, data = [], nodeMap = [], topics = [];
   const add = (id,kind,records) => { const frame = {section_id:id,kind,records}; data.push(kind==='xref'?Codec.encodeFrame(frame):frame); if(kind!=='xref') for(const n of records) nodeMap.push({node_ref:n.id,section_id:id}); };
   const xrefs = (ordinal,jid) => {
@@ -17,9 +36,26 @@ function buildFrames(ir) {
   C.need(JSON.stringify(data.filter(x=>x.kind==='xref').flatMap(x=>Codec.decodeFrame(x).records))===JSON.stringify(ir.expansion_targets),'XREF_ORDER_INPUT');
   const packs=[], frames=[], sections=[];
   function append(id, value) {
-    const bytes=Buffer.from(encoder.encode(value)); C.decode(bytes); const ordinal=frames.length, p=Math.floor(ordinal/8); packs[p]??=[];
-    const offset=packs[p].reduce((n,b)=>n+b.length,0); const row={section_id:id,member:`sections/pack-${p}.kdnab`,offset_bytes:offset,length_bytes:bytes.length,pack_ordinal:ordinal,digest:C.sha(bytes)};
-    packs[p].push(bytes); frames.push({row,bytes,value}); return row;
+    const bytes=Buffer.from(encoder.encode(value)); C.decode(bytes);
+    C.need(bytes.length>=1&&bytes.length<=LIMITS.entry,'READ_CORE_INVALID');
+    const ordinal=frames.length, p=Math.floor(ordinal/8); packs[p]??=[];
+    const offset=packs[p].reduce((n,b)=>n+b.length,0);
+    const frameDigest=C.sha(bytes);
+    let row,storedBytes=bytes;
+    if(tier1){
+      let frameComp='none';
+      if(bytes.length>=minFrameCompressBytes){
+        const deflated=deflateRawSync(bytes,{level:deflateLevel});
+        if(deflated.length>0&&deflated.length<bytes.length&&bytes.length/deflated.length<=LIMITS.ratio){
+          frameComp='deflate-raw';
+          storedBytes=deflated;
+        }
+      }
+      row={section_id:id,member:`sections/pack-${p}.kdnab`,compression:frameComp,offset_bytes:offset,stored_length_bytes:storedBytes.length,decoded_length_bytes:bytes.length,pack_ordinal:ordinal,digest:frameDigest};
+    }else{
+      row={section_id:id,member:`sections/pack-${p}.kdnab`,offset_bytes:offset,length_bytes:bytes.length,pack_ordinal:ordinal,digest:frameDigest};
+    }
+    packs[p].push(storedBytes); frames.push({row,bytes,value}); return row;
   }
   for(const frame of data) { const loc=append(frame.section_id,frame); const row={...loc,kind:frame.kind,entry_count:frame.kind==='xref'?frame.records.length:0}; C.shape('Representation06DataSectionRow',row); sections.push(row); }
   const tables=[];
@@ -31,4 +67,4 @@ function buildFrames(ir) {
   }
   return {tables,packs:Object.fromEntries(packs.map((chunks,i)=>['sections/pack-'+i+'.kdnab',Buffer.concat(chunks)]))};
 }
-module.exports={buildFrames};
+module.exports={buildFrames,normalizeCompressionOptions};

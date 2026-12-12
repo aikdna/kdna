@@ -1,8 +1,7 @@
 'use strict';
-const {inflateRawSync}=require('node:zlib');
 const C=require('./section-common.js');
 const D=require('./digests.js');
-const {parseSectionContainer}=require('./section-container.js');
+const {parseSectionContainer,inflateRawStrict}=require('./section-container.js');
 const {restoreWholeFrames}=require('./section-frame-graph.js');
 const {reconstructPayload}=require('./section-reconstruct.js');
 const {validateDecodedPayload,assertContentBindings}=require('./semantic-admission.js');
@@ -16,7 +15,7 @@ const tuple=C.contract.module.versionTuple;
 // No old-format container or snapshot brand is manufactured by this source route.
 function admitPublicBytes(bytes,signaturePolicy,captureId,requestDigest,manifestBytes=null){
   const metadata=[];
-  const entries=parseSectionContainer(bytes,(b,maxOutputLength)=>inflateRawSync(b,{maxOutputLength}),metadata);
+  const entries=parseSectionContainer(bytes,inflateRawStrict,metadata);
   if(manifestBytes)C.need(Buffer.from(entries['kdna.json']).equals(Buffer.from(manifestBytes)),'SECTION_CAPTURE_CHANGED');
   const manifest=C.strict.parseJson(entries['kdna.json']);
   C.assertLoaderCompatible(manifest);

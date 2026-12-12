@@ -1,9 +1,8 @@
 'use strict';
 // The original kdsig helpers own the signature domain and cryptographic algorithm.
-const {inflateRawSync}=require('node:zlib');
 const C=require('./section-common.js'),{digest,digestCanonical}=require('./digests.js');
 const original=require('./protection-integrity.js'),signature=require('../signature.js');
-const {parseSectionContainer}=require('./section-container.js'),{encodeStored}=require('./container-writer.js'),{observeWhole}=require('./section-digests.js');
+const {parseSectionContainer,inflateRawStrict}=require('./section-container.js'),{encodeStored}=require('./container-writer.js'),{observeWhole}=require('./section-digests.js');
 const PROFILE='kdsig.ed25519',VERSION='0.1.0';
 const DEFAULT_POLICY=Object.freeze({requireSignature:false,expectedPublicKeyHex:null});
 function invalid(code='SECTION_SIGNATURE_INVALID',field='/signature.kdsig',subject=null){try{C.need(false,code);}catch(e){e.diagnostic={field,subject:typeof subject==='string'&&C.strict.identifier(subject)?subject:null};throw e;}}
@@ -78,7 +77,7 @@ function produce(entries,manifest,observations,metadata,captureId,requestDigest,
  if(options.checksums==='document_2'){const doc=require('./section-checksums.js').documentFor(working,observations);C.validate('ChecksumsDocument06',doc);working['checksums.json']=Buffer.from(C.strict.canonicalJson(doc),'utf8');C.need(working['checksums.json'].length<=1048576,'SECTION_CHECKSUMS_INVALID');}
  working['signature.kdsig']=original.signEntries(working,seed);
  const members=metadata.map(row=>({name:row.name,mode:row.mode,bytes:working[row.name]}));for(const name of ['checksums.json','signature.kdsig'])if(Object.hasOwn(working,name)&&!Object.hasOwn(entries,name))members.push({name,mode:0o100644,bytes:working[name]});
- const bytes=encodeStored(members),output=parseSectionContainer(bytes,(b,maxOutputLength)=>inflateRawSync(b,{maxOutputLength}));
+ const bytes=encodeStored(members),output=parseSectionContainer(bytes,inflateRawStrict);
  for(const [name,value]of Object.entries(entries))if(name!=='signature.kdsig'&&!(name==='checksums.json'&&options.checksums==='document_2'))C.need(Buffer.from(output[name]).equals(Buffer.from(value)),'SECTION_PRODUCER_MEMBER_CHANGED');
  C.need(Object.keys(output).length===Object.keys(working).length,'SECTION_PRODUCER_MEMBER_CHANGED');
  const observed=observeWhole(bytes,output,manifest,packNames);C.need(observed.C===observations.C&&observed.E.digest===observations.E.digest,'SECTION_PRODUCER_DIGEST_CHANGED');require('./section-checksums.js').verifyChecksums(output,observed,captureId,requestDigest);

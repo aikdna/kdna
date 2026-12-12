@@ -269,6 +269,20 @@ function normalizeProtectionOptions(options, sourceManifest, ownedBuffers) {
     throw protectionError('INPUT_INVALID', 'options.checksums must be a boolean', 'input');
   }
 
+  const compression = options.compression ?? 'none';
+  if (!['none', 'rfc0024-tier0', 'rfc0024-tier1'].includes(compression)) {
+    throw protectionError('INPUT_INVALID', 'options.compression must be none, rfc0024-tier0, or rfc0024-tier1', 'input');
+  }
+  const deflateNonSection =
+    options.deflateNonSection === true || compression === 'rfc0024-tier0' || compression === 'rfc0024-tier1';
+  if (options.deflateNonSection !== undefined && typeof options.deflateNonSection !== 'boolean') {
+    throw protectionError('INPUT_INVALID', 'options.deflateNonSection must be a boolean', 'input');
+  }
+  const deflateLevel = options.deflateLevel ?? 6;
+  if (!Number.isInteger(deflateLevel) || deflateLevel < 1 || deflateLevel > 9) {
+    throw protectionError('INPUT_INVALID', 'options.deflateLevel must be an integer between 1 and 9', 'input');
+  }
+
   const rawSlots =
     options.slots !== undefined
       ? options.slots
@@ -333,7 +347,15 @@ function normalizeProtectionOptions(options, sourceManifest, ownedBuffers) {
     };
   });
 
-  return { asset_uid: assetUid, entitlement, checksums, slots };
+  return {
+    asset_uid: assetUid,
+    entitlement,
+    checksums,
+    slots,
+    containerCompression: deflateNonSection
+      ? { compression: 'rfc0024-tier0', deflateLevel }
+      : {},
+  };
 }
 
 function makeChecksumsDocument1(entries, manifest, E) {
@@ -602,7 +624,7 @@ async function packProtectedContainer({
     throw protectionError('ENVELOPE_INVALID', 'Protected container member count exceeds limit', 'output');
   }
 
-  const bytes = encodeStoredBytes(members);
+  const bytes = encodeStoredBytes(members, protectionConfig.containerCompression);
   const verified = await openProtectedSectionBytesWithHostCrypto(
     bytes,
     {

@@ -15,6 +15,11 @@ export interface BrowserSectionCreationInput {
 
 export interface BrowserSectionCreationOptions {
   readonly checksums?: boolean;
+  readonly compression?: 'none' | 'rfc0024-tier0' | 'rfc0024-tier1';
+  readonly frameCompression?: 'none' | 'deflate-raw';
+  readonly deflateLevel?: number;
+  readonly deflateNonSection?: boolean;
+  readonly minFrameCompressBytes?: number;
 }
 
 export interface BrowserSectionDigests {
@@ -52,4 +57,5 @@ export declare function createSectionAssetBytes(
 
 export declare function createSectionChecksumsBytes(
   input: Uint8Array | { readonly bytes: Uint8Array },
+  options?: Pick<BrowserSectionCreationOptions, 'compression' | 'deflateLevel' | 'deflateNonSection'>,
 ): BrowserSectionChecksumsResult;

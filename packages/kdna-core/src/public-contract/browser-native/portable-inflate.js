@@ -18,7 +18,7 @@ function inflate(bytes,maximum) {
   // when a bounded output buffer fills before the stream has been drained.
   // An actual end marker is still mandatory below, including for empty output.
   const completed=decoder.push(bytes,false);
-  if(!completed||!decoder.ended||decoder.err)throw new Error('Invalid deflate stream');
+  if(!completed||!decoder.ended||decoder.err||decoder.strm.avail_in!==0)throw new Error('Invalid deflate stream');
   const result=new Uint8Array(length);let offset=0;
   for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}
   return result;

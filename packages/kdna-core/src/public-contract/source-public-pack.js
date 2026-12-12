@@ -3,16 +3,18 @@ const C=require('./section-common.js');
 const D=require('./digests.js');
 const {buildIR}=require('./canonical-ir.js');
 const {validateDecodedPayload}=require('./semantic-admission.js');
-const {buildFrames}=require('./source-route-frame-writer.js');
+const {buildFrames,normalizeCompressionOptions}=require('./source-route-frame-writer.js');
+const {KDNA_LOADER_VERSION,compareLoaderVersions}=require('../loader-compatibility.js');
 const M=require('./section-metadata-codec.js');
 const {encodeStored}=require('./container-writer.js');
 const {admitPublicBytes}=require('./source-public-admission.js');
 const {isDeepStrictEqual}=require('node:util');
 
-function packPublic(source,edits,policy,captureId,requestDigest){
+function packPublic(source,edits,policy,captureId,requestDigest,options={}){
   const entries={...source.entries};
+  const compressionCfg=normalizeCompressionOptions(options);
   let manifest,payload=source.payload;
-  if(Object.keys(edits).length){
+  if(Object.keys(edits).length||compressionCfg.tier1){
     manifest=structuredClone(edits.manifest??source.manifest);
     payload=structuredClone(edits.payload??source.payload);
     C.validate('Manifest06Candidate',manifest);
@@ -20,10 +22,13 @@ function packPublic(source,edits,policy,captureId,requestDigest){
     // then replaced by the representation built from these exact authored values.
     validateDecodedPayload(manifest,payload);
     const ir={...buildIR(manifest,payload,entries),tuple:structuredClone(C.contract.module.versionTuple)};
-    const built=buildFrames(ir),oldPacks=Object.keys(entries).filter(n=>n.startsWith('sections/'));
+    const built=buildFrames(ir,compressionCfg),oldPacks=Object.keys(entries).filter(n=>n.startsWith('sections/'));
     const newPacks=Object.keys(built.packs);
     manifest.runtime.mandatory_entries=[...new Set(manifest.runtime.mandatory_entries.flatMap(n=>oldPacks.includes(n)?newPacks:[n]))];
-    manifest.payload={layout:'sections',encoding:'strict-cbor-frames',encrypted:false,tables:built.tables,xref_codec:'frame-local-ordered-scope-dictionary/1'};
+    if(compressionCfg.tier1&&compareLoaderVersions(manifest.compatibility.min_loader_version,KDNA_LOADER_VERSION)<0){
+      manifest.compatibility.min_loader_version=KDNA_LOADER_VERSION;
+    }
+    manifest.payload={layout:'sections',encoding:compressionCfg.tier1?'strict-cbor-frames-compressed/1':'strict-cbor-frames',encrypted:false,tables:built.tables,xref_codec:'frame-local-ordered-scope-dictionary/1'};
     const {nodes,expansion_targets,...meta}=ir;
     meta.node_order=nodes.map(n=>n.id);
     meta.ir_digest_claim=D.digestCanonical(ir);
@@ -46,7 +51,12 @@ function packPublic(source,edits,policy,captureId,requestDigest){
   const members=source.metadata.filter(r=>Object.hasOwn(entries,r.name)).map(r=>({...r,bytes:entries[r.name]}));
   for(const [name,bytes]of Object.entries(entries))if(!members.some(r=>r.name===name))members.push({name,type:'file',mode:0o100644,bytes});
   C.need(members.length<=128,'READ_CORE_INVALID');
-  const bytes=encodeStored(members);
+  const containerEncodeOpts=compressionCfg.tier1
+    ?{compression:'rfc0024-tier1',deflateLevel:compressionCfg.deflateLevel}
+    :compressionCfg.tier0
+      ?{compression:'rfc0024-tier0',deflateLevel:compressionCfg.deflateLevel}
+      :{};
+  const bytes=encodeStored(members,containerEncodeOpts);
   const output=admitPublicBytes(bytes,policy,captureId,requestDigest);
   C.need(isDeepStrictEqual(output.payload,payload),'SECTION_SOURCE_PAYLOAD_CHANGED');
   const actions=[];
