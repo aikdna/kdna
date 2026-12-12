@@ -2,7 +2,7 @@
 > This package is one coordinate of the combination listed in the [top-level entry](../../README.md); that entry renders publication state, registry status and the installation route from the release-coordinate matrix.
 
 
-Package `@aikdna/kdna-core` version `0.37.16`, paired with exact Read `0.13.10`.
+Package `@aikdna/kdna-core` version `0.37.17`, paired with exact Read `0.13.11`.
 The compiled browser/Node tuple is Core `kdna.core/0.8.2`,
 Container `0.5.0`, Payload `0.5.1`, Canonical IR `0.6.1`, Read `0.6.4`,
 and Capsule/Plan/Host/Trace `0.3.1`.
@@ -10,7 +10,7 @@ This version uses a strict-CSP, zero-eval schema runtime, native
 `id-aes256-wrap` RFC-0018 key wrapping, pre-schema
 `compatibility.min_loader_version` enforcement across `0.6.0` admission routes,
 bounded structured shape diagnostics, zero-`fs` / zero-`@noble` browser section
-creation and Host-crypto envelope subpaths, and pairs with exact Read `0.13.10`.
+creation and Host-crypto envelope subpaths, and pairs with exact Read `0.13.11`.
 Native section
 subpaths separately use Container `0.6.0` and Read `0.7.0-candidate`. See the
 [specification index](../../SPEC-INDEX.md) and

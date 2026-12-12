@@ -10,6 +10,7 @@ const zlib = require('node:zlib');
 
 const F = require('../../../conformance/public-contract/test/bytes-fixtures.cjs');
 const {
+  KDNA_LOADER_VERSION,
   RFC0024_TIER1_MIN_LOADER_VERSION,
   SUPPORTED_LOADER_VERSION,
   compareLoaderVersions,
@@ -846,6 +847,11 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
 
 test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 / 0.38.0 / 99.0.0', async () => {
   assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
+  assert.equal(KDNA_LOADER_VERSION, coreVersion);
+  assert.ok(
+    compareLoaderVersions(KDNA_LOADER_VERSION, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0,
+    'package coordinate must not be older than the Tier-1 min loader version',
+  );
   assert.ok(compareLoaderVersions(SUPPORTED_LOADER_VERSION, '0.37.17') >= 0);
 
   const input = makeWhitepaper40Input({ judgmentCount: 4 });

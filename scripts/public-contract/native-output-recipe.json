@@ -1,7 +1,7 @@
 {
   "format": "kdna.native-output-recipe/1",
   "source": "specs/public-semantic-source.json",
-  "input_sha256": "ad64d24d45c05bb02b05afae15c4d021d421a43ea4f8513b8c2277dab18b234d",
+  "input_sha256": "5f025e227fa4757dfd52ad622401de04fd4082537b3cf218970e2cfb197213b5",
   "base_type_order": [
     "StaticPolicyCandidate",
     "StaticPolicyEntry",
@@ -1840,16 +1840,22 @@
       "typescript": {
         "generated": true,
         "prefixItems_support": false,
-        "opaque_brands_declared_here": ["NativeSectionByteReadAuthority06"],
+        "opaque_brands_declared_here": [
+          "NativeSectionByteReadAuthority06"
+        ],
         "import_export_rows": [
           {
             "action": "import",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -2024,12 +2030,16 @@
         "import_export_rows": [
           {
             "action": "import",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -2126,16 +2136,22 @@
       "typescript": {
         "generated": true,
         "prefixItems_support": true,
-        "opaque_brands_declared_here": ["NativeBrowserSectionByteReadAuthority06"],
+        "opaque_brands_declared_here": [
+          "NativeBrowserSectionByteReadAuthority06"
+        ],
         "import_export_rows": [
           {
             "action": "import",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": ["WholeSectionSnapshot06"],
+            "names": [
+              "WholeSectionSnapshot06"
+            ],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -2499,7 +2515,7 @@
     {
       "pointer": "/representation_candidate",
       "output": "packages/kdna-core/src/public-contract/sections/contract.json",
-      "input_digest": "sha256:039461bc742c5cb0c924402dc69114c5115e4e787d214702d96628e90b151bdb",
+      "input_digest": "sha256:fb5245d1c78b410eee8b4616f1c1512dcdfcb549f22b48340df44aa627fffd5e",
       "operations": [
         {
           "action": "replace",
@@ -2759,7 +2775,7 @@
         {
           "action": "delete",
           "pointer": "/a15_protection/browser_adapter",
-          "expected_before_sha256": "sha256:08c41a0558aff4a988ff83d892534ef136fdf290d9667b024a802e4c9559e14c"
+          "expected_before_sha256": "sha256:b4979ac9c8bc8bde162c0abffd59719c47309bdbe1257bb7c37359f3a163d64b"
         }
       ],
       "output_digest": "sha256:38373dc9112c9701cb20d4df23ab9d10e0e47d7ffb0859bf8205f346d0b81fed",
@@ -3131,9 +3147,9 @@
     {
       "pointer": "/representation_candidate/a15_protection/browser_adapter",
       "output": "packages/kdna-core/src/public-contract/protected-browser-contract/contract.json",
-      "input_digest": "sha256:08c41a0558aff4a988ff83d892534ef136fdf290d9667b024a802e4c9559e14c",
+      "input_digest": "sha256:b4979ac9c8bc8bde162c0abffd59719c47309bdbe1257bb7c37359f3a163d64b",
       "operations": [],
-      "output_digest": "sha256:08c41a0558aff4a988ff83d892534ef136fdf290d9667b024a802e4c9559e14c",
+      "output_digest": "sha256:b4979ac9c8bc8bde162c0abffd59719c47309bdbe1257bb7c37359f3a163d64b",
       "historical_original_source": {
         "scope": "new_browser_adapter_has_no_historical_original_contract",
         "coordinate": "urn:kdna:source:browser-protected-adapter"
@@ -3164,15 +3180,15 @@
     },
     {
       "pointer": "/protected_source",
-      "digest": "sha256:25828944ec01a7c685b0db675a87f5f7d1df8b430d255274a59e4917e4c868cd"
+      "digest": "sha256:4f11717253d625c1d5691088021b0625f58343b5df76b5db6b78cc92a41a062e"
     },
     {
       "pointer": "/protection_admission",
-      "digest": "sha256:406bc535d2e5fce734d252f0e18decdc6c0fbc6c09a3507b3ab78884854ff385"
+      "digest": "sha256:c05ef201ce1bc5b7a17cba20c4095b2ab87793db2fc7c23dc9eb27796f40c2b5"
     },
     {
       "pointer": "/external_grant_issuer",
-      "digest": "sha256:d566283238541277297e04c8f1b6fc6d2e10bb29436bf37dadad5acb1979ea65"
+      "digest": "sha256:48f60691f4ac0a828b9997b2fde62981a19aabc69b62ca2aa49a6a3e3bb6a7a8"
     }
   ],
   "base_json_projections": [
@@ -3371,12 +3387,16 @@
       },
       {
         "action": "import",
-        "names": ["ProtectedSectionSourcePreview06"],
+        "names": [
+          "ProtectedSectionSourcePreview06"
+        ],
         "coordinate": "./source06/types.js"
       },
       {
         "action": "export",
-        "names": ["*"],
+        "names": [
+          "*"
+        ],
         "coordinate": "./source06/types.js"
       }
     ]

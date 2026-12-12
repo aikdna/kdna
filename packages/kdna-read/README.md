@@ -1,7 +1,7 @@
 # KDNA Read
 
-Package `@aikdna/kdna-read` version `0.13.10`, declaring the exact peer
-`@aikdna/kdna-core@0.37.16`. The browser/Node contract remains
+Package `@aikdna/kdna-read` version `0.13.11`, declaring the exact peer
+`@aikdna/kdna-core@0.37.17`. The browser/Node contract remains
 `kdna.read/0.6.4`, Core `kdna.core/0.8.2` and Canonical IR `0.6.1`;
 the native section route separately uses `kdna.read/0.7.0-candidate`.
 This version uses the strict-CSP zero-eval schema runtime, preserves
@@ -9,7 +9,7 @@ mandatory-closure `scope`, `boundaries`, `exceptions`, and `misuse` fields in
 body view, surfaces `deferred_summary` and `catalog_overview`, supports opt-in
 `maxInlineBrakeHops` transitive closure hop-folding in `/compact-view`, forwards
 `READ_UNSUPPORTED_VERSION` compatibility diagnostics, and declares exact peer
-`@aikdna/kdna-core@0.37.16`.
+`@aikdna/kdna-core@0.37.17`.
 Read consumes a genuine private Core snapshot and preserves authored focus,
 form, answer kind, method, core expression, typed Plan/policy and reference
 closures. It does not parse containers or recreate an IR. Source availability
