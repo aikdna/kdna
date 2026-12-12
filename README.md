@@ -61,15 +61,15 @@ In public benchmark case **`CR-03`** ([full diff, rubric & raw model outputs](ht
 
 ## Experience a Real `.kdna` Work
 
-Our first official public judgment work—**AIKDNA Whitepaper `2.1.0`** (*《AIKDNA白皮书》*, authored by Zhang Ling / 张零 · `CC BY 4.0` · `40` connected judgments)—is available in both Chinese and equivalent English `.kdna` editions (open `.kdna` files and `@aikdna/kdna-cli` remain permanently account-free):
+Our first official public judgment work—**AIKDNA Whitepaper `2.1.2`** (*《AIKDNA白皮书》*, authored by Zhang Ling / 张零 · `CC BY 4.0` · `40` connected judgments · `57` relations)—is available in both Chinese and equivalent English `.kdna` editions (open `.kdna` files and `@aikdna/kdna-cli` remain permanently account-free):
 
-- **Chinese `.kdna` (`zh-CN`):** [`kdna-whitepaper-2.1.0.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna) (`3,983,067` bytes · SHA-256 `d62152e349ead0380d2becaac28a70cab787623e8f57daab984d650355d2ed24`, creator `张零`)
-- **English `.kdna` (`en`):** [`kdna-whitepaper-2.1.0.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna) (`4,056,299` bytes · SHA-256 `16fce819610990dfb9a01000804ca241728098878120cfe6d9f90adc35640c3b`, creator `Zhang Ling`)
-- **macOS Desktop App (Apple Silicon, Developer ID Signed & Apple Notarized):** [aikdna.com/en/downloads](https://aikdna.com/en/downloads) (GitHub Releases mirror & SHA-256 checksums: [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases); permanently free; opens the built-in bilingual *AIKDNA Whitepaper* and local public or password-protected `.kdna` files offline without signing in, with optional free `AIKDNA ID` sign-in for multi-tab comparison; additional bilingual exemplars are downloadable account-free from [aikdna.com/en/explore](https://aikdna.com/en/explore) and [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases); non-Mac users can use `@aikdna/kdna-cli`, `@aikdna/kdna-mcp-server`, or [aikdna.com/en/explore](https://aikdna.com/en/explore))
-- **Public Reference Repository & Permanent DOI:** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) (bilingual `2.1.0` editions, SHA-256 digests, and verification checks) · Zenodo Archive DOI [`10.5281/zenodo.24942589`](https://doi.org/10.5281/zenodo.24942589) (Concept DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588))
+- **Chinese `.kdna` (`zh-CN`):** [`kdna-whitepaper-2.1.2.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna) (`4,383,820` bytes · SHA-256 `8ee1761a43b6a429aafdb8e717c554753982bc3129274d5b0b6514975ab64849`, creator `张零` · [CDN mirror](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna))
+- **English `.kdna` (`en`):** [`kdna-whitepaper-2.1.2.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.2/kdna-whitepaper-2.1.2.en.kdna) (`4,462,987` bytes · SHA-256 `f60aba4ca28ca625ed6435f3d1d362740ef02049a009fdbad8d9d336df1c8f25`, creator `Zhang Ling` · [CDN mirror](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna))
+- **macOS Desktop App (`KDNA Reader v0.3.9` build 35 · Apple Silicon, Developer ID Signed & Apple Notarized):** [aikdna.com/en/downloads](https://aikdna.com/en/downloads) (GitHub Releases mirror & SHA-256 checksums: [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases); permanently free; opens the built-in bilingual *AIKDNA Whitepaper* `2.1.2` and local public or password-protected `.kdna` files offline without signing in, with optional free `AIKDNA ID` sign-in for multi-tab comparison; additional bilingual exemplars are downloadable account-free from [aikdna.com/en/explore](https://aikdna.com/en/explore) and [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases); non-Mac users can use `@aikdna/kdna-cli`, `@aikdna/kdna-mcp-server`, or [aikdna.com/en/explore](https://aikdna.com/en/explore))
+- **Public Reference Repository & Permanent DOI:** [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) (bilingual `2.1.2` editions, SHA-256 digests, and verification checks) · Zenodo Archive DOI [`10.5281/zenodo.24942589`](https://doi.org/10.5281/zenodo.24942589) (Concept DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588))
 
 > **Copy & paste to your Agent (Claude Code / Cursor / Codex / Antigravity; requires Node.js `>=22`):**
-> `Download kdna-whitepaper-2.1.0.en.kdna from https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.0/kdna-whitepaper-2.1.0.en.kdna, run npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.en.kdna --mode catalog --format human --allow-read to browse the 40-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
+> `Download kdna-whitepaper-2.1.2.en.kdna from https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.2/kdna-whitepaper-2.1.2.en.kdna, run npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna --mode catalog --format human --allow-read to browse the 40-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
 
 ---
 
@@ -132,8 +132,8 @@ Companion public repositories and apps:
 - [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) — Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`)
 - [KDNA Work `v0.2.0`](https://kdnawork.com) ([`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)) — Open-source (`Apache-2.0`) local-first desktop workstation for `.kdna` assets (skip-login offline use, BYO-LLM / Ollama, zero cloud heartbeat)
 - [KDNA Hub](https://kdnahub.com) ([`aikdna/kdna-hub`](https://github.com/aikdna/kdna-hub)) — Open `.kdna` discovery & structural verification index (GitOps PR registry, zero binary custody)
-- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.0` and domain exemplars)
-- [KDNA Reader](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — Free, Apple-notarized macOS desktop app (Apple Silicon; zero-login built-in Whitepaper & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages)
+- [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) — Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.1.2` and domain exemplars)
+- [KDNA Reader `v0.3.9`](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) — Free, Apple-notarized macOS desktop app (Apple Silicon, build 35; zero-login built-in *AIKDNA Whitepaper* `2.1.2` & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages)
 - [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) — Official Homebrew Cask tap (`brew tap aikdna/tap && brew install --cask kdna-work kdna-reader`)
 
 ---
@@ -141,7 +141,7 @@ Companion public repositories and apps:
 ## Published Package Coordinates
 
 <!-- release-coordinates:begin source=docs/release-coordinates.json -->
-**Current publication state (2026-12-08).** Active Container `0.6.0` stable npm coordinates are
+**Current publication state (2026-12-12).** Active Container `0.6.0` stable npm coordinates are
 published from their reviewed source commits (archived Container `0.5.0` Studio packages remain recorded in
 [release-coordinates.json](./docs/release-coordinates.json) and [current-release-support.md](./docs/current-release-support.md)):
 

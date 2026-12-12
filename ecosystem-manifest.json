@@ -183,11 +183,11 @@
       "supported_access_modes": ["public"],
       "supported_entitlement_profiles": [],
       "known_limitations": [
-        "the current repository main branch and release kdna-whitepaper-2.1.0 publish the bilingual AIKDNA Whitepaper 2.1.0 (kdna-whitepaper-2.1.0.zh-CN.kdna and kdna-whitepaper-2.1.0.en.kdna, CC-BY-4.0, Container 0.6.0, 40 judgments), mirrored byte-identically with .sha256 sidecars at https://dl.aikdna.com/whitepaper/2.1.0/ (manifest https://dl.aikdna.com/whitepaper/latest.json)",
-        "this compatibility-manifest component record remains pinned to the historical 0.1.1 snapshot commit and release tag used by the pre-0.6.0 compatibility lock, where artifacts was empty prior to the 1.0.0–2.1.0 whitepaper releases",
+        "the current repository main branch and release kdna-whitepaper-2.1.2 publish the bilingual AIKDNA Whitepaper 2.1.2 (kdna-whitepaper-2.1.2.zh-CN.kdna and kdna-whitepaper-2.1.2.en.kdna, CC-BY-4.0, Container 0.6.0, 40 judgments), mirrored byte-identically with .sha256 sidecars at https://dl.aikdna.com/whitepaper/2.1.2/ (manifest https://dl.aikdna.com/whitepaper/latest.json)",
+        "this compatibility-manifest component record remains pinned to the historical 0.1.1 snapshot commit and release tag used by the pre-0.6.0 compatibility lock, where artifacts was empty prior to the 1.0.0–2.1.2 whitepaper releases",
         "the repository package is private validation tooling, so this component is recorded as package-less and binds its release tag and commit instead of npm package evidence"
       ],
-      "recommended_entrypoint": "download kdna-whitepaper-2.1.0.en.kdna or kdna-whitepaper-2.1.0.zh-CN.kdna (plus .sha256) from https://dl.aikdna.com/whitepaper/2.1.0/ or https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0 and read via KDNA Reader or npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode overview --format human --allow-read",
+      "recommended_entrypoint": "download kdna-whitepaper-2.1.2.en.kdna or kdna-whitepaper-2.1.2.zh-CN.kdna (plus .sha256) from https://dl.aikdna.com/whitepaper/2.1.2/ or https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.2 and read via KDNA Reader or npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode overview --format human --allow-read",
       "legacy_replacement": null
     },
     {
@@ -237,7 +237,7 @@
       "supported_access_modes": ["public"],
       "supported_entitlement_profiles": [],
       "known_limitations": [
-        "public binary-only GitHub Releases mirror for signed and Apple-notarized macOS Apple Silicon KDNA Reader binaries (compatibility snapshot 0.3.4 / current release v0.3.8-build34 mirrored at https://dl.aikdna.com/reader/) and SHA-256 checksums; desktop application source remains private"
+        "public binary-only GitHub Releases mirror for signed and Apple-notarized macOS Apple Silicon KDNA Reader binaries (compatibility snapshot 0.3.4 / current release v0.3.9-build35 mirrored at https://dl.aikdna.com/reader/) and SHA-256 checksums; desktop application source remains private"
       ],
       "recommended_entrypoint": "https://github.com/aikdna/kdna-reader-releases/releases (or https://aikdna.com/en/downloads)",
       "legacy_replacement": null
