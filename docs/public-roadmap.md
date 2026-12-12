@@ -16,8 +16,8 @@ Public, local, and password-protected (`0.6.0`) `.kdna` creation, local encrypti
 | Official CLI | `kdna-cli` (`@aikdna/kdna-cli@0.47.7`) | Author (`init`, `validate-input`, `create`, `review`), protect (`protect`/`unprotect`), validate, selectively read (`read`), compare (`diff`), and revise (`source-open` / `source-pack`) `.kdna` works |
 | Agent Integration | `kdna-skills` | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`) |
 | Desktop Workspace | `kdna-work` (`Apache-2.0`, public preview) | Open-source local-first desktop workspace for using local `.kdna` works in AI-assisted tasks |
-| Public Works | `kdna-assets` | Openly licensed `.kdna` judgment works (starting with bilingual *AIKDNA Whitepaper* `2.1.0`, `40` connected judgments, `CC BY 4.0`) |
-| Human Reading | [KDNA Reader for macOS](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases)) | Free macOS desktop app for reading, reviewing, and exploring `.kdna` works (binary releases & SHA-256 mirror) |
+| Public Works | `kdna-assets` | Openly licensed `.kdna` judgment works (starting with bilingual *AIKDNA Whitepaper* `2.1.2`, `40` connected judgments, `CC BY 4.0`) |
+| Human Reading | [KDNA Reader `v0.3.9` for macOS](https://aikdna.com/en/downloads) ([`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)) | Free macOS desktop app (build 35, bundling *AIKDNA Whitepaper* `2.1.2`) for reading, reviewing, and exploring `.kdna` works (binary releases & SHA-256 mirror) |
 
 Internal web application workspaces, archived historical `pre-0.6.0` repositories, cloud sync infrastructure, and unpublished experiments remain in private repositories outside the public API commitment.
 

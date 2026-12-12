@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { inspectKdna, InspectError, LIMITS } from '../docs/inspector/inspector-core.mjs';
+import { inspectKdna, InspectError, LIMITS, readZip } from '../docs/inspector/inspector-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const coreRequire = createRequire(path.join(ROOT, 'packages', 'kdna-core', 'package.json'));
+const { Encoder } = coreRequire('cbor-x/index-no-eval');
+const { encodeStoredBytes } = coreRequire(
+  './src/public-contract/browser-native/container-writer-browser.js',
+);
+const metadataCodec = coreRequire('./src/public-contract/browser-native/section-metadata-codec.js');
 const read = (rel) => new Uint8Array(fs.readFileSync(path.join(ROOT, rel)));
 const SAMPLE = 'examples/native-team-update/team-update-1.0.0.kdna';
 
@@ -93,4 +100,67 @@ test('generated page is fresh, offline, account-free and syntactically valid', (
   fs.writeFileSync(tmp, script);
   const syntax = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
   assert.equal(syntax.status, 0, syntax.stderr);
+});
+
+test('inspector handles plain, metadataCodec, JSON-string, and CBOR-encoded representation_metadata safely', async () => {
+  const entries = await readZip(read(SAMPLE));
+  const baseManifest = JSON.parse(
+    new TextDecoder().decode(entries.find((e) => e.name === 'kdna.json').data),
+  );
+  const encodedRep = baseManifest.representation_metadata;
+  const decodedRep = metadataCodec.decode(encodedRep);
+  const cborEncoder = new Encoder({
+    useRecords: false,
+    mapsAsObjects: true,
+    structuredClone: false,
+  });
+  const cborBytes = new Uint8Array(cborEncoder.encode(encodedRep));
+  const cborBase64 = Buffer.from(cborBytes).toString('base64');
+
+  const repackWithRep = (repValue) => {
+    const manifest = { ...baseManifest, representation_metadata: repValue };
+    const members = entries.map((e) => ({
+      name: e.name,
+      type: 'file',
+      mode: 0o100644,
+      bytes: e.name === 'kdna.json' ? Buffer.from(JSON.stringify(manifest)) : e.data,
+    }));
+    return encodeStoredBytes(members);
+  };
+
+  for (const [label, repValue] of [
+    ['decoded plain object (without codec)', decodedRep],
+    ['metadataCodec (node-order-index/1)', encodedRep],
+    ['JSON stringified metadata', JSON.stringify(encodedRep)],
+    ['CBOR base64 string', cborBase64],
+    ['CBOR byte array', [...cborBytes]],
+    ['CBOR wrapper object', { codec: 'cbor', data: cborBase64 }],
+  ]) {
+    const report = await inspectKdna(repackWithRep(repValue));
+    assert.equal(report.tuple?.container, '0.6.0', `${label}: tuple missing`);
+    assert.equal(
+      report.tuple?.payload_profile,
+      'kdna.payload.judgment',
+      `${label}: payload_profile missing`,
+    );
+    assert.deepEqual(
+      report.catalog.map((c) => c.judgment_id),
+      ['update:order', 'update:evidence', 'update:rationale'],
+      `${label}: catalog mismatch`,
+    );
+    assert.ok(
+      report.notices.every((n) => n.level === 'info'),
+      `${label}: unexpected warning`,
+    );
+  }
+
+  const corruptReport = await inspectKdna(repackWithRep('not-valid-json-or-cbor!!!'));
+  assert.equal(corruptReport.tuple, null);
+  assert.deepEqual(corruptReport.catalog, []);
+  assert.ok(
+    corruptReport.notices.some(
+      (n) => n.level === 'warn' && /representation_metadata could not be decoded/.test(n.text),
+    ),
+    'unparseable representation_metadata must emit a warning notice rather than fail silently',
+  );
 });

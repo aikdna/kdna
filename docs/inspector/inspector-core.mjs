@@ -125,7 +125,245 @@ async function sha256Hex(bytes) {
 }
 
 function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    !ArrayBuffer.isView(value)
+  );
+}
+
+function isByteArray(value) {
+  return (
+    value instanceof Uint8Array ||
+    (Array.isArray(value) && value.every((b) => Number.isInteger(b) && b >= 0 && b <= 255))
+  );
+}
+
+function decodeBase64Bytes(text) {
+  if (typeof globalThis.atob !== 'function') return null;
+  const cleaned = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (!cleaned || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) return null;
+  const padded =
+    cleaned.length % 4 === 0 ? cleaned : cleaned + '='.repeat(4 - (cleaned.length % 4));
+  try {
+    const bin = globalThis.atob(padded);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function decodeCborValue(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let pos = 0;
+  let items = 0;
+  const MAX_ITEMS = 50000;
+  const MAX_DEPTH = 16;
+
+  function readUint(ai) {
+    if (ai < 24) return ai;
+    if (ai === 24) {
+      if (pos + 1 > bytes.length) throw new Error('EOF');
+      return bytes[pos++];
+    }
+    if (ai === 25) {
+      if (pos + 2 > bytes.length) throw new Error('EOF');
+      const v = view.getUint16(pos, false);
+      pos += 2;
+      return v;
+    }
+    if (ai === 26) {
+      if (pos + 4 > bytes.length) throw new Error('EOF');
+      const v = view.getUint32(pos, false);
+      pos += 4;
+      return v;
+    }
+    if (ai === 27) {
+      if (pos + 8 > bytes.length) throw new Error('EOF');
+      const v = Number(view.getBigUint64(pos, false));
+      pos += 8;
+      return v;
+    }
+    throw new Error('INDEFINITE_OR_RESERVED');
+  }
+
+  function readFloat16() {
+    if (pos + 2 > bytes.length) throw new Error('EOF');
+    const half = view.getUint16(pos, false);
+    pos += 2;
+    const exp = (half >> 10) & 0x1f;
+    const mant = half & 0x3ff;
+    const sign = half & 0x8000 ? -1 : 1;
+    if (exp === 0) return sign * Math.pow(2, -14) * (mant / 1024);
+    if (exp === 31) return mant === 0 ? sign * Infinity : NaN;
+    return sign * Math.pow(2, exp - 15) * (1 + mant / 1024);
+  }
+
+  function readItem(depth) {
+    if (depth > MAX_DEPTH) throw new Error('DEPTH');
+    if (++items > MAX_ITEMS) throw new Error('ITEMS');
+    if (pos >= bytes.length) throw new Error('EOF');
+    const initial = bytes[pos++];
+    const major = initial >> 5;
+    const ai = initial & 0x1f;
+
+    if (major === 0) return readUint(ai);
+    if (major === 1) return -1 - readUint(ai);
+    if (major === 2) {
+      const len = readUint(ai);
+      if (pos + len > bytes.length) throw new Error('EOF');
+      const slice = bytes.subarray(pos, pos + len);
+      pos += len;
+      return slice;
+    }
+    if (major === 3) {
+      const len = readUint(ai);
+      if (pos + len > bytes.length) throw new Error('EOF');
+      const text = decoder.decode(bytes.subarray(pos, pos + len));
+      pos += len;
+      return text;
+    }
+    if (major === 4) {
+      const len = readUint(ai);
+      if (len > MAX_ITEMS) throw new Error('ITEMS');
+      const arr = [];
+      for (let i = 0; i < len; i++) arr.push(readItem(depth + 1));
+      return arr;
+    }
+    if (major === 5) {
+      const len = readUint(ai);
+      if (len > MAX_ITEMS) throw new Error('ITEMS');
+      const obj = {};
+      for (let i = 0; i < len; i++) {
+        const k = readItem(depth + 1);
+        const v = readItem(depth + 1);
+        if (typeof k === 'string' || typeof k === 'number') {
+          if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+            obj[String(k)] = v;
+          }
+        }
+      }
+      return obj;
+    }
+    if (major === 6) {
+      readUint(ai);
+      return readItem(depth + 1);
+    }
+    if (major === 7) {
+      if (ai === 20) return false;
+      if (ai === 21) return true;
+      if (ai === 22) return null;
+      if (ai === 23) return undefined;
+      if (ai === 24) {
+        if (pos + 1 > bytes.length) throw new Error('EOF');
+        return bytes[pos++];
+      }
+      if (ai === 25) return readFloat16();
+      if (ai === 26) {
+        if (pos + 4 > bytes.length) throw new Error('EOF');
+        const v = view.getFloat32(pos, false);
+        pos += 4;
+        return v;
+      }
+      if (ai === 27) {
+        if (pos + 8 > bytes.length) throw new Error('EOF');
+        const v = view.getFloat64(pos, false);
+        pos += 8;
+        return v;
+      }
+      throw new Error('SIMPLE');
+    }
+    throw new Error('MAJOR');
+  }
+
+  try {
+    const value = readItem(0);
+    if (pos !== bytes.length) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function tryParseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function decodeRepresentationMetadata(raw, depth = 0) {
+  if (depth > 4 || raw === null || raw === undefined) return null;
+
+  if (isObject(raw)) {
+    let candidate = raw;
+    if (!isObject(raw.tuple) && !Array.isArray(raw.catalog)) {
+      for (const key of ['data', 'bytes', 'payload', 'value', 'encoded']) {
+        if (raw[key] !== undefined && raw[key] !== null) {
+          const unwrapped = decodeRepresentationMetadata(raw[key], depth + 1);
+          if (isObject(unwrapped)) {
+            candidate = unwrapped;
+            break;
+          }
+        }
+      }
+    }
+    if (typeof candidate.tuple === 'string') {
+      const parsedTuple = tryParseJson(candidate.tuple);
+      if (isObject(parsedTuple)) candidate = { ...candidate, tuple: parsedTuple };
+    }
+    if (typeof candidate.catalog === 'string') {
+      const parsedCatalog = tryParseJson(candidate.catalog);
+      if (Array.isArray(parsedCatalog)) candidate = { ...candidate, catalog: parsedCatalog };
+    }
+    return candidate;
+  }
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('{') || trimmed.startsWith('"')) {
+      const parsed = tryParseJson(trimmed);
+      if (parsed !== undefined) {
+        const decoded = decodeRepresentationMetadata(parsed, depth + 1);
+        if (isObject(decoded)) return decoded;
+      }
+    }
+    const bytes = decodeBase64Bytes(trimmed);
+    if (bytes) {
+      const decoded = decodeRepresentationMetadata(bytes, depth + 1);
+      if (isObject(decoded)) return decoded;
+    }
+    return null;
+  }
+
+  if (isByteArray(raw)) {
+    const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+    if (bytes.length === 0) return null;
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim();
+      if (text.startsWith('{') || text.startsWith('"')) {
+        const parsed = tryParseJson(text);
+        if (parsed !== undefined) {
+          const decoded = decodeRepresentationMetadata(parsed, depth + 1);
+          if (isObject(decoded)) return decoded;
+        }
+      }
+    } catch {
+      // Not UTF-8 JSON; fall through to CBOR decoding.
+    }
+    const cbor = decodeCborValue(bytes);
+    if (isObject(cbor)) return decodeRepresentationMetadata(cbor, depth + 1);
+    return null;
+  }
+
+  return null;
 }
 
 /**
@@ -163,9 +401,24 @@ export async function inspectKdna(input) {
     ? encryption.encrypted_entries
     : [];
   const encrypted = payload.encrypted === true || encryptedEntries.length > 0;
-  const rep = isObject(manifest.representation_metadata) ? manifest.representation_metadata : {};
+  const hasRep =
+    manifest.representation_metadata !== undefined && manifest.representation_metadata !== null;
+  const decodedRep = hasRep ? decodeRepresentationMetadata(manifest.representation_metadata) : null;
+  const rep = isObject(decodedRep) ? decodedRep : {};
   const tuple = isObject(rep.tuple) ? rep.tuple : null;
   const catalog = Array.isArray(rep.catalog) ? rep.catalog.filter(isObject) : [];
+  if (
+    hasRep &&
+    (!isObject(decodedRep) ||
+      (!tuple &&
+        catalog.length === 0 &&
+        (typeof manifest.representation_metadata !== 'object' || Object.keys(rep).length > 0)))
+  ) {
+    notices.push({
+      level: 'warn',
+      text: 'manifest.representation_metadata could not be decoded cleanly; catalog or version tuple may be incomplete.',
+    });
+  }
 
   const payloadMembers = entries
     .filter((e) => e.name === 'payload.kdnab' || /^sections\/[^/]+\.kdnab$/.test(e.name))
