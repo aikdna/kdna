@@ -34,16 +34,21 @@ Install official KDNA software only from these coordinates:
   (for example `@aikdna/kdna-cli`, `@aikdna/kdna-core`, `@aikdna/kdna-read`).
   The bare `kdna` package name on npm is an unrelated third-party placeholder;
   do not install it.
-- **PyPI (`aikdna` — historical `0.1.0` line only)** — the project owns the
-  **`aikdna`** coordinate on PyPI (whereas the bare `kdna` name on PyPI is an
-  unrelated third-party placeholder; never `pip install kdna`). **Important
-  compatibility warning:** the published PyPI package `aikdna==0.6.0` (and the
-  in-repo `python-sdk` `0.8.0rc2` source candidate) targets the **retired
-  historical Container `0.1.0` / Runtime Capsule line** (`kdna.json` +
-  `payload.cbor` + `checksums.sha256`) and **cannot** create, validate, or
-  read current **Container `0.6.0`** `.kdna` works (such as *AIKDNA Whitepaper*
-  `2.1.0`). For all Container `0.6.0` workflows, use the official Node.js
-  packages on npm (`@aikdna/kdna-cli`, `@aikdna/kdna-core`, `@aikdna/kdna-read`).
+- **PyPI (`aikdna`)** — the project owns the **`aikdna`** coordinate on PyPI
+  (whereas the bare `kdna` name on PyPI is an unrelated third-party
+  placeholder; never `pip install kdna`). **Published versions:** PyPI
+  `aikdna==0.6.0` is the stable release and `aikdna==0.8.0rc2` is a published
+  prerelease. Both implement the **retired historical Container `0.1.0` /
+  Runtime Capsule line** (`kdna.json` + `payload.cbor` + `checksums.sha256`)
+  and **cannot** create, validate, or read current **Container `0.6.0`**
+  `.kdna` works (such as *AIKDNA Whitepaper* `2.1.0`). The in-repo
+  `python-sdk` source candidate `aikdna==0.9.0` does implement native Container
+  `0.6.0` with RFC-0024 Tier-0/Tier-1 support, but **`0.9.0` is not published
+  to PyPI**: `pip install aikdna` still installs `0.6.0`, and
+  `pip install --pre aikdna` still installs `0.8.0rc2`. For all published
+  Container `0.6.0` workflows, use the official Node.js packages on npm
+  (`@aikdna/kdna-cli`, `@aikdna/kdna-core`, `@aikdna/kdna-read`), or build the
+  `0.9.0` source candidate and review its local evidence.
 
 If you find a package that impersonates these names or coordinates, please
 report it through the private channels above.

@@ -1,5 +1,12 @@
 # KDNA Python SDK (`aikdna` 0.9.0)
 
+> **Publication status:** `0.9.0` is an unpublished source candidate. PyPI
+> stable is still `aikdna==0.6.0` and the published prerelease is
+> `aikdna==0.8.0rc2`; neither published version implements native Container
+> `0.6.0`. `pip install aikdna` therefore does **not** install `0.9.0`.
+> Build and verify from source as described below, and treat publication as a
+> separate Founder-authorized release step.
+
 Pure-Python standard-library implementation supporting **Native Container `0.6.0`** (`sections/pack-*.kdnab` + **RFC-0024** Tier-0 and Tier-1 `strict-cbor-frames-compressed/1`) as well as the historical **Container `0.2.0`** Core and Read contract.
 
 - **Zero third-party dependencies** (Python `>=3.10` standard library only: `zlib`, `hashlib`, `struct`, `json`, `os`, `stat`, `pathlib`)
