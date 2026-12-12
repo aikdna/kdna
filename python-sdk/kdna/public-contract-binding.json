@@ -2,7 +2,7 @@
   "format": "kdna.consumer-exact-binding/1",
   "implementation": {
     "name": "aikdna",
-    "version": "0.8.0rc2"
+    "version": "0.9.0"
   },
   "tuple": {
     "container": "0.2.0",
