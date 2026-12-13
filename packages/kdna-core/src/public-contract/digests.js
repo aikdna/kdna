@@ -84,7 +84,7 @@ function smallFrozenJcs(v, keyCache) {
     if (prefix === undefined) { prefix = JSON.stringify(k) + ':'; keyCache.set(k, prefix); }
     const item = v[k];
     const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache) : JSON.stringify(item);
-    if (sub === null || out.length + prefix.length + sub.length > 65536) return (frozenJcsCache.set(v, null), null);
+    if (sub === null || out.length + prefix.length + sub.length > 512) return (frozenJcsCache.set(v, null), null);
     out += prefix + sub;
   }
   out += '}';

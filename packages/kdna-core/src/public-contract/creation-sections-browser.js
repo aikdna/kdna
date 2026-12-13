@@ -234,11 +234,30 @@ function buildFramesBrowser(ir, options = {}) {
     add('volume:' + i / 512, 'volume', volume.slice(i, i + 512));
   }
   C.need(nodeMap.length === ir.nodes.length && new Set(nodeMap.map((n) => n.node_ref)).size === ir.nodes.length);
-  C.need(
-    JSON.stringify(data.filter((x) => x.kind === 'xref').flatMap((x) => Codec.decodeFrame(x).records)) ===
-      JSON.stringify(ir.expansion_targets),
-    'XREF_ORDER_INPUT',
-  );
+  const equalValue = (a, b) => {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (!equalValue(a[i], b[i])) return false;
+      return true;
+    }
+    const ka = Object.keys(a).sort();
+    const kb = Object.keys(b).sort();
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i] || !equalValue(a[ka[i]], b[ka[i]])) return false;
+    return true;
+  };
+  let xrefIdx = 0;
+  for (const frame of data) {
+    if (frame.kind !== 'xref') continue;
+    for (const rec of Codec.decodeFrame(frame).records) {
+      C.need(xrefIdx < ir.expansion_targets.length && equalValue(rec, ir.expansion_targets[xrefIdx]), 'XREF_ORDER_INPUT');
+      xrefIdx++;
+    }
+  }
+  C.need(xrefIdx === ir.expansion_targets.length, 'XREF_ORDER_INPUT');
 
   const packs = [];
   const frames = [];
@@ -377,50 +396,7 @@ function verifyPublicSectionsBytes(bytes, expectChecksums) {
   return { manifest, payload, ir, irDigest, entries, metadata, observed, packNames: restored.pack_names };
 }
 
-function createSectionAssetBytes(input, options = {}) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw creationError('SOURCE_INPUT_INVALID', 'createSectionAssetBytes expects { manifest, payload, members? }');
-  }
-  if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options))) {
-    throw creationError('SOURCE_INPUT_INVALID', 'options must be an object when provided');
-  }
-  const includeChecksums = options?.checksums === true;
-  if (options?.checksums !== undefined && typeof options.checksums !== 'boolean') {
-    throw creationError('SOURCE_INPUT_INVALID', 'options.checksums must be a boolean when provided');
-  }
-
-  const rawManifest = C.strict.copyJson(input.manifest);
-  if (rawManifest && typeof rawManifest === 'object' && rawManifest.format_version === tuple.container) {
-    delete rawManifest.format_version;
-  }
-  validateNativeCreationManifest06(rawManifest);
-  const payload = C.strict.copyJson(input.payload);
-  const attachmentMembers = normalizeMembers(input.members);
-
-  const manifest = C.strict.copyJson(rawManifest);
-  manifest.format_version = tuple.container;
-
-  const entries = Object.create(null);
-  entries.mimetype = MIMETYPE_BYTES;
-  for (const row of attachmentMembers) entries[row.name] = row.bytes;
-
-  for (const name of manifest.runtime.mandatory_entries) {
-    if (name !== 'kdna.json' && !name.startsWith('attachments/')) {
-      throw creationError('SOURCE_CAPABILITY_UNAVAILABLE', `Unsupported mandatory entry: ${name}`, 'semantic');
-    }
-    if (name.startsWith('attachments/') && !Object.hasOwn(entries, name)) {
-      throw creationError('READ_CORE_INVALID', `Missing mandatory attachment entry: ${name}`, 'semantic');
-    }
-  }
-
-  validateDecodedPayload(manifest, payload);
-  for (const row of payload.resources ?? []) {
-    if (row.entry !== 'mimetype' && !row.entry.startsWith('attachments/')) {
-      throw creationError('SOURCE_CAPABILITY_UNAVAILABLE', `Unsupported resource entry: ${row.entry}`, 'semantic');
-    }
-  }
-
-  const compressionCfg = normalizeCompressionOptionsBrowser(options);
+function buildAssetBytesBrowser(manifest, payload, attachmentMembers, entries, compressionCfg, includeChecksums) {
   const ir = C.strict.freezeVerified({ ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) });
   const built = buildFramesBrowser(ir, compressionCfg);
   const packNames = Object.keys(built.packs);
@@ -442,7 +418,8 @@ function createSectionAssetBytes(input, options = {}) {
   const { nodes, ...metadata } = ir;
   delete metadata.expansion_targets;
   metadata.node_order = nodes.map((node) => node.id);
-  metadata.ir_digest_claim = D.digestCanonical(ir);
+  const irDigestClaim = D.digestCanonical(ir);
+  metadata.ir_digest_claim = irDigestClaim;
   metadata.runtime_entry_names = [...new Set(['kdna.json', ...packNames, ...manifest.runtime.mandatory_entries])].sort(
     C.utf8,
   );
@@ -485,9 +462,66 @@ function createSectionAssetBytes(input, options = {}) {
     : compressionCfg.tier0
       ? { compression: 'rfc0024-tier0', deflateLevel: compressionCfg.deflateLevel }
       : {};
-  const bytes = encodeStoredBytes(allMembers, containerEncodeOpts);
+  return { bytes: encodeStoredBytes(allMembers, containerEncodeOpts), irDigestClaim };
+}
+
+function createSectionAssetBytes(input, options = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw creationError('SOURCE_INPUT_INVALID', 'createSectionAssetBytes expects { manifest, payload, members? }');
+  }
+  if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options))) {
+    throw creationError('SOURCE_INPUT_INVALID', 'options must be an object when provided');
+  }
+  const includeChecksums = options?.checksums === true;
+  if (options?.checksums !== undefined && typeof options.checksums !== 'boolean') {
+    throw creationError('SOURCE_INPUT_INVALID', 'options.checksums must be a boolean when provided');
+  }
+
+  let bytes, irDigestClaim;
+  {
+    const rawManifest = C.strict.copyJson(input.manifest);
+    if (rawManifest && typeof rawManifest === 'object' && rawManifest.format_version === tuple.container) {
+      delete rawManifest.format_version;
+    }
+    validateNativeCreationManifest06(rawManifest);
+    const payload = C.strict.copyJson(input.payload);
+    const attachmentMembers = normalizeMembers(input.members);
+
+    const manifest = C.strict.copyJson(rawManifest);
+    manifest.format_version = tuple.container;
+
+    const entries = Object.create(null);
+    entries.mimetype = MIMETYPE_BYTES;
+    for (const row of attachmentMembers) entries[row.name] = row.bytes;
+
+    for (const name of manifest.runtime.mandatory_entries) {
+      if (name !== 'kdna.json' && !name.startsWith('attachments/')) {
+        throw creationError('SOURCE_CAPABILITY_UNAVAILABLE', `Unsupported mandatory entry: ${name}`, 'semantic');
+      }
+      if (name.startsWith('attachments/') && !Object.hasOwn(entries, name)) {
+        throw creationError('READ_CORE_INVALID', `Missing mandatory attachment entry: ${name}`, 'semantic');
+      }
+    }
+
+    validateDecodedPayload(manifest, payload);
+    for (const row of payload.resources ?? []) {
+      if (row.entry !== 'mimetype' && !row.entry.startsWith('attachments/')) {
+        throw creationError('SOURCE_CAPABILITY_UNAVAILABLE', `Unsupported resource entry: ${row.entry}`, 'semantic');
+      }
+    }
+
+    const compressionCfg = normalizeCompressionOptionsBrowser(options);
+    ({ bytes, irDigestClaim } = buildAssetBytesBrowser(
+      manifest,
+      payload,
+      attachmentMembers,
+      entries,
+      compressionCfg,
+      includeChecksums,
+    ));
+  }
   const verified = verifyPublicSectionsBytes(bytes, includeChecksums);
-  if (verified.irDigest !== metadata.ir_digest_claim) {
+  if (verified.irDigest !== irDigestClaim) {
     throw creationError('SOURCE_OUTPUT_INVALID', 'Output IR digest does not match authored input IR digest', 'output');
   }
 

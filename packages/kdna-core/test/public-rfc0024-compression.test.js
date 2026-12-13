@@ -49,6 +49,8 @@ const {
   disposeProtectedSectionOperation,
 } = require('../src/public-contract/protected-sections-node.js');
 const { LIMITS, crc32 } = require('../src/public-contract/section-container.js');
+const { decodePayload } = require('../src/public-contract/cbor.js');
+const { digest, contentTreePreimage } = require('../src/public-contract/digests.js');
 const { inflate: portableInflate } = require('../src/public-contract/browser-native/portable-inflate.js');
 const sectionContract = require('../src/public-contract/sections/contract.json');
 const coreVersion = require('../src/public-contract/version.js').version;
@@ -382,165 +384,192 @@ test('cmp-case-01 & cmp-case-02: default remains STORED and Tier-0 compresses no
 
 test('cmp-case-03, cmp-case-05, cmp-case-06, cmp-case-08: 40-judgment whitepaper-scale Tier-1 achieves >75% reduction with 100% ir_digest parity and Node/Browser parity', async () => {
   const input = makeWhitepaper40Input({ judgmentCount: 40 });
-  const stored = createSectionAssetBytes(input);
-  const tier1Browser = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
+  const { storedByteLen, storedIrDigest } = (() => {
+    const stored = createSectionAssetBytes(input);
+    return { storedByteLen: stored.bytes.length, storedIrDigest: stored.ir_digest };
+  })();
 
-  const nodeReq = admitNativeCreationRequest({
-    request_id: 'cmp:node-create-40',
-    tuple: structuredClone(nativeTuple),
-    operation: 'create_public_asset',
-    timeout_ms: 60000,
-  });
-  assert.equal(nodeReq.status, 'admitted_request');
-  const tier1Node = await createSectionAssetNode(
-    input,
-    nodeReq.request,
-    createNativeCreationAuthority(() => true),
-    { compression: 'rfc0024-tier1' },
-  );
-  assert.equal(tier1Node.status, 'produced', JSON.stringify(tier1Node));
+  let tier1Bytes;
+  {
+    const tier1Browser = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
+    tier1Bytes = tier1Browser.bytes;
+    assert.equal(tier1Browser.ir_digest, storedIrDigest);
 
-  // Byte-identical deterministic output between Node zlib L6 and Browser pako L6!
-  assert.deepEqual(Buffer.from(tier1Browser.bytes), Buffer.from(tier1Node.bytes));
+    const reductionPct = ((storedByteLen - tier1Bytes.length) / storedByteLen) * 100;
+    console.log(
+      `[RFC-0024 40-judgment whitepaper-scale] STORED=${storedByteLen} B -> Tier1=${tier1Bytes.length} B (${reductionPct.toFixed(2)}% reduction), ir_digest=${storedIrDigest}`,
+    );
+    assert.ok(
+      reductionPct > 75,
+      `Expected > 75% reduction on 40-judgment fixture, got ${reductionPct.toFixed(2)}%`,
+    );
 
-  // Verify ir_digest 100% parity
-  assert.equal(tier1Browser.ir_digest, stored.ir_digest);
-  assert.equal(tier1Node.evidence.output_ir_digest, stored.ir_digest);
-
-  const reductionPct = ((stored.bytes.length - tier1Browser.bytes.length) / stored.bytes.length) * 100;
-  console.log(
-    `[RFC-0024 40-judgment whitepaper-scale] STORED=${stored.bytes.length} B -> Tier1=${tier1Browser.bytes.length} B (${reductionPct.toFixed(2)}% reduction), ir_digest=${stored.ir_digest}`,
-  );
-  assert.ok(
-    reductionPct > 75,
-    `Expected > 75% reduction on 40-judgment fixture, got ${reductionPct.toFixed(2)}%`,
-  );
-
-  // Verify manifest metadata & min_loader_version (strictly > published 0.37.16)
-  assert.equal(tier1Browser.manifest.format_version, '0.6.0');
-  assert.equal(tier1Browser.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
-  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
-  assert.ok(
-    compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0,
-    'Tier-1 min_loader_version must be >= RFC0024_TIER1_MIN_LOADER_VERSION (0.37.17)',
-  );
-  assert.ok(
-    compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, '0.37.16') > 0,
-    'Tier-1 min_loader_version must exceed published 0.37.16 so old loaders reject with LOADER_VERSION_UNSUPPORTED',
-  );
-
-  // Verify mixed frames (cmp-case-05: small/incompressible frame uses compression: 'none', larger frames use 'deflate-raw')
-  const smallMixed = createSectionAssetBytes(makeWhitepaper40Input({ judgmentCount: 1 }), {
-    compression: 'rfc0024-tier1',
-    minFrameCompressBytes: 256,
-  });
-  const smallRows = smallMixed.manifest.payload.tables;
-  const hasNone = smallRows.some((r) => r.compression === 'none' && r.stored_length_bytes === r.decoded_length_bytes);
-  const hasDeflate = smallRows.some((r) => r.compression === 'deflate-raw' && r.stored_length_bytes < r.decoded_length_bytes);
-  assert.ok(hasNone, 'small table frame must use compression: none');
-  assert.ok(hasDeflate, 'large table frame must use compression: deflate-raw');
-  const smallAdmitted = await admitNodeWhole(smallMixed.bytes);
-  assert.equal(smallAdmitted.status, 'accepted');
-
-  // Verify canonical ZIP headers (cmp-case-08)
-  const zip = inspectZipHeaders(tier1Browser.bytes);
-  assert.equal(zip.entries[0].name, 'mimetype');
-  assert.equal(zip.entries[0].local, 0);
-  assert.equal(zip.entries[0].method, 0);
-  assert.equal(zip.entries.find((e) => e.name === 'kdna.json').method, 8);
-  assert.ok(zip.entries.filter((e) => e.name.startsWith('sections/')).every((e) => e.method === 0));
-  for (const e of zip.entries) {
-    assert.equal(e.flags, 0x0800);
-    assert.equal(e.mtime, 0);
-    assert.equal(e.mdate, 0);
-    assert.equal(e.xl, 0);
-    assert.equal(e.cl, 0);
+    // Verify manifest metadata & min_loader_version (strictly > published 0.37.16)
+    assert.equal(tier1Browser.manifest.format_version, '0.6.0');
+    assert.equal(tier1Browser.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
+    assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+    assert.ok(
+      compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0,
+      'Tier-1 min_loader_version must be >= RFC0024_TIER1_MIN_LOADER_VERSION (0.37.17)',
+    );
+    assert.ok(
+      compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, '0.37.16') > 0,
+      'Tier-1 min_loader_version must exceed published 0.37.16 so old loaders reject with LOADER_VERSION_UNSUPPORTED',
+    );
   }
 
-  // Verify checksums repack preserves Tier-1 readability & ir_digest
-  const withChecksums = createSectionChecksumsBytes(tier1Browser.bytes);
-  assert.equal(withChecksums.status, 'produced');
+  {
+    const nodeReq = admitNativeCreationRequest({
+      request_id: 'cmp:node-create-40',
+      tuple: structuredClone(nativeTuple),
+      operation: 'create_public_asset',
+      timeout_ms: 60000,
+    });
+    assert.equal(nodeReq.status, 'admitted_request');
+    const tier1Node = await createSectionAssetNode(
+      input,
+      nodeReq.request,
+      createNativeCreationAuthority(() => true),
+      { compression: 'rfc0024-tier1' },
+    );
+    assert.equal(tier1Node.status, 'produced', JSON.stringify(tier1Node));
 
-  // Verify Node, Node-bytes, and Browser-bytes admission all succeed with identical ir_digest
-  for (const res of [
-    await admitNodeWhole(withChecksums.bytes),
-    await admitNodeBytesWhole(withChecksums.bytes),
-    await admitBrowserWhole(withChecksums.bytes),
-  ]) {
-    assert.equal(res.status, 'accepted', JSON.stringify(res));
-    const view = inspectWholeSectionSnapshot(res.snapshot);
-    assert.equal(view.verification.ir_digest.digest, stored.ir_digest);
+    // Byte-identical deterministic output between Node zlib L6 and Browser pako L6!
+    assert.deepEqual(Buffer.from(tier1Bytes), Buffer.from(tier1Node.bytes));
+    // Verify ir_digest 100% parity
+    assert.equal(tier1Node.evidence.output_ir_digest, storedIrDigest);
+  }
+
+  // Verify mixed frames (cmp-case-05: small/incompressible frame uses compression: 'none', larger frames use 'deflate-raw')
+  {
+    const smallMixed = createSectionAssetBytes(makeWhitepaper40Input({ judgmentCount: 1 }), {
+      compression: 'rfc0024-tier1',
+      minFrameCompressBytes: 256,
+    });
+    const smallRows = smallMixed.manifest.payload.tables;
+    const hasNone = smallRows.some((r) => r.compression === 'none' && r.stored_length_bytes === r.decoded_length_bytes);
+    const hasDeflate = smallRows.some((r) => r.compression === 'deflate-raw' && r.stored_length_bytes < r.decoded_length_bytes);
+    assert.ok(hasNone, 'small table frame must use compression: none');
+    assert.ok(hasDeflate, 'large table frame must use compression: deflate-raw');
+    const smallAdmitted = await admitNodeWhole(smallMixed.bytes);
+    assert.equal(smallAdmitted.status, 'accepted');
+  }
+
+  // Verify canonical ZIP headers (cmp-case-08)
+  {
+    const zip = inspectZipHeaders(tier1Bytes);
+    assert.equal(zip.entries[0].name, 'mimetype');
+    assert.equal(zip.entries[0].local, 0);
+    assert.equal(zip.entries[0].method, 0);
+    assert.equal(zip.entries.find((e) => e.name === 'kdna.json').method, 8);
+    assert.ok(zip.entries.filter((e) => e.name.startsWith('sections/')).every((e) => e.method === 0));
+    for (const e of zip.entries) {
+      assert.equal(e.flags, 0x0800);
+      assert.equal(e.mtime, 0);
+      assert.equal(e.mdate, 0);
+      assert.equal(e.xl, 0);
+      assert.equal(e.cl, 0);
+    }
+  }
+
+  // Verify checksums repack preserves Tier-1 readability & ir_digest sequentially to bound peak RSS
+  {
+    const checksumsBytes = createSectionChecksumsBytes(tier1Bytes).bytes;
+    assert.ok(checksumsBytes instanceof Uint8Array);
+    for (const admit of [admitNodeWhole, admitNodeBytesWhole, admitBrowserWhole]) {
+      const res = await admit(checksumsBytes);
+      assert.equal(res.status, 'accepted', JSON.stringify(res));
+      const view = inspectWholeSectionSnapshot(res.snapshot);
+      assert.equal(view.verification.ir_digest.digest, storedIrDigest);
+    }
   }
 
   // cmp-case-06: L9 cross-encoder interoperability produces identical ir_digest and identical frame digests
-  const tier1L9 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1', deflateLevel: 9 });
-  assert.equal(tier1L9.ir_digest, stored.ir_digest);
-  assert.ok(tier1L9.bytes.length <= tier1Browser.bytes.length);
-  const l9Admitted = await admitNodeWhole(tier1L9.bytes);
-  assert.equal(l9Admitted.status, 'accepted');
-  assert.equal(inspectWholeSectionSnapshot(l9Admitted.snapshot).verification.ir_digest.digest, stored.ir_digest);
+  {
+    const tier1L9 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1', deflateLevel: 9 });
+    assert.equal(tier1L9.ir_digest, storedIrDigest);
+    assert.ok(tier1L9.bytes.length <= tier1Bytes.length);
+    const l9Bytes = tier1L9.bytes;
+    const l9Admitted = await admitNodeWhole(l9Bytes);
+    assert.equal(l9Admitted.status, 'accepted');
+    assert.equal(inspectWholeSectionSnapshot(l9Admitted.snapshot).verification.ir_digest.digest, storedIrDigest);
+  }
 });
 
 test('cmp-case-07: RFC-0018 password-protected container never compresses AEAD payload.kdnab while allowing Tier-0 kdna.json', async () => {
-  const input = makeWhitepaper40Input({ judgmentCount: 40 });
-  const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
+  const tier1Bytes = (() => {
+    const input = makeWhitepaper40Input({ judgmentCount: 40 });
+    return createSectionAssetBytes(input, { compression: 'rfc0024-tier1' }).bytes;
+  })();
   const hostCrypto = makeNodeHostCrypto();
   const pw = 'rfc0024-protected-passphrase';
 
-  const protStored = await protectSectionBytesWithHostCrypto(
-    tier1.bytes,
-    { slots: [{ slot: 'owner', kdf_profile: 'scrypt-sha256', password: pw }], checksums: true },
-    hostCrypto,
-  );
-  const protTier0 = await protectSectionBytesWithHostCrypto(
-    tier1.bytes,
-    {
-      slots: [{ slot: 'owner', kdf_profile: 'scrypt-sha256', password: pw }],
-      checksums: true,
-      compression: 'rfc0024-tier0',
-    },
-    hostCrypto,
-  );
+  const { protStoredByteLen, protStoredIrDigest } = await (async () => {
+    const protStored = await protectSectionBytesWithHostCrypto(
+      tier1Bytes,
+      { slots: [{ slot: 'owner', kdf_profile: 'scrypt-sha256', password: pw }], checksums: true },
+      hostCrypto,
+    );
+    return { protStoredByteLen: protStored.bytes.length, protStoredIrDigest: protStored.ir_digest };
+  })();
 
-  assert.equal(protTier0.ir_digest, protStored.ir_digest);
-  assert.ok(protTier0.bytes.length < protStored.bytes.length);
+  const protTier0Bytes = await (async () => {
+    const protTier0 = await protectSectionBytesWithHostCrypto(
+      tier1Bytes,
+      {
+        slots: [{ slot: 'owner', kdf_profile: 'scrypt-sha256', password: pw }],
+        checksums: true,
+        compression: 'rfc0024-tier0',
+      },
+      hostCrypto,
+    );
+    assert.equal(protTier0.ir_digest, protStoredIrDigest);
+    assert.ok(protTier0.bytes.length < protStoredByteLen);
+    return protTier0.bytes;
+  })();
 
-  const zip = inspectZipHeaders(protTier0.bytes);
-  assert.equal(zip.entries[0].name, 'mimetype');
-  assert.equal(zip.entries[0].method, 0);
-  assert.equal(zip.entries.find((e) => e.name === 'payload.kdnab').method, 0, 'AEAD payload.kdnab MUST stay STORED');
-  assert.equal(zip.entries.find((e) => e.name === 'kdna.json').method, 8, 'kdna.json may use Tier-0 DEFLATE');
-  assert.equal(zip.entries.find((e) => e.name === 'checksums.json').method, 8);
+  {
+    const zip = inspectZipHeaders(protTier0Bytes);
+    assert.equal(zip.entries[0].name, 'mimetype');
+    assert.equal(zip.entries[0].method, 0);
+    assert.equal(zip.entries.find((e) => e.name === 'payload.kdnab').method, 0, 'AEAD payload.kdnab MUST stay STORED');
+    assert.equal(zip.entries.find((e) => e.name === 'kdna.json').method, 8, 'kdna.json may use Tier-0 DEFLATE');
+    assert.equal(zip.entries.find((e) => e.name === 'checksums.json').method, 8);
+  }
 
-  const opened = await openProtectedSectionBytesWithHostCrypto(
-    protTier0.bytes,
-    { password: pw, slotIndex: 0 },
-    hostCrypto,
-  );
-  assert.equal(opened.status, 'opened');
-  assert.equal(opened.ir_digest, protStored.ir_digest);
+  {
+    const opened = await openProtectedSectionBytesWithHostCrypto(
+      protTier0Bytes,
+      { password: pw, slotIndex: 0 },
+      hostCrypto,
+    );
+    assert.equal(opened.status, 'opened');
+    assert.equal(opened.ir_digest, protStoredIrDigest);
+  }
 
-  const reqAdmit = admitProtectedPayloadRequest({
-    request_id: 'cmp:prot-node',
-    tuple: structuredClone(nativeTuple),
-    budget_bytes: 8 * 1024 * 1024,
-    mode: 'whole_asset',
-    selection: null,
-    handle: null,
-  });
-  assert.equal(reqAdmit.channel, 'admitted_request');
-  const nodeAdmitted = await admitProtectedSectionNode(
-    protTier0.bytes,
-    reqAdmit.request,
-    createProtectedPayloadReadAuthority(() => true),
-    {
-      credential: { kind: 'password', password: Buffer.from(pw, 'utf8'), slotIndex: 0 },
-      signaturePolicy: { requireSignature: false, expectedPublicKeyHex: null },
-    },
-    { kind: 'local', clock: () => 1000 },
-  );
-  assert.equal(nodeAdmitted.status, 'accepted');
-  disposeProtectedSectionOperation(nodeAdmitted.operation);
+  {
+    const reqAdmit = admitProtectedPayloadRequest({
+      request_id: 'cmp:prot-node',
+      tuple: structuredClone(nativeTuple),
+      budget_bytes: 8 * 1024 * 1024,
+      mode: 'whole_asset',
+      selection: null,
+      handle: null,
+    });
+    assert.equal(reqAdmit.channel, 'admitted_request');
+    const nodeAdmitted = await admitProtectedSectionNode(
+      protTier0Bytes,
+      reqAdmit.request,
+      createProtectedPayloadReadAuthority(() => true),
+      {
+        credential: { kind: 'password', password: Buffer.from(pw, 'utf8'), slotIndex: 0 },
+        signaturePolicy: { requireSignature: false, expectedPublicKeyHex: null },
+      },
+      { kind: 'local', clock: () => 1000 },
+    );
+    assert.equal(nodeAdmitted.status, 'accepted');
+    disposeProtectedSectionOperation(nodeAdmitted.operation);
+  }
 });
 
 test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, digest, codec, and min_loader_version rejections', async () => {
@@ -677,51 +706,88 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     }
   }
 
-  // cmp-neg-07: aggregate decompressed bomb (legal frames <= 8 MiB and <= 100:1, sum > LIMITS.total 12 MiB)
+  // cmp-neg-07: aggregate decompressed bomb (legal content frames <= 8 MiB and <= 100:1, sum > LIMITS.total 12 MiB)
   {
-    // Build a valid CBOR array (~6.5 MiB) that compresses with ratio <= 100
     const { Encoder } = require('cbor-x/index-no-eval');
     const cborEnc = new Encoder({ useRecords: false, mapsAsObjects: true, structuredClone: false, alwaysUseFloat: true });
-    // Put 12000-byte semi-random ASCII strings in a CBOR array so it's valid CBOR and ~6.5 MiB with ratio <= 100
-    const semiRandomStr = crypto.randomBytes(45 * 1024).toString('hex'); // 90 KB incompressible ASCII
-    const padTable = [];
-    for (let i = 0; i < 72; i++) padTable.push(semiRandomStr); // ~6.5 MB valid CBOR array
-    const validLargeCbor = Buffer.from(cborEnc.encode(padTable));
+    let seed = 0x12345678;
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+    const rows = [];
+    for (let seg = 0; seg < 100; seg++) {
+      let s = '';
+      for (let i = 0; i < 1000; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        s += alphabet[(seed >>> 24) & 63];
+      }
+      for (let r = 0; r < 64; r++) rows.push(s);
+    }
+    const validLargeCbor = Buffer.from(cborEnc.encode(rows));
     const validLargeComp = zlib.deflateRawSync(validLargeCbor);
     assert.ok(validLargeCbor.length > 6 * 1024 * 1024 && validLargeCbor.length <= LIMITS.entry);
     assert.ok(validLargeCbor.length / validLargeComp.length <= LIMITS.ratio);
+    const largeDigest = 'sha256:' + crypto.createHash('sha256').update(validLargeCbor).digest('hex');
 
     const specs = toSpecs(tier1Zip.entries);
     const kdnaIdx = specs.findIndex((s) => s.name === 'kdna.json');
     const manifest = JSON.parse(specs[kdnaIdx].uncompressedData.toString('utf8'));
-    const packIdx = specs.findIndex((s) => s.name === manifest.payload.tables[0].member);
-    const oldPack = specs[packIdx].uncompressedData;
-    const t0 = manifest.payload.tables[0];
-    const t1 = manifest.payload.tables[1];
-    const t2 = manifest.payload.tables[2];
-    const largeDigest = 'sha256:' + crypto.createHash('sha256').update(validLargeCbor).digest('hex');
+    const t0 = manifest.payload.tables.find((r) => r.section_id === 'table:sections:0');
+    const origPackByName = new Map(
+      specs.filter((s) => s.name.startsWith('sections/')).map((s) => [s.name, s.uncompressedData]),
+    );
+    const t0Raw = origPackByName.get(t0.member).subarray(t0.offset_bytes, t0.offset_bytes + t0.stored_length_bytes);
+    const sectionRows = decodePayload(t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw);
+    const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
+    const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
+    const mutatedIds = new Set([r0.section_id, r1.section_id]);
+    for (const r of [r0, r1]) {
+      r.compression = 'deflate-raw';
+      r.stored_length_bytes = validLargeComp.length;
+      r.decoded_length_bytes = validLargeCbor.length;
+      r.digest = largeDigest;
+    }
+    const packBuilders = new Map();
+    for (const row of [...sectionRows].sort((a, b) => a.pack_ordinal - b.pack_ordinal)) {
+      if (!packBuilders.has(row.member)) packBuilders.set(row.member, { offset: 0, parts: [] });
+      const b = packBuilders.get(row.member);
+      const chunk = mutatedIds.has(row.section_id)
+        ? validLargeComp
+        : origPackByName.get(row.member).subarray(row.offset_bytes, row.offset_bytes + row.stored_length_bytes);
+      row.offset_bytes = b.offset;
+      row.stored_length_bytes = chunk.length;
+      b.parts.push(chunk);
+      b.offset += chunk.length;
+    }
+    const newT0Bytes = Buffer.from(cborEnc.encode(sectionRows));
+    const newT0Comp = zlib.deflateRawSync(newT0Bytes);
     t0.compression = 'deflate-raw';
-    t0.stored_length_bytes = validLargeComp.length;
-    t0.decoded_length_bytes = validLargeCbor.length;
-    t0.digest = largeDigest;
-    t1.compression = 'deflate-raw';
-    t1.stored_length_bytes = validLargeComp.length;
-    t1.decoded_length_bytes = validLargeCbor.length;
-    t1.digest = largeDigest;
-    t2.compression = 'deflate-raw';
-    t2.stored_length_bytes = validLargeComp.length;
-    t2.decoded_length_bytes = validLargeCbor.length;
-    t2.digest = largeDigest;
-    const packBeforeTables = oldPack.subarray(0, t0.offset_bytes);
-    t0.offset_bytes = packBeforeTables.length;
-    t1.offset_bytes = t0.offset_bytes + validLargeComp.length;
-    t2.offset_bytes = t1.offset_bytes + validLargeComp.length;
-    const newPack = Buffer.concat([packBeforeTables, validLargeComp, validLargeComp, validLargeComp]);
-    specs[packIdx] = { name: t0.member, method: 0, rawData: newPack, uncompressedData: newPack };
+    t0.stored_length_bytes = newT0Comp.length;
+    t0.decoded_length_bytes = newT0Bytes.length;
+    t0.digest = 'sha256:' + crypto.createHash('sha256').update(newT0Bytes).digest('hex');
+    for (const row of [...manifest.payload.tables].sort((a, b) => a.pack_ordinal - b.pack_ordinal)) {
+      if (!packBuilders.has(row.member)) packBuilders.set(row.member, { offset: 0, parts: [] });
+      const b = packBuilders.get(row.member);
+      const chunk =
+        row.section_id === t0.section_id
+          ? newT0Comp
+          : origPackByName.get(row.member).subarray(row.offset_bytes, row.offset_bytes + row.stored_length_bytes);
+      row.offset_bytes = b.offset;
+      b.parts.push(chunk);
+      b.offset += chunk.length;
+    }
+    for (const [memberName, b] of packBuilders.entries()) {
+      const idx = specs.findIndex((s) => s.name === memberName);
+      const buf = Buffer.concat(b.parts);
+      specs[idx] = { name: memberName, method: 0, rawData: buf, uncompressedData: buf };
+    }
+    const provJson = Buffer.from(JSON.stringify(manifest), 'utf8');
+    specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: provJson, uncompressedData: provJson };
+    const entryMap = Object.fromEntries(specs.map((s) => [s.name, new Uint8Array(s.uncompressedData)]));
+    manifest.content_digest = digest(contentTreePreimage(entryMap));
     const rawJson = Buffer.from(JSON.stringify(manifest), 'utf8');
     specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: rawJson, uncompressedData: rawJson };
     const bad = buildCustomZip(specs);
-    for (const r of [await admitNodeWhole(bad), await admitNodeBytesWhole(bad), await admitBrowserWhole(bad)]) {
+    for (const admit of [admitNodeWhole, admitNodeBytesWhole, admitBrowserWhole]) {
+      const r = await admit(bad);
       assert.equal(r.status, 'rejected');
       assert.equal(r.reason, 'READ_CORE_INVALID');
     }
