@@ -374,16 +374,16 @@ jobs:
           "$KDNA_TRUSTED_NPM_TARBALL"
 
   python-source-artifacts:
-    # Python is a separately scoped source candidate. This job builds and
-    # verifies unsigned source artifacts only; it never uploads to PyPI.
-    # Publishing the 0.9.0 candidate requires a separate, explicit release
-    # route and Founder sign-off.
+    # Python `aikdna` (`python-sdk/`, `0.9.0` candidate) builds unsigned stdlib
+    # wheel + sdist distributions, tests both in cold environments, and uploads
+    # `aikdna-python-source-candidate`. Stable PyPI upload executes only in the
+    # gated downstream `publish-pypi` job on non-prerelease `python/<version>`
+    # releases authorized by the Founder.
     if: >-
       github.repository == 'aikdna/kdna' &&
       github.event_name == 'release' &&
       github.event.action == 'published' &&
       github.event.release.draft == false &&
-      github.event.release.prerelease == true &&
       startsWith(github.event.release.tag_name, 'python/')
     runs-on: ubuntu-latest
     permissions:
@@ -399,20 +399,20 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Bind the genuine source prerelease tag to Python metadata
+      - name: Bind the release tag to Python SDK metadata and main ancestry
         run: |
           python -I -B - <<'PYTHON'
           import os, subprocess, tomllib
           from pathlib import Path
           project = tomllib.loads(Path('python-sdk/pyproject.toml').read_text())['project']
           tag = 'python/' + project['version']
-          assert os.environ['RELEASE_TAG_NAME'] == tag
+          assert os.environ['RELEASE_TAG_NAME'] == tag, f"Expected tag {tag}, got {os.environ['RELEASE_TAG_NAME']}"
           assert os.environ['GITHUB_REF'] == 'refs/tags/' + tag
           head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           assert subprocess.check_output(['git', 'rev-parse', tag + '^{commit}'], text=True).strip() == head
           assert os.environ['GITHUB_SHA'] == head
           PYTHON
-      - name: Build unsigned source candidate and verify archive identities
+      - name: Build Python stdlib distributions and verify archive identities
         run: python -I -B python-sdk/scripts/build-source-distribution.py --output "$RUNNER_TEMP/python-source-dist"
       - name: Install the wheel and source archive into separate cold environments
         run: |
@@ -425,6 +425,7 @@ jobs:
               artifact=$(ls "$dist"/aikdna-*.tar.gz)
             fi
             "$RUNNER_TEMP/python-$kind/bin/python" -m pip install --no-index --no-deps --no-build-isolation --no-cache-dir "$artifact"
+            "$RUNNER_TEMP/python-$kind/bin/python" -c "import kdna; assert hasattr(kdna, 'inspect_asset') and hasattr(kdna, 'read_selection')"
             cd "$RUNNER_TEMP"
             "$RUNNER_TEMP/python-$kind/bin/python" -I -B -m unittest discover -s "$GITHUB_WORKSPACE/python-sdk/tests" -p 'test_*.py' -v
             cd "$GITHUB_WORKSPACE"
@@ -434,3 +435,54 @@ jobs:
           name: aikdna-python-source-candidate
           path: ${{ runner.temp }}/python-source-dist/
           if-no-files-found: error
+
+  publish-pypi:
+    needs: python-source-artifacts
+    if: >-
+      github.repository == 'aikdna/kdna' &&
+      github.event_name == 'release' &&
+      github.event.action == 'published' &&
+      github.event.release.draft == false &&
+      github.event.release.prerelease == false &&
+      startsWith(github.event.release.tag_name, 'python/')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/aikdna
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: aikdna-python-source-candidate
+          path: ${{ runner.temp }}/python-release-artifacts
+      - name: Verify downloaded Python artifact digests and stage distributions
+        run: |
+          python3 -I -B - <<'PYTHON'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          src = Path(os.environ['RUNNER_TEMP']) / 'python-release-artifacts'
+          stage = Path(os.environ['RUNNER_TEMP']) / 'pypi-dist'
+          stage.mkdir(parents=True, exist_ok=True)
+          manifest = json.loads((src / 'source-artifacts.json').read_text(encoding='utf-8'))
+          assert manifest.get('format') == 'kdna.python-source-artifacts/1'
+          assert manifest.get('name') == 'aikdna'
+          expected_tag = 'python/' + manifest['version']
+          assert os.environ['RELEASE_TAG_NAME'] == expected_tag, f"Tag mismatch: {os.environ['RELEASE_TAG_NAME']} != {expected_tag}"
+          artifacts = manifest.get('artifacts', [])
+          assert len(artifacts) == 2
+          for entry in artifacts:
+              artifact = src / entry['file']
+              assert artifact.is_file()
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              assert digest == entry['sha256'], f"Digest mismatch for {entry['file']}"
+              shutil.copy2(artifact, stage / artifact.name)
+          PYTHON
+      - name: Publish aikdna wheel and sdist to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          packages-dir: ${{ runner.temp }}/pypi-dist/
+          skip-existing: false

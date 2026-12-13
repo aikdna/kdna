@@ -1,3 +1,11 @@
+> **Historical archive notice:** This directory preserves retired `0.1.0`/`0.2.0`
+> Python Core and CLI-adapter artifacts (`python-sdk/retired/`, excluded from
+> `aikdna==0.9.0` wheel and sdist builds). On 2026-12-13, the Founder lifted the
+> temporary 2026-12-06 freeze to prepare `aikdna==0.9.0` for Phase 2 PyPI
+> publication; active stdlib Container `0.6.0` / RFC-0024 source lives in
+> [`../kdna/`](../kdna/) and [`../README.md`](../README.md). PyPI live still
+> serves `0.6.0` (stable) and `0.8.0rc2` (prerelease) until Phase 2 publish.
+
 # KDNA Python Core + Adapter
 
 This package contains two layers:
