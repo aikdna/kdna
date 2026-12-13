@@ -761,8 +761,12 @@ class Container06AndRFC0024Tests(unittest.TestCase):
 
     def test_node_core_and_read_rfc0024_parity(self):
         node = shutil.which('node')
-        if not node or not (REPO_ROOT / 'packages' / 'kdna-core' / 'src' / 'public-contract' / 'creation-sections-browser.js').is_file():
-            self.skipTest('Node or @aikdna/kdna-core workspace not available')
+        if (
+            not node
+            or not (REPO_ROOT / 'packages' / 'kdna-core' / 'src' / 'public-contract' / 'creation-sections-browser.js').is_file()
+            or not (REPO_ROOT / 'node_modules' / 'pako').exists()
+        ):
+            self.skipTest('Node, @aikdna/kdna-core workspace, or node_modules/pako not available')
 
         script = r"""
 const fs = require('node:fs');
@@ -911,7 +915,7 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
 });
 """
         proc = subprocess.run(
-            [node, '-e', script, str(self.tmp)],
+            [node, '--require', './scripts/use-workspace-core.js', '-e', script, str(self.tmp)],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
