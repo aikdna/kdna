@@ -3,13 +3,12 @@
 // Pure-JS JSON Schema Draft 2020-12 validator engine.
 // Zero eval / zero new Function / zero Node built-ins (strict-CSP & browser safe).
 
-const deepImmSet = new WeakSet();
-
-function isDeepPlainImmutable(value, depth = 0, stack = null) {
+function isDeepPlainImmutable(value, depth = 0, stack = null, seen = null) {
   if (depth > 64) return false;
   if (value === null || typeof value !== 'object') return true;
-  if (deepImmSet.has(value)) return true;
   if (!Object.isFrozen(value)) return false;
+  const s = seen ?? new Set();
+  if (s.has(value)) return true;
   const proto = Object.getPrototypeOf(value);
   if (Array.isArray(value)) {
     if (proto !== Array.prototype || Object.getOwnPropertySymbols(value).length !== 0) return false;
@@ -24,19 +23,18 @@ function isDeepPlainImmutable(value, depth = 0, stack = null) {
         if (stack === null) stack = new Set();
         if (stack.has(value)) return false;
         stack.add(value);
-        const ok = isDeepPlainImmutable(item, depth + 1, stack);
+        const ok = isDeepPlainImmutable(item, depth + 1, stack, s);
         stack.delete(value);
         if (!ok) return false;
       }
     }
-    deepImmSet.add(value);
+    s.add(value);
     return true;
   }
   if ((proto !== Object.prototype && proto !== null) || Object.getOwnPropertySymbols(value).length !== 0) {
     return false;
   }
   const keys = Object.keys(value);
-  if (keys.length > 2) return false;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     const desc = Object.getOwnPropertyDescriptor(value, key);
@@ -46,12 +44,12 @@ function isDeepPlainImmutable(value, depth = 0, stack = null) {
       if (stack === null) stack = new Set();
       if (stack.has(value)) return false;
       stack.add(value);
-      const ok = isDeepPlainImmutable(prop, depth + 1, stack);
+      const ok = isDeepPlainImmutable(prop, depth + 1, stack, s);
       stack.delete(value);
       if (!ok) return false;
     }
   }
-  deepImmSet.add(value);
+  s.add(value);
   return true;
 }
 
@@ -144,7 +142,8 @@ function createValidator(rootSchema, defs, options = {}, shared = null) {
   }
 
   const metaCache = shared ? shared.metaCache : new WeakMap();
-  const immCache = shared ? shared.immCache : new WeakMap();
+  const rootImmCache = shared ? shared.immCache : new WeakMap();
+  let localImm = null;
   function getMeta(schema) {
     let m = metaCache.get(schema);
     if (m) return m;
@@ -186,8 +185,8 @@ function createValidator(rootSchema, defs, options = {}, shared = null) {
     if (!schema || typeof schema !== 'object') return true;
     const m = getMeta(schema);
     if (m.isPureRef) return checkFast(m.refTarget, data);
-    if (data !== null && typeof data === 'object') {
-      const imm = immCache.get(schema);
+    if (localImm !== null && data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+      const imm = localImm.get(schema);
       if (imm !== undefined && imm.has(data)) return true;
     }
     if (schema.$ref !== undefined) {
@@ -343,11 +342,11 @@ function createValidator(rootSchema, defs, options = {}, shared = null) {
         return false;
       }
     }
-    if (data !== null && typeof data === 'object' && Object.isFrozen(data) && isDeepPlainImmutable(data)) {
-      let imm = immCache.get(schema);
+    if (localImm !== null && data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+      let imm = localImm.get(schema);
       if (imm === undefined) {
-        imm = new WeakSet();
-        immCache.set(schema, imm);
+        imm = new Set();
+        localImm.set(schema, imm);
       }
       imm.add(data);
     }
@@ -665,7 +664,30 @@ function createValidator(rootSchema, defs, options = {}, shared = null) {
   }
 
   function validate(data) {
-    if (checkFast(rootSchema, data)) {
+    if (data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+      const imm = rootImmCache.get(rootSchema);
+      if (imm !== undefined && imm.has(data)) {
+        validate.errors = null;
+        return true;
+      }
+    }
+    const prevImm = localImm;
+    localImm = data !== null && typeof data === 'object' ? new Map() : null;
+    let fastOk;
+    try {
+      fastOk = checkFast(rootSchema, data);
+    } finally {
+      localImm = prevImm;
+    }
+    if (fastOk) {
+      if (data !== null && typeof data === 'object' && Object.isFrozen(data) && isDeepPlainImmutable(data)) {
+        let imm = rootImmCache.get(rootSchema);
+        if (imm === undefined) {
+          imm = new WeakSet();
+          rootImmCache.set(rootSchema, imm);
+        }
+        imm.add(data);
+      }
       validate.errors = null;
       return true;
     }

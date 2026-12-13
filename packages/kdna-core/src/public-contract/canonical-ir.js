@@ -79,10 +79,30 @@ function buildIR(manifest,payload,entries) {
     if (record.target.kind === 'example') return v.title;
     return v.name ?? v.role ?? record.target.kind + ':' + record.target.id;
   }
-  const cloneRef = t => Object.hasOwn(t, 'asset') ? copyJson(t) : { kind: t.kind, id: t.id };
+  const refCache = new Map();
+  const cloneRef = t => {
+    if (Object.hasOwn(t, 'asset')) return copyJson(t);
+    const key = t.kind + '\0' + t.id;
+    let cached = refCache.get(key);
+    if (cached === undefined) {
+      cached = Object.freeze({ kind: t.kind, id: t.id });
+      refCache.set(key, cached);
+    }
+    return cached;
+  };
   const asset_index = registry.ordered.map(record => ({target:cloneRef(record.target),owner:cloneRef(record.owner),display_name:display(record),node_ref:nodeFor(record.target).id}));
   const expansion_targets = [], assetAnchor = Object.freeze({kind:'asset'});
-  const scopeFor = seeds => Object.freeze(registry.closure(seeds).map(record => nodeFor(record.target).id));
+  const scopeCache = new Map();
+  const internScope = arr => {
+    const key = arr.join('\0');
+    let cached = scopeCache.get(key);
+    if (cached === undefined) {
+      cached = Object.freeze(arr);
+      scopeCache.set(key, cached);
+    }
+    return cached;
+  };
+  const scopeFor = seeds => internScope(registry.closure(seeds).map(record => nodeFor(record.target).id));
   for (const record of registry.ordered) expansion_targets.push({anchor:assetAnchor,target:cloneRef(record.target),scope:scopeFor([registry.asset,record.target])});
   // A question discovers its necessary closure and the optional references of
   // those objects. Asset ownership alone is not a relationship to every question.
@@ -91,7 +111,7 @@ function buildIR(manifest,payload,entries) {
   for (const judgment of payload.judgments) {
     const seeds = [registry.asset,ref('judgment',judgment.id)], mandatory = registry.closure(seeds);
     const mandatoryKeys = new Set(mandatory.map(record => registry.identity(record.target)));
-    const mandatoryScope = Object.freeze(mandatory.map(record => nodeFor(record.target).id));
+    const mandatoryScope = internScope(mandatory.map(record => nodeFor(record.target).id));
     const jAnchor = Object.freeze({kind:'judgment',selection:Object.freeze(selection(judgment.id))});
     const available = new Set(mandatoryKeys);
     for (const record of mandatory) {

@@ -119,7 +119,32 @@ function decodePayload(bytes) {
   }
   const decoded = getCborDecoder().decode(bytes);
   const rawDecoded = saw64BitInt ? normalizeCodecIntegers(decoded) : decoded;
-  if (JSON.stringify(inspected) !== JSON.stringify(rawDecoded)) reject('READ_CORE_INVALID');
+  if (!sameDecoded(inspected, rawDecoded)) reject('READ_CORE_INVALID');
   return inspected;
+}
+function sameDecoded(a, b, depth = 0) {
+  if (depth > 64) reject('READ_CORE_INVALID');
+  if (a === b) return true;
+  if (a === 0 && b === 0) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  const isArr = Array.isArray(a);
+  if (isArr !== Array.isArray(b)) return false;
+  if (isArr) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameDecoded(a[i], b[i], depth + 1)) return false;
+    }
+    return true;
+  }
+  const ak = Object.keys(a), bk = Object.keys(b);
+  if (ak.length !== bk.length) return false;
+  for (let i = 0; i < ak.length; i++) {
+    const key = ak[i];
+    if (bk[i] !== key) return false;
+    const va = key === '__proto__' ? Object.getOwnPropertyDescriptor(a, key)?.value : a[key];
+    const vb = key === '__proto__' ? Object.getOwnPropertyDescriptor(b, key)?.value : b[key];
+    if (!sameDecoded(va, vb, depth + 1)) return false;
+  }
+  return true;
 }
 module.exports = { decodePayload };
