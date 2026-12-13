@@ -36,8 +36,13 @@ const {
 } = require('../packages/kdna-core/src/public-contract/sections-bytes-node.js');
 const bytesBrowser = require('../packages/kdna-core/src/public-contract/sections-bytes-browser.js');
 const { LIMITS, crc32 } = require('../packages/kdna-core/src/public-contract/section-container.js');
-const { digest, contentTreePreimage } = require('../packages/kdna-core/src/public-contract/digests.js');
-const { inflate: portableInflate } = require('../packages/kdna-core/src/public-contract/browser-native/portable-inflate.js');
+const {
+  digest,
+  contentTreePreimage,
+} = require('../packages/kdna-core/src/public-contract/digests.js');
+const {
+  inflate: portableInflate,
+} = require('../packages/kdna-core/src/public-contract/browser-native/portable-inflate.js');
 const {
   readSectionNode,
   createTrustedHostReadProvider,
@@ -82,10 +87,8 @@ function makeFixtureInput(opts = {}) {
     j.scope = {
       statement: `Applies to conformance segment ${i} across Node and browser readers.`,
     };
-    j.core_expression.statement =
-      `Judgment ${i} asserts deterministic DEFLATE framing and identical CanonicalIR output without mutating logical state.`;
-    j.method.components[0].statement =
-      `Method note ${i}: canonical CBOR frames preserve exact section digests under level-6 or level-9 DEFLATE encoding.`;
+    j.core_expression.statement = `Judgment ${i} asserts deterministic DEFLATE framing and identical CanonicalIR output without mutating logical state.`;
+    j.method.components[0].statement = `Method note ${i}: canonical CBOR frames preserve exact section digests under level-6 or level-9 DEFLATE encoding.`;
     const rid = `reason:${i}`;
     reasons.push({
       id: rid,
@@ -139,12 +142,19 @@ function makeHostProvider() {
       }
       const scope =
         request.mode === 'catalog'
-          ? [...new Set([...view.catalog.map((c) => c.node_ref), ...view.asset_index.map((x) => x.node_ref)])]
-          : [...new Set([
-              ...view.nodes.map((n) => n.id),
-              ...view.asset_index.map((x) => x.node_ref),
-              ...view.expansion_targets.flatMap((t) => t.scope),
-            ])];
+          ? [
+              ...new Set([
+                ...view.catalog.map((c) => c.node_ref),
+                ...view.asset_index.map((x) => x.node_ref),
+              ]),
+            ]
+          : [
+              ...new Set([
+                ...view.nodes.map((n) => n.id),
+                ...view.asset_index.map((x) => x.node_ref),
+                ...view.expansion_targets.flatMap((t) => t.scope),
+              ]),
+            ];
       return {
         host_id: 'host:rfc0024-conformance',
         host_epoch: 'epoch:1',
@@ -299,7 +309,11 @@ async function admitNodeWhole(bytes) {
       selection: null,
       handle: null,
     });
-    return await admitSectionNode(filePath, reqToken, createSectionReadAuthority(() => true));
+    return await admitSectionNode(
+      filePath,
+      reqToken,
+      createSectionReadAuthority(() => true),
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -367,7 +381,10 @@ test('V-CMP-01: existing Container 0.6.0 all-STORED (method=0) asset keeps ident
   assert.equal(storedA.digests.E, storedB.digests.E);
   assert.equal(storedA.ir_digest, storedB.digests.ir ?? storedB.ir_digest);
   const zip = inspectZipHeaders(storedA.bytes);
-  assert.ok(zip.entries.every((e) => e.method === 0), 'Default build must use STORED method=0');
+  assert.ok(
+    zip.entries.every((e) => e.method === 0),
+    'Default build must use STORED method=0',
+  );
   for (const res of await admitAllRuntimes(storedA.bytes)) {
     assert.equal(res.status, 'accepted');
     const view = inspectWholeSectionSnapshot(res.snapshot);
@@ -382,7 +399,10 @@ test('V-CMP-02: Tier 0 0.6.0 asset compresses non-section members and preserves 
   const input = makeFixtureInput({
     judgmentCount: 4,
     members: [
-      { name: 'attachments/note.txt', bytes: Buffer.from('Repetitive Tier-0 text line.\n'.repeat(180), 'utf8') },
+      {
+        name: 'attachments/note.txt',
+        bytes: Buffer.from('Repetitive Tier-0 text line.\n'.repeat(180), 'utf8'),
+      },
       { name: 'attachments/random.bin', bytes: crypto.randomBytes(128) },
     ],
   });
@@ -463,7 +483,9 @@ test('V-CMP-04: Tier 1 per-frame deflate-raw partial exact_selection reads ONLY 
       .sort();
     assert.deepEqual(contentSections, ['topic:j:0', 'volume:0']);
 
-    const contentReads = coreSel.io.filter((x) => x.purpose === 'section_content_after_authorization');
+    const contentReads = coreSel.io.filter(
+      (x) => x.purpose === 'section_content_after_authorization',
+    );
     assert.equal(contentReads.length, contentSections.length);
 
     const readRes = await readSectionNode(
@@ -473,7 +495,11 @@ test('V-CMP-04: Tier 1 per-frame deflate-raw partial exact_selection reads ONLY 
       makeHostProvider(),
     );
     assert.equal(readRes.envelope.status, 'ready');
-    assert.ok(readRes.envelope.content.closure.some((n) => n.target.kind === 'judgment' && n.target.id === 'j:0'));
+    assert.ok(
+      readRes.envelope.content.closure.some(
+        (n) => n.target.kind === 'judgment' && n.target.id === 'j:0',
+      ),
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -486,8 +512,14 @@ test('V-CMP-05: Tier 1 mixed frames preserve stored_length_bytes === decoded_len
     minFrameCompressBytes: 256,
   });
   const rows = mixed.manifest.payload.tables;
-  assert.ok(rows.some((r) => r.compression === 'none' && r.stored_length_bytes === r.decoded_length_bytes));
-  assert.ok(rows.some((r) => r.compression === 'deflate-raw' && r.stored_length_bytes < r.decoded_length_bytes));
+  assert.ok(
+    rows.some((r) => r.compression === 'none' && r.stored_length_bytes === r.decoded_length_bytes),
+  );
+  assert.ok(
+    rows.some(
+      (r) => r.compression === 'deflate-raw' && r.stored_length_bytes < r.decoded_length_bytes,
+    ),
+  );
   for (const res of await admitAllRuntimes(mixed.bytes)) {
     assert.equal(res.status, 'accepted');
   }
@@ -518,7 +550,7 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
   const kdnaIdx = specs.findIndex((s) => s.name === 'kdna.json');
   const manifest = JSON.parse(specs[kdnaIdx].uncompressedData.toString('utf8'));
   const packMap = new Map();
-  for (const row of manifest.payload.tables) {
+  for (const row of [...manifest.payload.tables].sort((a, b) => a.pack_ordinal - b.pack_ordinal)) {
     if (!packMap.has(row.member)) packMap.set(row.member, []);
     packMap.get(row.member).push(row);
   }
@@ -532,7 +564,8 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
     for (const row of rows) {
       const slice = packData.subarray(row.offset_bytes, row.offset_bytes + row.stored_length_bytes);
       const decoded = row.compression === 'deflate-raw' ? zlib.inflateRawSync(slice) : slice;
-      const recompressed = row.compression === 'deflate-raw' ? zlib.deflateRawSync(decoded, { level: 9 }) : decoded;
+      const recompressed =
+        row.compression === 'deflate-raw' ? zlib.deflateRawSync(decoded, { level: 9 }) : decoded;
       row.offset_bytes = offset;
       row.stored_length_bytes = recompressed.length;
       parts.push(recompressed);
@@ -542,8 +575,15 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
     specs[packIdx] = { name: memberName, method: 0, rawData: newPack, uncompressedData: newPack };
   }
   const provisionalJson = Buffer.from(JSON.stringify(manifest), 'utf8');
-  specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: provisionalJson, uncompressedData: provisionalJson };
-  const entryMap = Object.fromEntries(specs.map((s) => [s.name, new Uint8Array(s.uncompressedData)]));
+  specs[kdnaIdx] = {
+    name: 'kdna.json',
+    method: 0,
+    rawData: provisionalJson,
+    uncompressedData: provisionalJson,
+  };
+  const entryMap = Object.fromEntries(
+    specs.map((s) => [s.name, new Uint8Array(s.uncompressedData)]),
+  );
   manifest.content_digest = digest(contentTreePreimage(entryMap));
   const rawJson = Buffer.from(JSON.stringify(manifest), 'utf8');
   specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: rawJson, uncompressedData: rawJson };
@@ -554,10 +594,7 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
     const view = inspectWholeSectionSnapshot(res.snapshot);
     assert.equal(view.verification.ir_digest.digest, pakoTier1.ir_digest);
   }
-  assert.deepEqual(
-    nodeTier1.bytes.length,
-    pakoTier1.bytes.length,
-  );
+  assert.deepEqual(nodeTier1.bytes.length, pakoTier1.bytes.length);
 });
 
 test('V-CMP-07: producer outputs canonical ZIP framing (mimetype offset 0 STORED, sorted UTF-8, zero timestamps/extras/gaps)', () => {
@@ -572,7 +609,9 @@ test('V-CMP-07: producer outputs canonical ZIP framing (mimetype offset 0 STORED
     assert.equal(zip.entries[0].method, 0);
     assert.equal(zip.entries[0].local, 0);
     const restNames = zip.entries.slice(1).map((e) => e.name);
-    const sorted = [...restNames].sort((a, b) => Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')));
+    const sorted = [...restNames].sort((a, b) =>
+      Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')),
+    );
     assert.deepEqual(restNames, sorted);
     let expectedOffset = 0;
     for (const entry of zip.entries) {
@@ -590,7 +629,9 @@ test('V-CMP-07: producer outputs canonical ZIP framing (mimetype offset 0 STORED
 });
 
 test('V-CMP-08: compressed mimetype (method=8) rejects fail-closed with READ_CORE_INVALID', async () => {
-  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' });
+  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+    compression: 'rfc0024-tier1',
+  });
   const specs = toZipSpecs(inspectZipHeaders(tier1.bytes).entries);
   specs[0] = {
     name: 'mimetype',
@@ -623,7 +664,9 @@ test('V-CMP-09: 0.6.0 compressed sections/pack-0.kdnab ZIP entry (method=8) reje
 });
 
 test('V-CMP-10: unsupported ZIP compression method (93 / 12) rejects fail-closed with READ_CORE_CAPABILITY_UNAVAILABLE', async () => {
-  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' });
+  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+    compression: 'rfc0024-tier1',
+  });
   for (const method of [93, 12]) {
     const specs = toZipSpecs(inspectZipHeaders(tier1.bytes).entries);
     const idx = specs.findIndex((s) => s.name === 'kdna.json');
@@ -638,7 +681,9 @@ test('V-CMP-10: unsupported ZIP compression method (93 / 12) rejects fail-closed
 
 test('V-CMP-11: Tier 1 unknown frame compression codec (zstd / gzip) rejects fail-closed', async () => {
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
   for (const codec of ['zstd', 'gzip']) {
     const bad = mutateManifest(tier1Zip, (manifest) => {
@@ -652,7 +697,9 @@ test('V-CMP-11: Tier 1 unknown frame compression codec (zstd / gzip) rejects fai
 });
 
 test('V-CMP-12: zip-bomb ZIP entry or Tier 1 frame exceeding 100:1 ratio rejects with READ_CORE_INVALID before inflating', async () => {
-  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' });
+  const tier1 = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+    compression: 'rfc0024-tier1',
+  });
   const tier1Zip = inspectZipHeaders(tier1.bytes);
   const badFrameRatio = mutateManifest(tier1Zip, (manifest) => {
     const row = manifest.payload.tables.find((r) => r.compression === 'deflate-raw');
@@ -686,7 +733,9 @@ test('V-CMP-13: inflate bomb exceeding declared decoded_length_bytes or LIMITS.e
   assert.throws(() => portableInflate(new Uint8Array(bombDeflated), 100), /Inflate output limit/);
 
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
   const bad = mutateManifest(tier1Zip, (manifest, specs) => {
     const compRow = manifest.payload.tables.find((r) => r.compression === 'deflate-raw');
@@ -701,9 +750,15 @@ test('V-CMP-13: inflate bomb exceeding declared decoded_length_bytes or LIMITS.e
     compRow.stored_length_bytes = bombDeflated.length;
     compRow.decoded_length_bytes = 20;
     for (const r of manifest.payload.tables) {
-      if (r.member === compRow.member && r.offset_bytes > compRow.offset_bytes) r.offset_bytes += delta;
+      if (r.member === compRow.member && r.offset_bytes > compRow.offset_bytes)
+        r.offset_bytes += delta;
     }
-    specs[packIdx] = { name: compRow.member, method: 0, rawData: newPack, uncompressedData: newPack };
+    specs[packIdx] = {
+      name: compRow.member,
+      method: 0,
+      rawData: newPack,
+      uncompressedData: newPack,
+    };
   });
   for (const res of await admitAllRuntimes(bad)) {
     assert.equal(res.status, 'rejected');
@@ -713,35 +768,104 @@ test('V-CMP-13: inflate bomb exceeding declared decoded_length_bytes or LIMITS.e
 
 test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) rejects with READ_CORE_INVALID', async () => {
   const { Encoder } = require('cbor-x/index-no-eval');
-  const cborEnc = new Encoder({ useRecords: false, mapsAsObjects: true, structuredClone: false, alwaysUseFloat: true });
-  const incompressibleChunk = crypto.randomBytes(45 * 1024).toString('hex');
-  const largeCbor = Buffer.from(cborEnc.encode(Array(72).fill(incompressibleChunk)));
+  const { decodePayload } = require('../packages/kdna-core/src/public-contract/cbor.js');
+  const cborEnc = new Encoder({
+    useRecords: false,
+    mapsAsObjects: true,
+    structuredClone: false,
+    alwaysUseFloat: true,
+  });
+  let seed = 0x12345678;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+  const rows = [];
+  for (let seg = 0; seg < 100; seg++) {
+    let s = '';
+    for (let i = 0; i < 1000; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      s += alphabet[(seed >>> 24) & 63];
+    }
+    for (let r = 0; r < 64; r++) rows.push(s);
+  }
+  const largeCbor = Buffer.from(cborEnc.encode(rows));
   const largeDeflated = zlib.deflateRawSync(largeCbor);
   assert.ok(largeCbor.length > 6 * 1024 * 1024 && largeCbor.length <= LIMITS.entry);
   assert.ok(largeCbor.length / largeDeflated.length <= LIMITS.ratio);
   const largeDigest = 'sha256:' + crypto.createHash('sha256').update(largeCbor).digest('hex');
 
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
-  const bad = mutateManifest(tier1Zip, (manifest, specs) => {
-    const t0 = manifest.payload.tables[0];
-    const t1 = manifest.payload.tables[1];
-    const t2 = manifest.payload.tables[2];
-    const packIdx = specs.findIndex((s) => s.name === t0.member);
-    const prefix = specs[packIdx].uncompressedData.subarray(0, t0.offset_bytes);
-    let offset = prefix.length;
-    for (const row of [t0, t1, t2]) {
-      row.compression = 'deflate-raw';
-      row.offset_bytes = offset;
-      row.stored_length_bytes = largeDeflated.length;
-      row.decoded_length_bytes = largeCbor.length;
-      row.digest = largeDigest;
-      offset += largeDeflated.length;
-    }
-    const newPack = Buffer.concat([prefix, largeDeflated, largeDeflated, largeDeflated]);
-    specs[packIdx] = { name: t0.member, method: 0, rawData: newPack, uncompressedData: newPack };
-  });
+  const specs = toZipSpecs(tier1Zip.entries);
+  const kdnaIdx = specs.findIndex((s) => s.name === 'kdna.json');
+  const manifest = JSON.parse(specs[kdnaIdx].uncompressedData.toString('utf8'));
+  const t0 = manifest.payload.tables.find((r) => r.section_id === 'table:sections:0');
+  const origPackByName = new Map(
+    specs.filter((s) => s.name.startsWith('sections/')).map((s) => [s.name, s.uncompressedData]),
+  );
+  const t0Raw = origPackByName
+    .get(t0.member)
+    .subarray(t0.offset_bytes, t0.offset_bytes + t0.stored_length_bytes);
+  const sectionRows = decodePayload(
+    t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw,
+  );
+  const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
+  const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
+  const mutatedIds = new Set([r0.section_id, r1.section_id]);
+  for (const r of [r0, r1]) {
+    r.compression = 'deflate-raw';
+    r.stored_length_bytes = largeDeflated.length;
+    r.decoded_length_bytes = largeCbor.length;
+    r.digest = largeDigest;
+  }
+  const packBuilders = new Map();
+  for (const row of [...sectionRows].sort((a, b) => a.pack_ordinal - b.pack_ordinal)) {
+    if (!packBuilders.has(row.member)) packBuilders.set(row.member, { offset: 0, parts: [] });
+    const b = packBuilders.get(row.member);
+    const chunk = mutatedIds.has(row.section_id)
+      ? largeDeflated
+      : origPackByName
+          .get(row.member)
+          .subarray(row.offset_bytes, row.offset_bytes + row.stored_length_bytes);
+    row.offset_bytes = b.offset;
+    row.stored_length_bytes = chunk.length;
+    b.parts.push(chunk);
+    b.offset += chunk.length;
+  }
+  const newT0Bytes = Buffer.from(cborEnc.encode(sectionRows));
+  const newT0Comp = zlib.deflateRawSync(newT0Bytes);
+  t0.compression = 'deflate-raw';
+  t0.stored_length_bytes = newT0Comp.length;
+  t0.decoded_length_bytes = newT0Bytes.length;
+  t0.digest = 'sha256:' + crypto.createHash('sha256').update(newT0Bytes).digest('hex');
+  for (const row of [...manifest.payload.tables].sort((a, b) => a.pack_ordinal - b.pack_ordinal)) {
+    if (!packBuilders.has(row.member)) packBuilders.set(row.member, { offset: 0, parts: [] });
+    const b = packBuilders.get(row.member);
+    const chunk =
+      row.section_id === t0.section_id
+        ? newT0Comp
+        : origPackByName
+            .get(row.member)
+            .subarray(row.offset_bytes, row.offset_bytes + row.stored_length_bytes);
+    row.offset_bytes = b.offset;
+    b.parts.push(chunk);
+    b.offset += chunk.length;
+  }
+  for (const [memberName, b] of packBuilders.entries()) {
+    const idx = specs.findIndex((s) => s.name === memberName);
+    const buf = Buffer.concat(b.parts);
+    specs[idx] = { name: memberName, method: 0, rawData: buf, uncompressedData: buf };
+  }
+  const provJson = Buffer.from(JSON.stringify(manifest), 'utf8');
+  specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: provJson, uncompressedData: provJson };
+  const entryMap = Object.fromEntries(
+    specs.map((s) => [s.name, new Uint8Array(s.uncompressedData)]),
+  );
+  manifest.content_digest = digest(contentTreePreimage(entryMap));
+  const rawJson = Buffer.from(JSON.stringify(manifest), 'utf8');
+  specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: rawJson, uncompressedData: rawJson };
+  const bad = buildCustomZip(specs);
   for (const res of await admitAllRuntimes(bad)) {
     assert.equal(res.status, 'rejected');
     assert.equal(res.reason, 'READ_CORE_INVALID');
@@ -750,7 +874,9 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) reje
 
 test('V-CMP-15: truncated DEFLATE stream and trailing garbage reject fail-closed with READ_CORE_INVALID', async () => {
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
   for (const mutateStream of [
     (buf) => buf.subarray(0, buf.length - 2),
@@ -760,7 +886,10 @@ test('V-CMP-15: truncated DEFLATE stream and trailing garbage reject fail-closed
       const compRow = manifest.payload.tables.find((r) => r.compression === 'deflate-raw');
       const packIdx = specs.findIndex((s) => s.name === compRow.member);
       const oldPack = specs[packIdx].uncompressedData;
-      const origFrame = oldPack.subarray(compRow.offset_bytes, compRow.offset_bytes + compRow.stored_length_bytes);
+      const origFrame = oldPack.subarray(
+        compRow.offset_bytes,
+        compRow.offset_bytes + compRow.stored_length_bytes,
+      );
       const badFrame = mutateStream(origFrame);
       const delta = badFrame.length - compRow.stored_length_bytes;
       const newPack = Buffer.concat([
@@ -770,9 +899,15 @@ test('V-CMP-15: truncated DEFLATE stream and trailing garbage reject fail-closed
       ]);
       compRow.stored_length_bytes = badFrame.length;
       for (const r of manifest.payload.tables) {
-        if (r.member === compRow.member && r.offset_bytes > compRow.offset_bytes) r.offset_bytes += delta;
+        if (r.member === compRow.member && r.offset_bytes > compRow.offset_bytes)
+          r.offset_bytes += delta;
       }
-      specs[packIdx] = { name: compRow.member, method: 0, rawData: newPack, uncompressedData: newPack };
+      specs[packIdx] = {
+        name: compRow.member,
+        method: 0,
+        rawData: newPack,
+        uncompressedData: newPack,
+      };
     });
     for (const res of await admitAllRuntimes(bad)) {
       assert.equal(res.status, 'rejected');
@@ -783,7 +918,9 @@ test('V-CMP-15: truncated DEFLATE stream and trailing garbage reject fail-closed
 
 test('V-CMP-16: decoded byte length mismatch and SHA-256 digest mismatch reject fail-closed before CBOR decode', async () => {
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
   const badLength = mutateManifest(tier1Zip, (manifest) => {
     const row = manifest.payload.tables.find((r) => r.compression === 'deflate-raw');
@@ -806,11 +943,21 @@ test('V-CMP-16: decoded byte length mismatch and SHA-256 digest mismatch reject 
 test('V-CMP-17: Tier 1 asset below supported loader version rejects with LOADER_VERSION_UNSUPPORTED / READ_UNSUPPORTED_VERSION', async () => {
   assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
   assert.equal(SUPPORTED_LOADER_VERSION, '0.37.17');
-  assert.equal(assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.17' } }).loader_compatible, true);
-  assert.equal(assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.18' } }).loader_compatible, false);
+  assert.equal(
+    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.17' } })
+      .loader_compatible,
+    true,
+  );
+  assert.equal(
+    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.18' } })
+      .loader_compatible,
+    false,
+  );
 
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), { compression: 'rfc0024-tier1' }).bytes,
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+      compression: 'rfc0024-tier1',
+    }).bytes,
   );
   const futureLoader = mutateManifest(tier1Zip, (manifest) => {
     manifest.compatibility.min_loader_version = '99.0.0';
