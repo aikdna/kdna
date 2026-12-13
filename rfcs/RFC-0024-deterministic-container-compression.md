@@ -1,8 +1,16 @@
 # RFC-0024: Deterministic Container Compression for KDNA 0.6.x and 0.7.0
 
-**Status:** accepted
+**Status:** active
 
-Internal identifier `kdna-rfc/deterministic-container-compression`. Engineering acceptance and conformance evidence are prepared in [`decisions/2026-12-12-RFC-0024-acceptance.md`](./decisions/2026-12-12-RFC-0024-acceptance.md); **explicit Founder countersignature is still required** before promoting this RFC to `active`, merging or pushing `feat/wave3-20261212`, or publishing `@aikdna/kdna-core@0.37.17`, `@aikdna/kdna-read@0.13.11`, `@aikdna/kdna-cli@0.47.8`, or `aikdna==0.9.0`. An agent-prepared decision record does not substitute for Founder sign-off or change any published coordinate by itself. All existing `0.6.0` containers using uncompressed (`STORED`, method `0`) ZIP entries remain valid and accepted permanently.
+Internal identifier `kdna-rfc/deterministic-container-compression`. Ratified
+`active` by explicit Founder countersignature (`2026-12-13`, see
+[`decisions/2026-12-12-RFC-0024-acceptance.md`](./decisions/2026-12-12-RFC-0024-acceptance.md))
+authorizing Phase 2 release publication of `@aikdna/kdna-core@0.37.17`,
+`@aikdna/kdna-read@0.13.11`, `@aikdna/kdna-cli@0.47.8`, and `aikdna==0.9.0`.
+Prior to tag publication completion, `docs/release-coordinates.json` continues
+to track live npm/PyPI coordinates honestly alongside `candidate_version`. All
+existing `0.6.0` containers using uncompressed (`STORED`, method `0`) ZIP
+entries remain valid and accepted permanently.
 
 ## Summary
 
@@ -425,9 +433,8 @@ Accordingly, this RFC establishes a strict three-part determinism contract:
 
 ## 5. Conformance requirements
 
-RFC-0024 carries status `accepted` on candidate branch `feat/wave3-20261212`
-pending explicit Founder countersignature for `active` promotion and release
-publication; see
+RFC-0024 carries status `active` following Founder ratification (`2026-12-13`)
+for the Phase 2 release wave; see
 [`decisions/2026-12-12-RFC-0024-acceptance.md`](./decisions/2026-12-12-RFC-0024-acceptance.md).
 The following conformance test vectors (`V-CMP-01`–`V-CMP-17`, executable via
 `npm run conformance:rfc-0024`) MUST pass in both Node and browser runtimes

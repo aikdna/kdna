@@ -481,8 +481,9 @@ jobs:
               assert digest == entry['sha256'], f"Digest mismatch for {entry['file']}"
               shutil.copy2(artifact, stage / artifact.name)
           PYTHON
-      - name: Publish aikdna wheel and sdist to PyPI via Trusted Publishing (OIDC)
+      - name: Publish aikdna wheel and sdist to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
         with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
           packages-dir: ${{ runner.temp }}/pypi-dist/
           skip-existing: false
