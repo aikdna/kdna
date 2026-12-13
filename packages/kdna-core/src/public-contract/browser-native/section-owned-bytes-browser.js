@@ -12,6 +12,38 @@ const arrayBufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,
 const resizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
 const setBytes = bytePrototype.set;
 const MAX_CONTAINER_BYTES = 25 * 1024 * 1024;
+const inspectOpts = { maxArrayLength: 0, breakLength: Infinity, compact: true, getters: false, showHidden: false, customInspect: false, depth: 0 };
+const nodeInspect = (() => {
+  try {
+    return typeof process === 'object' ? process?.getBuiltinModule?.('util')?.inspect ?? null : null;
+  } catch {
+    return null;
+  }
+})();
+const u8CleanParts = (() => {
+  if (!nodeInspect) return null;
+  try {
+    const p = nodeInspect(new Uint8Array(4097), inspectOpts).split('4097');
+    return p.length === 3 ? p : null;
+  } catch {
+    return null;
+  }
+})();
+function hasCleanIndexedKeys(value, length) {
+  if (u8CleanParts && length > 4096) {
+    try {
+      if (nodeInspect(value, inspectOpts) === u8CleanParts[0] + length + u8CleanParts[1] + length + u8CleanParts[2]) {
+        return true;
+      }
+    } catch {
+      // Fall through to Object.keys check cleanly.
+    }
+  }
+  const names = Object.keys(value);
+  if (names.length !== length) return false;
+  for (let i = 0; i < names.length; i++) if (names[i] !== String(i)) return false;
+  return true;
+}
 function invalid() {
   const error = new Error('READ_INPUT_INVALID');
   error.code = 'READ_INPUT_INVALID';
@@ -37,9 +69,7 @@ function ownBytes(value) {
   try { new Uint8Array(buffer, offset, 0); } catch { invalid(); }
   need(Object.getOwnPropertySymbols(value).length === 0);
   // Enumerating keys does not read values or accessors. Non-enumerable decorations are ignored.
-  const names = Object.keys(value);
-  need(names.length === length);
-  for (let i = 0; i < names.length; i++) need(names[i] === String(i));
+  need(hasCleanIndexedKeys(value, length));
   const owned = new Uint8Array(length);
   setBytes.call(owned, value);
   return owned;

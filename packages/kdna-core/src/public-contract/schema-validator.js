@@ -91,6 +91,201 @@ function createValidator(rootSchema, defs, options = {}) {
     return undefined;
   }
 
+  const metaCache = new WeakMap();
+  function getMeta(schema) {
+    let m = metaCache.get(schema);
+    if (m) return m;
+    const refTarget = schema.$ref !== undefined ? resolveRef(schema.$ref) : undefined;
+    const hasConst = Object.hasOwn(schema, 'const');
+    let propKeys = null;
+    let propSchemas = null;
+    if (schema.properties !== undefined) {
+      propKeys = Object.keys(schema.properties);
+      propSchemas = propKeys.map((k) => schema.properties[k]);
+    }
+    const addPropsSchema =
+      schema.additionalProperties !== undefined && schema.additionalProperties !== true
+        ? schema.additionalProperties
+        : undefined;
+    const needsKeys =
+      schema.maxProperties !== undefined ||
+      schema.minProperties !== undefined ||
+      addPropsSchema !== undefined;
+    const regex = schema.pattern !== undefined ? getRegex(schema.pattern) : null;
+    m = {
+      refTarget,
+      hasConst,
+      propKeys,
+      propSchemas,
+      addPropsSchema,
+      needsKeys,
+      regex,
+    };
+    metaCache.set(schema, m);
+    return m;
+  }
+
+  function checkFast(schema, data) {
+    if (schema === true) return true;
+    if (schema === false) return false;
+    if (!schema || typeof schema !== 'object') return true;
+    const m = getMeta(schema);
+    if (schema.$ref !== undefined) {
+      if (!checkFast(m.refTarget, data)) return false;
+    }
+    if (schema.type !== undefined && !matchesType(data, schema.type)) return false;
+    if (m.hasConst && !deepEqual(data, schema.const)) return false;
+    if (schema.enum !== undefined) {
+      const list = schema.enum;
+      let found = false;
+      for (let i = 0; i < list.length; i++) {
+        if (deepEqual(data, list[i])) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
+    }
+    if (typeof data === 'number' && Number.isFinite(data)) {
+      if (schema.minimum !== undefined && data < schema.minimum) return false;
+      if (schema.maximum !== undefined && data > schema.maximum) return false;
+      if (schema.exclusiveMinimum !== undefined && data <= schema.exclusiveMinimum) return false;
+      if (schema.exclusiveMaximum !== undefined && data >= schema.exclusiveMaximum) return false;
+      if (schema.multipleOf !== undefined) {
+        const res = data / schema.multipleOf;
+        if (!Number.isFinite(res) || Math.abs(res - Math.round(res)) > 1e-12) return false;
+      }
+    } else if (typeof data === 'string') {
+      const minL = schema.minLength;
+      const maxL = schema.maxLength;
+      if (minL !== undefined && data.length < minL) return false;
+      if (
+        (maxL !== undefined && data.length > maxL) ||
+        (minL !== undefined && minL > 1 && data.length < minL * 2)
+      ) {
+        const len = ucs2length(data);
+        if (maxL !== undefined && len > maxL) return false;
+        if (minL !== undefined && len < minL) return false;
+      }
+      if (m.regex !== null && !m.regex.test(data)) return false;
+    } else if (Array.isArray(data)) {
+      const len = data.length;
+      if (schema.maxItems !== undefined && len > schema.maxItems) return false;
+      if (schema.minItems !== undefined && len < schema.minItems) return false;
+      const start = Array.isArray(schema.prefixItems) ? schema.prefixItems.length : 0;
+      if (schema.prefixItems !== undefined) {
+        const pItems = schema.prefixItems;
+        const limit = Math.min(len, pItems.length);
+        for (let i = 0; i < limit; i++) {
+          if (!checkFast(pItems[i], data[i])) return false;
+        }
+      }
+      if (schema.items !== undefined) {
+        if (schema.items === false) {
+          if (len > start) return false;
+        } else if (schema.items !== true) {
+          for (let i = start; i < len; i++) {
+            if (!checkFast(schema.items, data[i])) return false;
+          }
+        }
+      }
+      if (schema.uniqueItems === true && len > 1) {
+        let allPrim = true;
+        for (let i = 0; i < len; i++) {
+          const t = typeof data[i];
+          if (data[i] !== null && t !== 'string' && t !== 'number' && t !== 'boolean') {
+            allPrim = false;
+            break;
+          }
+        }
+        if (allPrim) {
+          const seen = new Set();
+          for (let i = 0; i < len; i++) {
+            const val = data[i];
+            if (seen.has(val)) return false;
+            seen.add(val);
+          }
+        } else {
+          for (let i = len - 1; i > 0; i--) {
+            for (let j = i - 1; j >= 0; j--) {
+              if (deepEqual(data[i], data[j])) return false;
+            }
+          }
+        }
+      }
+    } else if (data && typeof data === 'object') {
+      if (m.needsKeys) {
+        const keys = Object.keys(data);
+        const keyCount = keys.length;
+        if (schema.maxProperties !== undefined && keyCount > schema.maxProperties) return false;
+        if (schema.minProperties !== undefined && keyCount < schema.minProperties) return false;
+        if (m.addPropsSchema !== undefined) {
+          const props = schema.properties;
+          for (let i = 0; i < keyCount; i++) {
+            const key = keys[i];
+            if (props && Object.hasOwn(props, key)) continue;
+            if (m.addPropsSchema === false) return false;
+            if (!checkFast(m.addPropsSchema, data[key])) return false;
+          }
+        }
+      }
+      if (schema.required !== undefined) {
+        const req = schema.required;
+        for (let i = 0; i < req.length; i++) {
+          const key = req[i];
+          if (!Object.hasOwn(data, key) || data[key] === undefined) return false;
+        }
+      }
+      if (m.propKeys !== null) {
+        const pk = m.propKeys;
+        const ps = m.propSchemas;
+        for (let i = 0; i < pk.length; i++) {
+          const key = pk[i];
+          if (Object.hasOwn(data, key) && data[key] !== undefined) {
+            if (!checkFast(ps[i], data[key])) return false;
+          }
+        }
+      }
+    }
+    if (schema.not !== undefined && checkFast(schema.not, data)) return false;
+    if (schema.anyOf !== undefined) {
+      const list = schema.anyOf;
+      let matched = false;
+      for (let i = 0; i < list.length; i++) {
+        if (checkFast(list[i], data)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return false;
+    }
+    if (schema.oneOf !== undefined) {
+      const list = schema.oneOf;
+      let matchCount = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (checkFast(list[i], data)) {
+          matchCount++;
+          if (matchCount > 1) return false;
+        }
+      }
+      if (matchCount !== 1) return false;
+    }
+    if (schema.allOf !== undefined) {
+      const list = schema.allOf;
+      for (let i = 0; i < list.length; i++) {
+        if (!checkFast(list[i], data)) return false;
+      }
+    }
+    if (schema.if !== undefined) {
+      if (checkFast(schema.if, data)) {
+        if (schema.then !== undefined && !checkFast(schema.then, data)) return false;
+      } else if (schema.else !== undefined && !checkFast(schema.else, data)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function checkNode(schema, data, instancePath, schemaPath, errors, collect) {
     if (schema === true) return true;
     if (schema === false) {
@@ -402,6 +597,10 @@ function createValidator(rootSchema, defs, options = {}) {
   }
 
   function validate(data) {
+    if (checkFast(rootSchema, data)) {
+      validate.errors = null;
+      return true;
+    }
     const errors = [];
     const ok = checkNode(rootSchema, data, '', '#', errors, allErrors);
     validate.errors = ok ? null : errors;

@@ -85,10 +85,10 @@ async function admitProtectedSectionNode(input, request, authority, inputOptions
         stage = 'payload';
         const payload = decodeValidatedPayload(manifest, plaintext);
         stage = 'interpretation';
-        const ir = {
+        const ir = C.strict.freezeVerified({
             ...buildIR(manifest, payload, entries), tuple: structuredClone(S.tuple)
-        };
-        C.validate('CanonicalIR06Candidate', ir);
+        });
+        C.validateKnownStrict('CanonicalIR06Candidate', ir);
         const irDigest = D.digestCanonical(ir), runtimeNames = D.runtimeEntryNames(entries, manifest), expectedC = manifest.content_digest ?? manifest.authoring?.content_digest ?? null, expectedE = integrity.checksums === 'verified_document_1' ? digests.E : null;
         const observation = {
             representation_profile: S.profile, capture_id: capture.identity.capture_id, input_byte_length: bytes.length, ...digests, C_profile_version: '0.2.0', E_profile_version: '0.2.0', runtime_entry_names: runtimeNames, logical_entry: 'payload.kdnab', ciphertext_member_bytes: entries['payload.kdnab'].length, ciphertext_member_digest: D.digest(entries['payload.kdnab']), authenticated_plaintext_bytes: plaintext.length, authenticated_plaintext_digest: D.digest(plaintext), domain: 'validated_complete_authored_payload', ir_digest: irDigest, persisted_section_frames: false, checked_sections: [], proof: 'observation_not_authority', tuple: structuredClone(S.tuple), asset: payload.asset, interpretation: 'complete'
