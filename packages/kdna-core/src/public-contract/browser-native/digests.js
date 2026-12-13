@@ -57,25 +57,27 @@ function* canonicalChunks(value) {
 
 const { isVerifiedFrozen } = require('./strict-input.js');
 const nodeCrypto = typeof process === 'object' && typeof process?.getBuiltinModule === 'function' ? process.getBuiltinModule('crypto') : null;
-const frozenJcsCache = new WeakMap();
+const rootDigestCache = new WeakMap();
 
-function smallFrozenJcs(v, keyCache) {
-  const hit = frozenJcsCache.get(v);
+function smallFrozenJcs(v, keyCache, jcsCache) {
+  const hit = jcsCache.get(v);
   if (hit !== undefined) return hit;
   if (Array.isArray(v)) {
     let out = '[';
     for (let i = 0; i < v.length; i++) {
       if (i) out += ',';
       const item = v[i];
-      const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache) : JSON.stringify(item);
-      if (sub === null || out.length + sub.length > 65536) return (frozenJcsCache.set(v, null), null);
+      const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache, jcsCache) : JSON.stringify(item);
+      if (sub === null || out.length + sub.length > 65536) return (jcsCache.set(v, null), null);
       out += sub;
     }
     out += ']';
-    frozenJcsCache.set(v, out);
+    jcsCache.set(v, out);
     return out;
   }
-  const keys = Object.keys(v).sort();
+  const keys = Object.keys(v);
+  if (keys.length > 2) return null;
+  keys.sort();
   let out = '{';
   for (let i = 0; i < keys.length; i++) {
     if (i) out += ',';
@@ -83,18 +85,24 @@ function smallFrozenJcs(v, keyCache) {
     let prefix = keyCache.get(k);
     if (prefix === undefined) { prefix = JSON.stringify(k) + ':'; keyCache.set(k, prefix); }
     const item = v[k];
-    const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache) : JSON.stringify(item);
-    if (sub === null || out.length + prefix.length + sub.length > 512) return (frozenJcsCache.set(v, null), null);
+    const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache, jcsCache) : JSON.stringify(item);
+    if (sub === null || out.length + prefix.length + sub.length > 512) return (jcsCache.set(v, null), null);
     out += prefix + sub;
   }
   out += '}';
-  frozenJcsCache.set(v, out);
+  jcsCache.set(v, out);
   return out;
 }
 
 function digestCanonical(value) {
+  const rootFrozen = value !== null && typeof value === 'object' && isVerifiedFrozen(value);
+  if (rootFrozen) {
+    const hit = rootDigestCache.get(value);
+    if (hit !== undefined) return hit;
+  }
   const FLUSH_AT = 1 << 16;
   const keyCache = new Map();
+  const jcsCache = new Map();
   let buffer = '';
   const hasher = nodeCrypto ? nodeCrypto.createHash('sha256') : require('../sha256-pure.js').createSha256();
   const encoder = nodeCrypto ? null : new TextEncoder();
@@ -110,7 +118,7 @@ function digestCanonical(value) {
   };
   function walk(v) {
     if (v !== null && typeof v === 'object' && isVerifiedFrozen(v)) {
-      const cached = smallFrozenJcs(v, keyCache);
+      const cached = smallFrozenJcs(v, keyCache, jcsCache);
       if (cached !== null) { push(cached); return; }
     }
     if (Array.isArray(v)) {
@@ -140,8 +148,9 @@ function digestCanonical(value) {
   }
   walk(value);
   flush();
-  if (nodeCrypto) return 'sha256:' + hasher.digest('hex');
-  return 'sha256:' + hasher.digestHex();
+  const out = 'sha256:' + (nodeCrypto ? hasher.digest('hex') : hasher.digestHex());
+  if (rootFrozen) rootDigestCache.set(value, out);
+  return out;
 }
 
 // Hashing is loaded only at the Core bytes boundary, never by Read's pure root.

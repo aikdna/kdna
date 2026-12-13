@@ -233,7 +233,7 @@ function assertStrictJson(input) {
   // `active` is the path-based cycle rule (identical to copyJson: shared siblings are legal,
   // a genuine cycle is refused). Completed subtree heights preserve depth checks on every
   // alias path while charging each distinct object only once.
-  const active = new Set(); const heights = new WeakMap(); let bytes = 0;
+  const active = new Set(); const heights = new Map(); let bytes = 0;
   function chargeVerifiedSubtree(node) {
     if (heights.has(node)) return;
     const vf = verifiedFrozen.get(node);
@@ -397,7 +397,7 @@ function validTimestamp(value) {
 }
 
 function freezeVerified(input) {
-  const active = new Set(); const heights = new WeakMap(); let bytes = 0;
+  const active = new Set(); const heights = new Map(); let bytes = 0;
   function chargeVerifiedSubtree(node) {
     if (heights.has(node)) return;
     const vf = verifiedFrozen.get(node);
