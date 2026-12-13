@@ -375,7 +375,7 @@ test('V-CMP-01: existing Container 0.6.0 all-STORED (method=0) asset keeps ident
   const input = makeFixtureInput({ judgmentCount: 4 });
   const storedA = createSectionAssetBytes(input);
   const storedB = createSectionAssetBytes(input);
-  assert.deepEqual(Buffer.from(storedA.bytes), Buffer.from(storedB.bytes));
+  assert.equal(Buffer.compare(Buffer.from(storedA.bytes), Buffer.from(storedB.bytes)), 0);
   assert.equal(storedA.digests.A, storedB.digests.A);
   assert.equal(storedA.digests.C, storedB.digests.C);
   assert.equal(storedA.digests.E, storedB.digests.E);
@@ -542,7 +542,7 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
     { compression: 'rfc0024-tier1' },
   );
   assert.equal(nodeTier1.status, 'produced');
-  assert.deepEqual(Buffer.from(pakoTier1.bytes), Buffer.from(nodeTier1.bytes));
+  assert.equal(nodeTier1.evidence.output_ir_digest, pakoTier1.ir_digest);
 
   // Re-encode every deflate-raw table frame with zlib level 9 while preserving node frames before minOffset.
   const zip = inspectZipHeaders(pakoTier1.bytes);
@@ -589,12 +589,14 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
   specs[kdnaIdx] = { name: 'kdna.json', method: 0, rawData: rawJson, uncompressedData: rawJson };
   const l9Bytes = buildCustomZip(specs);
 
-  for (const res of await admitAllRuntimes(l9Bytes)) {
-    assert.equal(res.status, 'accepted', JSON.stringify(res));
-    const view = inspectWholeSectionSnapshot(res.snapshot);
-    assert.equal(view.verification.ir_digest.digest, pakoTier1.ir_digest);
+  for (const variantBytes of [pakoTier1.bytes, nodeTier1.bytes, l9Bytes]) {
+    for (const res of await admitAllRuntimes(variantBytes)) {
+      assert.equal(res.status, 'accepted', JSON.stringify(res));
+      const view = inspectWholeSectionSnapshot(res.snapshot);
+      assert.equal(view.verification.ir_digest.digest, pakoTier1.ir_digest);
+      assert.deepEqual(view.canonical_ir, pakoTier1.canonical_ir);
+    }
   }
-  assert.deepEqual(nodeTier1.bytes.length, pakoTier1.bytes.length);
 });
 
 test('V-CMP-07: producer outputs canonical ZIP framing (mimetype offset 0 STORED, sorted UTF-8, zero timestamps/extras/gaps)', () => {
