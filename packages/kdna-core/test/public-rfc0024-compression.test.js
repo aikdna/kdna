@@ -434,10 +434,40 @@ test('cmp-case-03, cmp-case-05, cmp-case-06, cmp-case-08: 40-judgment whitepaper
     );
     assert.equal(tier1Node.status, 'produced', JSON.stringify(tier1Node));
 
-    // Byte-identical deterministic output between Node zlib L6 and Browser pako L6!
-    assert.deepEqual(Buffer.from(tier1Bytes), Buffer.from(tier1Node.bytes));
-    // Verify ir_digest 100% parity
+    // Node bundled zlib (1.2 vs 1.3) and Browser pako (zlib 1.2) satisfy RFC 1951
+    // decoder interoperability and identical uncompressed ir_digest parity rather than
+    // cross-zlib compressed bitstream equality; avoid assert.deepEqual Myers diff on
+    // large compressed Buffers (which can allocate tens of GB on a mismatch).
+    const nodeRepeatReq = admitNativeCreationRequest({
+      request_id: 'cmp:node-create-40-repeat',
+      tuple: structuredClone(nativeTuple),
+      operation: 'create_public_asset',
+      timeout_ms: 60000,
+    });
+    assert.equal(nodeRepeatReq.status, 'admitted_request');
+    const tier1NodeRepeat = await createSectionAssetNode(
+      input,
+      nodeRepeatReq.request,
+      createNativeCreationAuthority(() => true),
+      { compression: 'rfc0024-tier1' },
+    );
+    assert.equal(tier1NodeRepeat.status, 'produced', JSON.stringify(tier1NodeRepeat));
+    assert.equal(
+      Buffer.compare(Buffer.from(tier1Node.bytes), Buffer.from(tier1NodeRepeat.bytes)),
+      0,
+      'Same-runtime Node Tier-1 creation must be byte-identical',
+    );
+    const nodeReductionPct = ((storedByteLen - tier1Node.bytes.length) / storedByteLen) * 100;
+    assert.ok(
+      nodeReductionPct > 75,
+      `Expected > 75% reduction on Node 40-judgment fixture, got ${nodeReductionPct.toFixed(2)}%`,
+    );
     assert.equal(tier1Node.evidence.output_ir_digest, storedIrDigest);
+    for (const admit of [admitNodeWhole, admitNodeBytesWhole, admitBrowserWhole]) {
+      const res = await admit(tier1Node.bytes);
+      assert.equal(res.status, 'accepted', JSON.stringify(res));
+      assert.equal(inspectWholeSectionSnapshot(res.snapshot).verification.ir_digest.digest, storedIrDigest);
+    }
   }
 
   // Verify mixed frames (cmp-case-05: small/incompressible frame uses compression: 'none', larger frames use 'deflate-raw')
