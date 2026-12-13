@@ -1,32 +1,32 @@
-# Decision record — RFC-0024 candidate acceptance (`2026-12-12`, pending Founder countersignature)
+# Decision record — RFC-0024 ratification (`2026-12-13`, Founder countersigned)
 
 ## Decision
 
-RFC-0024, *Deterministic Container Compression for KDNA 0.6.x and 0.7.0*, holds
-the [`rfcs/README.md`](../README.md) status `accepted` (not yet `active`) with
-its candidate implementation present on the local branch `feat/wave3-20261212`.
+RFC-0024, *Deterministic Container Compression for KDNA 0.6.x and 0.7.0*, is
+**ratified `active`** by Founder countersignature on `2026-12-13` (transitioning
+from `accepted` on `feat/wave3-20261212`), authorizing Phase 2 release
+publication of:
 
-- Core candidate: `@aikdna/kdna-core@0.37.17`
-- Read candidate: `@aikdna/kdna-read@0.13.11`
-- Python SDK source candidate: `aikdna==0.9.0` (prepared for Phase 2 PyPI release; not published yet)
+- Core release candidate: `@aikdna/kdna-core@0.37.17`
+- Read release candidate: `@aikdna/kdna-read@0.13.11`
+- CLI companion release candidate: `@aikdna/kdna-cli@0.47.8`
+- Python SDK release candidate: `aikdna==0.9.0` (2026-12-06 freeze lifted `2026-12-13`)
 
-The RFC status line uses the canonical `rfcs/README.md` enum value `accepted`
-instead of `draft`. Original draft text and conformance tables are retained.
+The RFC status line uses the canonical `rfcs/README.md` enum value `active`.
+Original draft text and conformance tables are retained.
 
-> **Authorization boundary (Founder countersignature required).** This engineering
-> record was prepared during Founder-authorized local candidate remediation. It
-> documents implementation parity and conformance readiness, and does **not**
-> constitute final Founder protocol ratification (`active`), `main` merge/push
-> approval, release signing, or public registry publication. Explicit Founder
-> countersignature is required before transitioning `RFC-0024` to `active` or
-> publishing any candidate coordinate.
+> **Ratification and release authority record.** On `2026-12-13`, the Founder
+> explicitly ratified `RFC-0024` (`accepted -> active`) and authorized Phase 2
+> repository pushes and release publication for `@aikdna/kdna-core@0.37.17`,
+> `@aikdna/kdna-read@0.13.11`, `@aikdna/kdna-cli@0.47.8`, and `aikdna==0.9.0`.
+> Prior to completed registry publication, `docs/release-coordinates.json` keeps
+> the live coordinates alongside `candidate_version` until post-publish
+> coordinate sync.
 
 ## Governance scope of this record
 
-This record collects the engineering conformance evidence and compatibility
-boundaries for the `feat/wave3-20261212` candidate branch so Founder review can
-countersign `RFC-0024` cleanly. It binds candidate documentation, conformance
-suites, and safety properties without self-authorizing external release.
+This record binds the `2026-12-12` engineering conformance verification and
+the `2026-12-13` Founder ratification transitioning `RFC-0024` to `active`.
 
 ## Conformance and test evidence
 
