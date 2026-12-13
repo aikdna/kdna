@@ -637,7 +637,7 @@ async function packProtectedContainer({
   if (verified.digests.E !== E || !B.equal(verified.plaintext_payload.bytes, logicalBytes)) {
     throw protectionError('ENVELOPE_INVALID', 'Protected container self-verification mismatch', 'output');
   }
-  if (C.strict.canonicalJson(verified.payload) !== C.strict.canonicalJson(payload)) {
+  if (D.digestCanonical(verified.payload) !== D.digestCanonical(payload)) {
     throw protectionError('ENVELOPE_INVALID', 'Protected container decoded payload mismatch', 'output');
   }
 

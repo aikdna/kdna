@@ -372,6 +372,10 @@ function isVerifiedFrozen(value) {
   return verifiedFrozen.has(value);
 }
 
+function verifiedFrozenHeight(value) {
+  return verifiedFrozen.get(value)?.height ?? -1;
+}
+
 function freeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const item of Object.values(value)) freeze(item);
@@ -467,4 +471,4 @@ function freezeVerified(input) {
   return input;
 }
 
-module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, isVerifiedFrozen, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES };
+module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, isVerifiedFrozen, verifiedFrozenHeight, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES };

@@ -653,8 +653,8 @@
   "artifacts": [
     {
       "path": "packages/kdna-core/src/public-contract/sections/validators.cjs",
-      "bytes": 22359,
-      "sha256": "cd342d74a57c28f87d7c4c5cff0ba78b0db47f508bd1dd3428f914c7c0adfc7c"
+      "bytes": 24809,
+      "sha256": "9ee0370cbc528f0e2d7c2ab3d175b9b832c3f685d8b4163296a126d07061cb1f"
     },
     {
       "path": "packages/kdna-core/src/public-contract/sections/types.d.ts",

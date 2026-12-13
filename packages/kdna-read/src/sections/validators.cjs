@@ -2,6 +2,56 @@
 'use strict';
 const { createValidator, createValidators } = (() => {
 const module = { exports: {} };
+const deepImmSet = new WeakSet();
+function isDeepPlainImmutable(value, depth = 0, stack = null) {
+if (depth > 64) return false;
+if (value === null || typeof value !== 'object') return true;
+if (deepImmSet.has(value)) return true;
+if (!Object.isFrozen(value)) return false;
+const proto = Object.getPrototypeOf(value);
+if (Array.isArray(value)) {
+if (proto !== Array.prototype || Object.getOwnPropertySymbols(value).length !== 0) return false;
+const keys = Object.keys(value);
+if (keys.length !== value.length) return false;
+for (let i = 0; i < value.length; i++) {
+if (keys[i] !== String(i)) return false;
+const desc = Object.getOwnPropertyDescriptor(value, i);
+if (!desc || !Object.hasOwn(desc, 'value')) return false;
+const item = desc.value;
+if (item !== null && typeof item === 'object') {
+if (stack === null) stack = new Set();
+if (stack.has(value)) return false;
+stack.add(value);
+const ok = isDeepPlainImmutable(item, depth + 1, stack);
+stack.delete(value);
+if (!ok) return false;
+}
+}
+deepImmSet.add(value);
+return true;
+}
+if ((proto !== Object.prototype && proto !== null) || Object.getOwnPropertySymbols(value).length !== 0) {
+return false;
+}
+const keys = Object.keys(value);
+if (keys.length > 2) return false;
+for (let i = 0; i < keys.length; i++) {
+const key = keys[i];
+const desc = Object.getOwnPropertyDescriptor(value, key);
+if (!desc || !Object.hasOwn(desc, 'value')) return false;
+const prop = desc.value;
+if (prop !== null && typeof prop === 'object') {
+if (stack === null) stack = new Set();
+if (stack.has(value)) return false;
+stack.add(value);
+const ok = isDeepPlainImmutable(prop, depth + 1, stack);
+stack.delete(value);
+if (!ok) return false;
+}
+}
+deepImmSet.add(value);
+return true;
+}
 function ucs2length(str) {
 const len = str.length;
 let length = 0;
@@ -64,10 +114,10 @@ return false;
 }
 return true;
 }
-function createValidator(rootSchema, defs, options = {}) {
+function createValidator(rootSchema, defs, options = {}, shared = null) {
 const allErrors = options.allErrors !== false;
 const regExpFactory = options.regExp || ((p, f) => new RegExp(p, f));
-const regexCache = new Map();
+const regexCache = shared ? shared.regexCache : new Map();
 function getRegex(pattern) {
 let re = regexCache.get(pattern);
 if (!re) {
@@ -82,10 +132,12 @@ if (ref.startsWith('#/$defs/')) return defs[ref.slice(8)];
 if (ref.startsWith('#/definitions/')) return defs[ref.slice(14)];
 return undefined;
 }
-const metaCache = new WeakMap();
+const metaCache = shared ? shared.metaCache : new WeakMap();
+const immCache = shared ? shared.immCache : new WeakMap();
 function getMeta(schema) {
 let m = metaCache.get(schema);
 if (m) return m;
+const isPureRef = schema.$ref !== undefined && Object.keys(schema).length === 1;
 const refTarget = schema.$ref !== undefined ? resolveRef(schema.$ref) : undefined;
 const hasConst = Object.hasOwn(schema, 'const');
 let propKeys = null;
@@ -104,6 +156,7 @@ schema.minProperties !== undefined ||
 addPropsSchema !== undefined;
 const regex = schema.pattern !== undefined ? getRegex(schema.pattern) : null;
 m = {
+isPureRef,
 refTarget,
 hasConst,
 propKeys,
@@ -120,6 +173,11 @@ if (schema === true) return true;
 if (schema === false) return false;
 if (!schema || typeof schema !== 'object') return true;
 const m = getMeta(schema);
+if (m.isPureRef) return checkFast(m.refTarget, data);
+if (data !== null && typeof data === 'object') {
+const imm = immCache.get(schema);
+if (imm !== undefined && imm.has(data)) return true;
+}
 if (schema.$ref !== undefined) {
 if (!checkFast(m.refTarget, data)) return false;
 }
@@ -272,6 +330,14 @@ if (schema.then !== undefined && !checkFast(schema.then, data)) return false;
 } else if (schema.else !== undefined && !checkFast(schema.else, data)) {
 return false;
 }
+}
+if (data !== null && typeof data === 'object' && Object.isFrozen(data) && isDeepPlainImmutable(data)) {
+let imm = immCache.get(schema);
+if (imm === undefined) {
+imm = new WeakSet();
+immCache.set(schema, imm);
+}
+imm.add(data);
 }
 return true;
 }
@@ -587,9 +653,10 @@ return validate;
 }
 function createValidators(defs, names, options = {}) {
 const out = {};
+const shared = { regexCache: new Map(), metaCache: new WeakMap(), immCache: new WeakMap() };
 for (let i = 0; i < names.length; i++) {
 const name = names[i];
-out[name] = createValidator({ $ref: '#/$defs/' + name }, defs, options);
+out[name] = createValidator({ $ref: '#/$defs/' + name }, defs, options, shared);
 }
 return out;
 }
