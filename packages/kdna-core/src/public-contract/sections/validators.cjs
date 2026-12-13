@@ -2,53 +2,69 @@
 'use strict';
 const { createValidator, createValidators } = (() => {
 const module = { exports: {} };
-function isDeepPlainImmutable(value, depth = 0, stack = null, seen = null) {
-if (depth > 64) return false;
-if (value === null || typeof value !== 'object') return true;
-if (!Object.isFrozen(value)) return false;
+function deepImmHeight(value, depth = 0, stack = null, seen = null, verifiedImm = null, seenHeights = null) {
+if (depth > 64) return -1;
+if (value === null || typeof value !== 'object') return 0;
+if (!Object.isFrozen(value)) return -1;
+if (verifiedImm !== null && depth <= 56 && verifiedImm.has(value)) return 8;
 const s = seen ?? new Set();
-if (s.has(value)) return true;
+if (s.has(value)) {
+const ch = seenHeights !== null ? seenHeights.get(value) : undefined;
+if (ch !== undefined) return depth + ch <= 64 ? ch : -1;
+return 0;
+}
 const proto = Object.getPrototypeOf(value);
+let maxChild = 0;
 if (Array.isArray(value)) {
-if (proto !== Array.prototype || Object.getOwnPropertySymbols(value).length !== 0) return false;
-const keys = Object.keys(value);
-if (keys.length !== value.length) return false;
+if (proto !== Array.prototype || Object.getOwnPropertySymbols(value).length !== 0) return -1;
+if (Object.getOwnPropertyNames(value).length !== value.length + 1) return -1;
 for (let i = 0; i < value.length; i++) {
-if (keys[i] !== String(i)) return false;
 const desc = Object.getOwnPropertyDescriptor(value, i);
-if (!desc || !Object.hasOwn(desc, 'value')) return false;
+if (!desc || !Object.hasOwn(desc, 'value')) return -1;
 const item = desc.value;
 if (item !== null && typeof item === 'object') {
 if (stack === null) stack = new Set();
-if (stack.has(value)) return false;
+if (stack.has(value)) return -1;
 stack.add(value);
-const ok = isDeepPlainImmutable(item, depth + 1, stack, s);
+const h = deepImmHeight(item, depth + 1, stack, s, verifiedImm, seenHeights);
 stack.delete(value);
-if (!ok) return false;
+if (h < 0) return -1;
+if (h + 1 > maxChild) maxChild = h + 1;
 }
 }
 s.add(value);
-return true;
+if (seenHeights !== null) seenHeights.set(value, maxChild);
+return maxChild;
 }
 if ((proto !== Object.prototype && proto !== null) || Object.getOwnPropertySymbols(value).length !== 0) {
-return false;
+return -1;
 }
 const keys = Object.keys(value);
 for (let i = 0; i < keys.length; i++) {
 const key = keys[i];
 const desc = Object.getOwnPropertyDescriptor(value, key);
-if (!desc || !Object.hasOwn(desc, 'value')) return false;
+if (!desc || !Object.hasOwn(desc, 'value')) return -1;
 const prop = desc.value;
 if (prop !== null && typeof prop === 'object') {
 if (stack === null) stack = new Set();
-if (stack.has(value)) return false;
+if (stack.has(value)) return -1;
 stack.add(value);
-const ok = isDeepPlainImmutable(prop, depth + 1, stack, s);
+const h = deepImmHeight(prop, depth + 1, stack, s, verifiedImm, seenHeights);
 stack.delete(value);
-if (!ok) return false;
+if (h < 0) return -1;
+if (h + 1 > maxChild) maxChild = h + 1;
 }
 }
 s.add(value);
+if (seenHeights !== null) seenHeights.set(value, maxChild);
+return maxChild;
+}
+function isScalarAscii(data) {
+if (data.length === 0) return false;
+for (let i = 0; i < data.length; i++) {
+const c = data.charCodeAt(i);
+if (c < 0x20 || c > 0x7e) return false;
+}
 return true;
 }
 function ucs2length(str) {
@@ -115,6 +131,7 @@ return true;
 }
 function createValidator(rootSchema, defs, options = {}, shared = null) {
 const allErrors = options.allErrors !== false;
+const cacheImmutable = options.cacheImmutable !== false;
 const regExpFactory = options.regExp || ((p, f) => new RegExp(p, f));
 const regexCache = shared ? shared.regexCache : new Map();
 function getRegex(pattern) {
@@ -132,8 +149,14 @@ if (ref.startsWith('#/definitions/')) return defs[ref.slice(14)];
 return undefined;
 }
 const metaCache = shared ? shared.metaCache : new WeakMap();
-const rootImmCache = shared ? shared.immCache : new WeakMap();
+const boundedImm = shared ? shared.boundedImm : new WeakSet();
+const expansionTargetSchema = resolveRef('#/$defs/ExpansionTarget');
+const irReadNodeSchema = resolveRef('#/$defs/IRReadNode');
 let localImm = null;
+let localDeepImm = null;
+let trackLocalImm = false;
+let collectDeepImm = false;
+let notDepth = 0;
 function getMeta(schema) {
 let m = metaCache.get(schema);
 if (m) return m;
@@ -155,6 +178,9 @@ schema.maxProperties !== undefined ||
 schema.minProperties !== undefined ||
 addPropsSchema !== undefined;
 const regex = schema.pattern !== undefined ? getRegex(schema.pattern) : null;
+const isScalarPattern =
+!options.regExp &&
+schema.pattern === '^[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]+$';
 m = {
 isPureRef,
 refTarget,
@@ -164,6 +190,8 @@ propSchemas,
 addPropsSchema,
 needsKeys,
 regex,
+isScalarPattern,
+rootImm: null,
 };
 metaCache.set(schema, m);
 return m;
@@ -174,9 +202,18 @@ if (schema === false) return false;
 if (!schema || typeof schema !== 'object') return true;
 const m = getMeta(schema);
 if (m.isPureRef) return checkFast(m.refTarget, data);
-if (localImm !== null && data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+if (notDepth === 0 && data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+if (m.rootImm !== null && m.rootImm.has(data)) {
+if (collectDeepImm && boundedImm.has(data)) {
+if (localDeepImm === null) localDeepImm = new Set();
+localDeepImm.add(data);
+}
+return true;
+}
+if (localImm !== null) {
 const imm = localImm.get(schema);
 if (imm !== undefined && imm.has(data)) return true;
+}
 }
 if (schema.$ref !== undefined) {
 if (!checkFast(m.refTarget, data)) return false;
@@ -215,7 +252,9 @@ const len = ucs2length(data);
 if (maxL !== undefined && len > maxL) return false;
 if (minL !== undefined && len < minL) return false;
 }
-if (m.regex !== null && !m.regex.test(data)) return false;
+if (m.regex !== null) {
+if (!(m.isScalarPattern && isScalarAscii(data)) && !m.regex.test(data)) return false;
+}
 } else if (Array.isArray(data)) {
 const len = data.length;
 if (schema.maxItems !== undefined && len > schema.maxItems) return false;
@@ -295,7 +334,16 @@ if (!checkFast(ps[i], data[key])) return false;
 }
 }
 }
-if (schema.not !== undefined && checkFast(schema.not, data)) return false;
+if (schema.not !== undefined) {
+notDepth++;
+let negated;
+try {
+negated = checkFast(schema.not, data);
+} finally {
+notDepth--;
+}
+if (negated) return false;
+}
 if (schema.anyOf !== undefined) {
 const list = schema.anyOf;
 let matched = false;
@@ -331,7 +379,14 @@ if (schema.then !== undefined && !checkFast(schema.then, data)) return false;
 return false;
 }
 }
-if (localImm !== null && data !== null && typeof data === 'object' && Object.isFrozen(data)) {
+if (
+notDepth === 0 &&
+trackLocalImm &&
+data !== null &&
+typeof data === 'object' &&
+Object.isFrozen(data)
+) {
+if (localImm === null) localImm = new Map();
 let imm = localImm.get(schema);
 if (imm === undefined) {
 imm = new Set();
@@ -638,30 +693,68 @@ if (!fail('if', { failingKeyword: 'else' }, 'must match "else" schema')) return 
 }
 return valid;
 }
+const rootMeta = rootSchema && typeof rootSchema === 'object' ? getMeta(rootSchema) : null;
+const immKey =
+rootMeta && rootMeta.isPureRef && rootMeta.refTarget !== undefined ? rootMeta.refTarget : rootSchema;
+const immMeta = immKey && typeof immKey === 'object' ? getMeta(immKey) : null;
 function validate(data) {
-if (data !== null && typeof data === 'object' && Object.isFrozen(data)) {
-const imm = rootImmCache.get(rootSchema);
-if (imm !== undefined && imm.has(data)) {
+const isFrozenObj = data !== null && typeof data === 'object' && Object.isFrozen(data);
+if (isFrozenObj && immMeta !== null && immMeta.rootImm !== null && immMeta.rootImm.has(data)) {
 validate.errors = null;
 return true;
 }
-}
 const prevImm = localImm;
-localImm = data !== null && typeof data === 'object' ? new Map() : null;
+const prevDeepImm = localDeepImm;
+const prevTrack = trackLocalImm;
+const prevCollect = collectDeepImm;
+const prevNot = notDepth;
+localImm = null;
+localDeepImm = null;
+trackLocalImm = isFrozenObj && cacheImmutable;
+collectDeepImm = isFrozenObj && cacheImmutable;
+notDepth = 0;
 let fastOk;
+let runImm;
+let runDeepImm;
 try {
 fastOk = checkFast(rootSchema, data);
+runImm = localImm;
+runDeepImm = localDeepImm;
 } finally {
 localImm = prevImm;
+localDeepImm = prevDeepImm;
+trackLocalImm = prevTrack;
+collectDeepImm = prevCollect;
+notDepth = prevNot;
 }
 if (fastOk) {
-if (data !== null && typeof data === 'object' && Object.isFrozen(data) && isDeepPlainImmutable(data)) {
-let imm = rootImmCache.get(rootSchema);
-if (imm === undefined) {
-imm = new WeakSet();
-rootImmCache.set(rootSchema, imm);
+if (isFrozenObj && cacheImmutable && immMeta !== null) {
+const seenHeights = new Map();
+const h = deepImmHeight(data, 0, null, null, runDeepImm, seenHeights);
+if (h >= 0) {
+if (immMeta.rootImm === null) immMeta.rootImm = new WeakSet();
+immMeta.rootImm.add(data);
+if (h <= 8) boundedImm.add(data);
+if (runImm !== null) {
+for (const [subSchema, subSet] of runImm) {
+if (subSchema === immKey) continue;
+const isTargetSchema =
+subSchema === expansionTargetSchema || subSchema === irReadNodeSchema;
+let sm = null;
+for (const sub of subSet) {
+if (!isTargetSchema && (!Array.isArray(sub) || sub.length < 4)) continue;
+const sh = seenHeights.get(sub);
+if (sh === undefined) continue;
+if (sm === null) {
+sm = getMeta(subSchema);
+if (sm.rootImm === null) sm.rootImm = new WeakSet();
 }
-imm.add(data);
+sm.rootImm.add(sub);
+if (sh <= 8) boundedImm.add(sub);
+}
+}
+}
+}
 }
 validate.errors = null;
 return true;
@@ -676,7 +769,12 @@ return validate;
 }
 function createValidators(defs, names, options = {}) {
 const out = {};
-const shared = { regexCache: new Map(), metaCache: new WeakMap(), immCache: new WeakMap() };
+const shared = {
+regexCache: new Map(),
+metaCache: new WeakMap(),
+immCache: new WeakMap(),
+boundedImm: new WeakSet(),
+};
 for (let i = 0; i < names.length; i++) {
 const name = names[i];
 out[name] = createValidator({ $ref: '#/$defs/' + name }, defs, options, shared);

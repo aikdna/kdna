@@ -37,17 +37,19 @@ function buildFrames(ir,options={}) {
   let xrefIdx=0;
   for(const frame of data){
     if(frame.kind!=='xref')continue;
-    for(const rec of Codec.decodeFrame(frame).records){
-      C.need(xrefIdx<ir.expansion_targets.length&&equalValue(rec,ir.expansion_targets[xrefIdx]),'XREF_ORDER_INPUT');
+    for(const rec of frame.records){
+      const target=xrefIdx<ir.expansion_targets.length?ir.expansion_targets[xrefIdx]:null;
+      C.need(target!==null&&equalValue(rec.anchor,target.anchor)&&equalValue(rec.target,target.target)&&equalValue(frame.scope_dictionary[rec.scope_index],target.scope),'XREF_ORDER_INPUT');
       xrefIdx++;
     }
   }
   C.need(xrefIdx===ir.expansion_targets.length,'XREF_ORDER_INPUT');
-  const packs=[], frames=[], sections=[];
+  const packs=[], sections=[];
+  let frameCount=0;
   function append(id, value) {
-    const bytes=Buffer.from(encoder.encode(value)); C.decode(bytes);
+    const bytes=Buffer.from(encoder.encode(value));
     C.need(bytes.length>=1&&bytes.length<=LIMITS.entry,'READ_CORE_INVALID');
-    const ordinal=frames.length, p=Math.floor(ordinal/8); packs[p]??=[];
+    const ordinal=frameCount++, p=Math.floor(ordinal/8); packs[p]??=[];
     const offset=packs[p].reduce((n,b)=>n+b.length,0);
     const frameDigest=C.sha(bytes);
     let row,storedBytes=bytes;
@@ -64,7 +66,7 @@ function buildFrames(ir,options={}) {
     }else{
       row={section_id:id,member:`sections/pack-${p}.kdnab`,offset_bytes:offset,length_bytes:bytes.length,pack_ordinal:ordinal,digest:frameDigest};
     }
-    packs[p].push(storedBytes); frames.push({row,bytes,value}); return row;
+    packs[p].push(storedBytes); return row;
   }
   for(const frame of data) { const loc=append(frame.section_id,frame); const row={...loc,kind:frame.kind,entry_count:frame.kind==='xref'?frame.records.length:0}; C.shape('Representation06DataSectionRow',row); sections.push(row); }
   const tables=[];

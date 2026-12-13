@@ -9,13 +9,13 @@ function encodeFrame(plain){
     records.push({anchor:x.anchor,target:x.target,scope_index:index});
   }
   const stored={section_id:plain.section_id,kind:'xref',scope_dictionary:dictionary,records};
-  decodeFrame(stored);return stored;
+  decodeFrame(stored,{verifyOnly:true});return stored;
 }
-function decodeFrame(stored){
-  try{C.strict.freezeVerified(stored);C.validateKnownStrict('ExperimentalStoredXrefFrame06',stored);}catch(e){if(C.isFailure(e)||C.failureInfo(e)?.code==='READ_INPUT_INVALID')C.need(false,'XREF_DICTIONARY_SHAPE');throw e;}
+function decodeFrame(stored,options){
+  try{C.validate('ExperimentalStoredXrefFrame06',stored);}catch(e){if(C.isFailure(e)||C.failureInfo(e)?.code==='READ_INPUT_INVALID')C.need(false,'XREF_DICTIONARY_SHAPE');throw e;}
   const unique=new Set();
   for(const scope of stored.scope_dictionary){const key=JSON.stringify(scope);C.need(!unique.has(key),'XREF_DICTIONARY_DUPLICATE');unique.add(key);}
-  const used=new Set(),records=[],refCache=new Map();let next=0;
+  const used=new Set(),verifyOnly=options?.verifyOnly===true,records=verifyOnly?null:[],refCache=verifyOnly?null:new Map();let next=0;
   const internRef=r=>{
     if(Object.hasOwn(r,'asset'))return r;
     const k=r.kind+'\0'+r.id;
@@ -26,9 +26,9 @@ function decodeFrame(stored){
   for(const x of stored.records){
     const i=x.scope_index;C.need(i<stored.scope_dictionary.length,'XREF_DICTIONARY_REF');
     if(!used.has(i)){C.need(i===next,'XREF_DICTIONARY_ORDER');used.add(i);next++;}
-    records.push({anchor:internRef(x.anchor),target:internRef(x.target),scope:stored.scope_dictionary[i]});
+    if(!verifyOnly)records.push({anchor:internRef(x.anchor),target:internRef(x.target),scope:stored.scope_dictionary[i]});
   }
   C.need(used.size===stored.scope_dictionary.length,'XREF_DICTIONARY_UNUSED');
-  return C.strict.freezeVerified({section_id:stored.section_id,kind:'xref',records});
+  return verifyOnly?null:C.strict.freezeVerified({section_id:stored.section_id,kind:'xref',records});
 }
 module.exports={encodeFrame,decodeFrame};
