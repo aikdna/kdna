@@ -475,7 +475,7 @@ function readPublicSectionsSource(sourceBytes) {
   const restored = restoreWholeFrames(entries, manifest);
   const payload = reconstructPayload(restored.ir);
   validateDecodedPayload(manifest, payload);
-  const ir = { ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) };
+  const ir = C.strict.freezeVerified({ ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) });
   if (D.digestCanonical(ir) !== D.digestCanonical(restored.ir)) {
     throw protectionError('INPUT_INVALID', 'Source container IR digest mismatch', 'input');
   }
@@ -851,8 +851,8 @@ async function openProtectedSectionBytesWithHostCrypto(input, unlockOptions, hos
     });
 
     const payload = decodeValidatedPayload(manifest, plaintext);
-    const ir = { ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) };
-    C.validate('CanonicalIR06Candidate', ir);
+    const ir = C.strict.freezeVerified({ ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) });
+    C.validateKnownStrict('CanonicalIR06Candidate', ir);
     const irDigest = D.digestCanonical(ir);
 
     const selection = C.strict.freeze({
@@ -952,8 +952,8 @@ async function produceProtectedSectionRevisionBytesWithHostCrypto(
 
     const candidatePayload = Object.hasOwn(edits, 'payload') ? C.strict.copyJson(edits.payload) : C.strict.copyJson(opened.payload);
     const validatedPayload = validateDecodedPayload(baseManifest, candidatePayload);
-    const ir = { ...buildIR(baseManifest, validatedPayload, baseEntries), tuple: C.strict.copyJson(tuple) };
-    C.validate('CanonicalIR06Candidate', ir);
+    const ir = C.strict.freezeVerified({ ...buildIR(baseManifest, validatedPayload, baseEntries), tuple: C.strict.copyJson(tuple) });
+    C.validateKnownStrict('CanonicalIR06Candidate', ir);
 
     const hasPayloadEdit = Object.hasOwn(edits, 'payload');
     const logicalBytes = hasPayloadEdit
