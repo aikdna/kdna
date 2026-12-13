@@ -5,7 +5,7 @@ It spans four distinct verification layers, and each entry below says which one 
 
 | State | Consumer path | Entry point / Reference |
 | --- | --- | --- |
-| **Current Container `0.6.0` (active)** | Native section packs & `ProtectedManifest06Candidate` → `@aikdna/kdna-core` / `@aikdna/kdna-read` | `npm run conformance:container-0.6` and `npm run conformance:envelope-aead` (see [`SPEC.md#7-conformance-suites`](../SPEC.md#7-conformance-suites) and [`IMPLEMENTER-KIT.md`](../IMPLEMENTER-KIT.md)) |
+| **Current Container `0.6.0` (active)** | Native section packs & `ProtectedManifest06Candidate` → `@aikdna/kdna-core` / `@aikdna/kdna-read` | `npm run conformance:container-0.6`, `npm run conformance:envelope-aead`, and `npm run conformance:rfc-0024` (see [`SPEC.md#7-conformance-suites`](../SPEC.md#7-conformance-suites), [`IMPLEMENTER-KIT.md`](../IMPLEMENTER-KIT.md), and [`RFC-0024`](../rfcs/RFC-0024-deterministic-container-compression.md)) |
 | Public semantic contract (`kdna.core/0.8.2` · `0.5.1` · base Container `0.5.0` / `kdna.read/0.6.4`) | Core admission → Read (46 runtime obligations, 4 package-surface checks, 94 decision vectors) | `npm run conformance:public-obligations` and `node scripts/public-contract/run-vectors.mjs` (section below) |
 | Published `kdna-cli` `0.36.1` line (historical) | LoadPlan → Runtime Capsule | `npm run conformance` (`conformance/run.mjs`) and `npm run conformance:runtime-contract` |
 | Historical `0.1.0` contract (frozen) | the `0.1.0` Container/Capsule chain | [`CONFORMANCE.md`](../CONFORMANCE.md), `SPEC-INDEX.md`, and frozen specifications |
