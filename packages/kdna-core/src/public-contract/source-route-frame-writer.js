@@ -33,7 +33,16 @@ function buildFrames(ir,options={}) {
   const volume = ir.nodes.filter(n=>n.owner_judgment_id===null).sort((a,b)=>C.utf8(a.id,b.id));
   for(let i=0;i<volume.length;i+=512) add('volume:'+i/512,'volume',volume.slice(i,i+512));
   C.need(nodeMap.length===ir.nodes.length && new Set(nodeMap.map(n=>n.node_ref)).size===ir.nodes.length);
-  C.need(JSON.stringify(data.filter(x=>x.kind==='xref').flatMap(x=>Codec.decodeFrame(x).records))===JSON.stringify(ir.expansion_targets),'XREF_ORDER_INPUT');
+  const equalValue=(a,b)=>{if(a===b)return true;if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;if(Array.isArray(a)!==Array.isArray(b))return false;if(Array.isArray(a)){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!equalValue(a[i],b[i]))return false;return true;}const ka=Object.keys(a).sort(),kb=Object.keys(b).sort();if(ka.length!==kb.length)return false;for(let i=0;i<ka.length;i++)if(ka[i]!==kb[i]||!equalValue(a[ka[i]],b[ka[i]]))return false;return true;};
+  let xrefIdx=0;
+  for(const frame of data){
+    if(frame.kind!=='xref')continue;
+    for(const rec of Codec.decodeFrame(frame).records){
+      C.need(xrefIdx<ir.expansion_targets.length&&equalValue(rec,ir.expansion_targets[xrefIdx]),'XREF_ORDER_INPUT');
+      xrefIdx++;
+    }
+  }
+  C.need(xrefIdx===ir.expansion_targets.length,'XREF_ORDER_INPUT');
   const packs=[], frames=[], sections=[];
   function append(id, value) {
     const bytes=Buffer.from(encoder.encode(value)); C.decode(bytes);
