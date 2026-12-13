@@ -15,12 +15,17 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `@aikdna/kdna-cli` | `0.47.7` | `latest` | Node `>=22` | Official CLI (`init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
 | `@aikdna/kdna-mcp-server` | `0.8.11` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 
-**Unpublished source candidates.** This branch also produces
-`@aikdna/kdna-core@0.37.17` and `@aikdna/kdna-read@0.13.11`. They are recorded
-only as `candidate_version` in [`release-coordinates.json`](./release-coordinates.json);
-they are not published on npm `latest` and must not be described as installable
-until a Founder-authorized release establishes the registry and artifact
-evidence.
+**Unpublished source candidates.** This branch also prepares
+`@aikdna/kdna-core@0.37.17`, `@aikdna/kdna-read@0.13.11`, companion
+`@aikdna/kdna-cli@0.47.8` (tracked as `candidate_version` in
+[`release-coordinates.json`](./release-coordinates.json)), and Python SDK
+`aikdna==0.9.0` (tracked under `pypi_packages` in
+[`release-coordinates.json`](./release-coordinates.json); see
+[`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)). They
+are not published on npm `latest` or PyPI yet (`pip install aikdna` currently
+resolves PyPI `0.6.0` stable / `0.8.0rc2` prerelease) and must not be
+described as installable until a Founder-authorized Phase 2 release establishes
+the registry and artifact evidence.
 
 ## Preserved Legacy Packages (Container `0.5.0` & Compatibility)
 

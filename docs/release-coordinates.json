@@ -45,7 +45,8 @@
       "artifact_sha256": "e6413b118fb7279197fd16a3920e13beac793ba462769c5169dec3db2fbef3b9",
       "release_id": 472672252,
       "publish_run": 47881357071,
-      "release_published_at": "2026-12-07T17:39:12Z"
+      "release_published_at": "2026-12-07T17:39:12Z",
+      "candidate_version": "0.47.8"
     },
     {
       "unit": "studio-core",
@@ -91,6 +92,20 @@
       "release_published_at": "2026-12-08T00:11:12Z",
       "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.8.11 on latest",
       "source_commit": "c5b726fcc45eed278389cbdfb1a1de40b8879dbf"
+    }
+  ],
+  "pypi_packages": [
+    {
+      "unit": "python-sdk",
+      "name": "aikdna",
+      "version": "0.6.0",
+      "prerelease_version": "0.8.0rc2",
+      "candidate_version": "0.9.0",
+      "repository": "aikdna/kdna",
+      "subdirectory": "python-sdk",
+      "release_tag_candidate": "python/0.9.0",
+      "status": "unpublished-candidate",
+      "note": "Founder lifted the 2026-12-06 Python freeze on 2026-12-13 to prepare 0.9.0 for Phase 2 PyPI release. PyPI live still serves 0.6.0 (stable) and 0.8.0rc2 (prerelease) until Phase 2 publication."
     }
   ],
   "preserved_preview_tags": {
