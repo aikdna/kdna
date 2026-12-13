@@ -181,7 +181,7 @@ function construct(owned, current, outputStage, compressionCfg) {
   for (const row of payload.resources) {
     if (row.entry !== 'mimetype' && !row.entry.startsWith('attachments/')) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'semantic');
   }
-  const ir = {...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple)};
+  const ir = C.strict.freezeVerified({...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple)});
   current('semantic');
   outputStage();
   current('output');
@@ -234,7 +234,7 @@ function admitCreatedBytes(bytes) {
   const restored = restoreWholeFrames(entries, manifest);
   const payload = reconstructPayload(restored.ir);
   validateDecodedPayload(manifest, payload);
-  const ir = {...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple)};
+  const ir = C.strict.freezeVerified({...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple)});
   if (D.digestCanonical(ir) !== D.digestCanonical(restored.ir)) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
   const observed = observeWhole(bytes, entries, manifest, restored.pack_names);
   assertContentBindings(manifest, observed.C);

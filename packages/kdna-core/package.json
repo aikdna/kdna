@@ -163,7 +163,7 @@
   },
   "types": "src/public-contract/types.d.ts",
   "scripts": {
-    "test": "node --test test/public-*.test.js test/r2-core.test.js test/r2-execution.test.js test/r2-protection-core.test.js test/r2-base-rule-obligations.test.js",
+    "test": "node --test --test-concurrency=2 test/public-*.test.js test/r2-core.test.js test/r2-execution.test.js test/r2-protection-core.test.js test/r2-base-rule-obligations.test.js",
     "prepublishOnly": "npm run release:check",
     "release:check": "node ../../scripts/check-post-cutover-naming.mjs && node scripts/check-release-readiness.js",
     "publish:guard": "node scripts/check-publish-duplicate.js",

@@ -1,11 +1,11 @@
 'use strict';
 const C=require('./section-common.js');
 function encodeFrame(plain){
-  const dictionary=[],byKey=new Map(),records=[];
+  const dictionary=[],byKey=new Map(),byScope=new Map(),records=[];
   for(const x of plain.records){
     C.validate('ExpansionTarget',x);
-    const key=JSON.stringify(x.scope);let index=byKey.get(key);
-    if(index===undefined){index=dictionary.length;byKey.set(key,index);dictionary.push(x.scope);}
+    let index=byScope.get(x.scope);
+    if(index===undefined){const key=JSON.stringify(x.scope);index=byKey.get(key);if(index===undefined){index=dictionary.length;byKey.set(key,index);dictionary.push(x.scope);}byScope.set(x.scope,index);}
     records.push({anchor:x.anchor,target:x.target,scope_index:index});
   }
   const stored={section_id:plain.section_id,kind:'xref',scope_dictionary:dictionary,records};

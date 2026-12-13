@@ -82,7 +82,7 @@ function buildIR(manifest,payload,entries) {
   const cloneRef = t => Object.hasOwn(t, 'asset') ? copyJson(t) : { kind: t.kind, id: t.id };
   const asset_index = registry.ordered.map(record => ({target:cloneRef(record.target),owner:cloneRef(record.owner),display_name:display(record),node_ref:nodeFor(record.target).id}));
   const expansion_targets = [], assetAnchor = Object.freeze({kind:'asset'});
-  const scopeFor = seeds => registry.closure(seeds).map(record => nodeFor(record.target).id);
+  const scopeFor = seeds => Object.freeze(registry.closure(seeds).map(record => nodeFor(record.target).id));
   for (const record of registry.ordered) expansion_targets.push({anchor:assetAnchor,target:cloneRef(record.target),scope:scopeFor([registry.asset,record.target])});
   // A question discovers its necessary closure and the optional references of
   // those objects. Asset ownership alone is not a relationship to every question.
