@@ -798,9 +798,9 @@
       "sha256": "54efa71c6faa52063d2a4ef711e710fa50aeecc992a6535bec34288142774106"
     },
     {
-      "bytes": 21862,
+      "bytes": 24643,
       "path": "packages/kdna-core/src/public-contract/validators.generated.js",
-      "sha256": "0fdc954f9d756b0170474e9e36e634d95b7e792eb5a0fc10cb2cdf5732ee040f"
+      "sha256": "1789718ef678239d8a7233862b4204d79a6e9cb89c6a3e23d3dad29907ca25dc"
     },
     {
       "bytes": 243829,
@@ -868,9 +868,9 @@
       "sha256": "765e53d46b0c7df1ca0cd187be9c2e0cb228a90a45dbf2d6ef1887316e1f41d2"
     },
     {
-      "bytes": 21860,
+      "bytes": 24641,
       "path": "packages/kdna-read/src/transport-validators.generated.js",
-      "sha256": "ee9f939170ae59b7200875ff5ed6de5105049a2dd7b73e8805a3d12abdedcdc2"
+      "sha256": "872ec607b5603d516aa16429592f8bbcf8d8522dc140cde63b9160787aac56c3"
     },
     {
       "bytes": 4950,

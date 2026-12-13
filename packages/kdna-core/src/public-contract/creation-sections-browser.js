@@ -252,21 +252,27 @@ function buildFramesBrowser(ir, options = {}) {
   let xrefIdx = 0;
   for (const frame of data) {
     if (frame.kind !== 'xref') continue;
-    for (const rec of Codec.decodeFrame(frame).records) {
-      C.need(xrefIdx < ir.expansion_targets.length && equalValue(rec, ir.expansion_targets[xrefIdx]), 'XREF_ORDER_INPUT');
+    for (const rec of frame.records) {
+      const target = xrefIdx < ir.expansion_targets.length ? ir.expansion_targets[xrefIdx] : null;
+      C.need(
+        target !== null &&
+          equalValue(rec.anchor, target.anchor) &&
+          equalValue(rec.target, target.target) &&
+          equalValue(frame.scope_dictionary[rec.scope_index], target.scope),
+        'XREF_ORDER_INPUT',
+      );
       xrefIdx++;
     }
   }
   C.need(xrefIdx === ir.expansion_targets.length, 'XREF_ORDER_INPUT');
 
   const packs = [];
-  const frames = [];
+  let frameCount = 0;
   const sections = [];
   function append(id, value) {
     const bytes = new Uint8Array(encoder.encode(value));
-    C.decode(bytes);
     C.need(bytes.length >= 1 && bytes.length <= LIMITS.entry, 'READ_CORE_INVALID');
-    const ordinal = frames.length;
+    const ordinal = frameCount++;
     const p = Math.floor(ordinal / 8);
     packs[p] ??= [];
     const offset = packs[p].reduce((n, b) => n + b.length, 0);
@@ -303,7 +309,6 @@ function buildFramesBrowser(ir, options = {}) {
       };
     }
     packs[p].push(storedBytes);
-    frames.push({ row, bytes, value });
     return row;
   }
 

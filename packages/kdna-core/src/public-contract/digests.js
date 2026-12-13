@@ -76,7 +76,7 @@ function smallFrozenJcs(v, keyCache, jcsCache) {
     return out;
   }
   const keys = Object.keys(v);
-  if (keys.length > 2) return null;
+  if (keys.length > 4) return null;
   keys.sort();
   let out = '{';
   for (let i = 0; i < keys.length; i++) {
@@ -86,7 +86,7 @@ function smallFrozenJcs(v, keyCache, jcsCache) {
     if (prefix === undefined) { prefix = JSON.stringify(k) + ':'; keyCache.set(k, prefix); }
     const item = v[k];
     const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache, jcsCache) : JSON.stringify(item);
-    if (sub === null || out.length + prefix.length + sub.length > 512) return (jcsCache.set(v, null), null);
+    if (sub === null || out.length + prefix.length + sub.length > 2048) return (jcsCache.set(v, null), null);
     out += prefix + sub;
   }
   out += '}';
@@ -106,10 +106,19 @@ function digestCanonical(value) {
   let buffer = '';
   const hasher = nodeCrypto ? nodeCrypto.createHash('sha256') : require('./sha256-pure.js').createSha256();
   const encoder = nodeCrypto ? null : new TextEncoder();
+  let encodeBuf = null;
   const flush = () => {
     if (!buffer.length) return;
     if (nodeCrypto) hasher.update(buffer, 'utf8');
-    else hasher.update(encoder.encode(buffer));
+    else {
+      const maxBytes = buffer.length * 3;
+      if (encodeBuf === null || encodeBuf.length < maxBytes) {
+        encodeBuf = new Uint8Array(Math.max(FLUSH_AT * 3, maxBytes));
+      }
+      const { read, written } = encoder.encodeInto(buffer, encodeBuf);
+      if (read === buffer.length) hasher.update(encodeBuf.subarray(0, written));
+      else hasher.update(encoder.encode(buffer));
+    }
     buffer = '';
   };
   const push = chunk => {

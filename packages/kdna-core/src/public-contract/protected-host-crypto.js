@@ -655,7 +655,7 @@ async function protectSectionBytesWithHostCrypto(input, options, hostCrypto) {
   try {
     const sourceBytes = normalizeBytesInput(input, 'protectSectionBytesWithHostCrypto');
     const provider = normalizeHostCrypto(hostCrypto);
-    const source = readPublicSectionsSource(sourceBytes);
+    let source = readPublicSectionsSource(sourceBytes);
     const protectionConfig = normalizeProtectionOptions(options, source.manifest, ownedBuffers);
 
     const manifest = C.strict.copyJson(source.manifest);
@@ -679,15 +679,19 @@ async function protectSectionBytesWithHostCrypto(input, options, hostCrypto) {
     validateDecodedPayload(manifest, source.payload);
 
     const logicalBytes = new Uint8Array(encoder.encode(source.payload));
-    C.decode(logicalBytes);
     ownedBuffers.push(logicalBytes);
 
+    const packBaseEntries = source.entries;
+    const packBaseMeta = source.metadata;
+    const packPayload = source.payload;
+    source = null;
+
     const packed = await packProtectedContainer({
-      baseEntries: source.entries,
-      baseMetadata: source.metadata,
+      baseEntries: packBaseEntries,
+      baseMetadata: packBaseMeta,
       removedNames: packSet,
       manifest,
-      payload: source.payload,
+      payload: packPayload,
       logicalBytes,
       protectionConfig,
       provider,

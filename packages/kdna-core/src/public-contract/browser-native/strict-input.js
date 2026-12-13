@@ -240,7 +240,9 @@ function assertStrictJson(input) {
     heights.set(node, vf.height);
     bytes += vf.ownBytes;
     if (bytes > MAX_GRAPH_BYTES) reject();
-    for (let i = 0; i < vf.childObjects.length; i++) chargeVerifiedSubtree(vf.childObjects[i]);
+    if (vf.childObjects !== null) {
+      for (let i = 0; i < vf.childObjects.length; i++) chargeVerifiedSubtree(vf.childObjects[i]);
+    }
   }
   function check(value, depth) {
     if (depth > MAX_DEPTH) reject();
@@ -404,7 +406,9 @@ function freezeVerified(input) {
     heights.set(node, vf.height);
     bytes += vf.ownBytes;
     if (bytes > MAX_GRAPH_BYTES) reject();
-    for (let i = 0; i < vf.childObjects.length; i++) chargeVerifiedSubtree(vf.childObjects[i]);
+    if (vf.childObjects !== null) {
+      for (let i = 0; i < vf.childObjects.length; i++) chargeVerifiedSubtree(vf.childObjects[i]);
+    }
   }
   function walk(value, depth) {
     if (depth > MAX_DEPTH) reject();
@@ -433,7 +437,7 @@ function freezeVerified(input) {
     bytes += 2;
     const keys = Object.keys(value);
     let height = 0, childBytes = 0;
-    const childObjects = [];
+    let childObjects = null;
     if (isArr) {
       if (keys.length !== value.length) reject();
       for (let i = 0; i < value.length; i++) {
@@ -444,7 +448,7 @@ function freezeVerified(input) {
         const dv = descriptor.value;
         const b0 = bytes;
         const h = 1 + walk(dv, depth + 1);
-        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; childObjects.push(dv); }
+        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; (childObjects ??= []).push(dv); }
         if (h > height) height = h;
       }
     } else {
@@ -458,7 +462,7 @@ function freezeVerified(input) {
         const dv = descriptor.value;
         const b0 = bytes;
         const h = 1 + walk(dv, depth + 1);
-        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; childObjects.push(dv); }
+        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; (childObjects ??= []).push(dv); }
         if (h > height) height = h;
       }
     }
