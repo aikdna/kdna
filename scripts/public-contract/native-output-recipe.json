@@ -1840,22 +1840,16 @@
       "typescript": {
         "generated": true,
         "prefixItems_support": false,
-        "opaque_brands_declared_here": [
-          "NativeSectionByteReadAuthority06"
-        ],
+        "opaque_brands_declared_here": ["NativeSectionByteReadAuthority06"],
         "import_export_rows": [
           {
             "action": "import",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -2030,16 +2024,12 @@
         "import_export_rows": [
           {
             "action": "import",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -2136,22 +2126,16 @@
       "typescript": {
         "generated": true,
         "prefixItems_support": true,
-        "opaque_brands_declared_here": [
-          "NativeBrowserSectionByteReadAuthority06"
-        ],
+        "opaque_brands_declared_here": ["NativeBrowserSectionByteReadAuthority06"],
         "import_export_rows": [
           {
             "action": "import",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           },
           {
             "action": "export",
-            "names": [
-              "WholeSectionSnapshot06"
-            ],
+            "names": ["WholeSectionSnapshot06"],
             "coordinate": "../sections/types.js"
           }
         ],
@@ -3387,16 +3371,12 @@
       },
       {
         "action": "import",
-        "names": [
-          "ProtectedSectionSourcePreview06"
-        ],
+        "names": ["ProtectedSectionSourcePreview06"],
         "coordinate": "./source06/types.js"
       },
       {
         "action": "export",
-        "names": [
-          "*"
-        ],
+        "names": ["*"],
         "coordinate": "./source06/types.js"
       }
     ]

@@ -363,11 +363,12 @@ function verifyPublicSectionsBytes(bytes, expectChecksums) {
   const restored = restoreWholeFrames(entries, manifest);
   const payload = reconstructPayload(restored.ir);
   validateDecodedPayload(manifest, payload);
-  const ir = { ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) };
+  const ir = C.strict.freezeVerified({ ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) });
   const irDigest = D.digestCanonical(ir);
   if (irDigest !== D.digestCanonical(restored.ir)) {
     throw creationError('SOURCE_OUTPUT_INVALID', 'Reconstructed IR digest mismatch', 'output');
   }
+  C.markFrozenTypeValid('CanonicalIR06Candidate', ir);
   const observed = observeWhole(bytes, entries, manifest, restored.pack_names);
   assertContentBindings(manifest, observed.C);
   if (Object.hasOwn(entries, 'checksums.json')) {
@@ -420,7 +421,7 @@ function createSectionAssetBytes(input, options = {}) {
   }
 
   const compressionCfg = normalizeCompressionOptionsBrowser(options);
-  const ir = { ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) };
+  const ir = C.strict.freezeVerified({ ...buildIR(manifest, payload, entries), tuple: C.strict.copyJson(tuple) });
   const built = buildFramesBrowser(ir, compressionCfg);
   const packNames = Object.keys(built.packs);
 
