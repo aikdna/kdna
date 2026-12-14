@@ -10,7 +10,7 @@
     <a href="./SPEC.md"><img src="https://img.shields.io/badge/Container-0.6.0-111318.svg" alt="Container 0.6.0" /></a>
     <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.47.8-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.47.8" /></a>
     <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.9.0-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.9.0" /></a>
-    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna%200.9.0-E85D26.svg" alt="PyPI aikdna 0.9.0" /></a>
+    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_0.9.0-E85D26.svg" alt="PyPI aikdna 0.9.0" /></a>
     <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills"><img src="https://img.shields.io/badge/Glama-Grade%20A-0F38C4.svg" alt="Glama Grade A" /></a>
   </p>
 
