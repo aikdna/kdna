@@ -6,7 +6,7 @@ This document states clearly what KDNA is, how `.kdna` files fit alongside the r
 
 ## 1. Core Definition
 
-> **KDNA (`.kdna`) is an open file format and selective reading protocol for expressible human thinking, judgment, trade-offs, boundaries, and taste.**
+> **KDNA (`.kdna`) is an open file format and selective reading protocol for expressible human choices, taste, judgment, trade-offs, and boundaries.**
 
 Just as prose has `.md`/`.pdf`, data has spreadsheets, and logic has code, KDNA gives bounded judgment systems their own independent, portable, versioned file—readable directly by humans in **KDNA Reader** and selectively consumable by any compatible AI Agent (`@aikdna/kdna-cli@0.47.8`, `@aikdna/kdna-core@0.37.17`, `@aikdna/kdna-read@0.13.11`).
 

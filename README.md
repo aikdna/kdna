@@ -45,7 +45,7 @@ Everything below runs locally and **permanently account-free** (Node.js `>=22` f
 
 ```sh
 # Pull a verified public .kdna work, browse its catalog, then load one judgment with closure
-npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang en
+npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang en --out code-review-system.en.kdna
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.en.kdna --mode catalog --allow-read --format human
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.en.kdna \
   --mode exact_selection \

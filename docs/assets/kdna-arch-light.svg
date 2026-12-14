@@ -20,8 +20,8 @@
       <rect x="24" y="20" width="154" height="22" rx="6" fill="#E8E5DC"/>
       <text x="101" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#5A6070">FLAT PROMPT INJECTION</text>
 
-      <rect x="378" y="20" width="146" height="22" rx="11" fill="#FFFFFF" stroke="#DFDCD3" stroke-width="1"/>
-      <text x="451" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="600" fill="#5A6070">~7,600 tokens / turn</text>
+      <rect x="344" y="20" width="180" height="22" rx="11" fill="#FFFFFF" stroke="#DFDCD3" stroke-width="1"/>
+      <text x="434" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" fill="#5A6070">115–171 KB full Markdown</text>
 
       <!-- Card Title -->
       <text x="24" y="68" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="16.5" font-weight="600" letter-spacing="-0.015em" fill="#2A2E38">200+ Line Flat Markdown (CLAUDE.md / AGENTS.md)</text>
@@ -74,7 +74,7 @@
         <text x="18" y="54">No semantic diff or conflict brake</text>
 
         <rect x="0" y="77" width="8" height="2" rx="1" fill="#8E95A4"/>
-        <text x="18" y="82"><tspan font-weight="600" fill="#2A2E38">~7,600 tokens</tspan> loaded upfront</text>
+        <text x="18" y="82"><tspan font-weight="600" fill="#2A2E38">115–171 KB</tspan> loaded every turn</text>
       </g>
     </g>
 
@@ -98,8 +98,8 @@
       <rect x="24" y="20" width="124" height="22" rx="6" fill="#EEF2FF" stroke="#0F38C4" stroke-opacity="0.25" stroke-width="1"/>
       <text x="86" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="700" letter-spacing="0.05em" fill="#0F38C4">CONTAINER 0.6.0</text>
 
-      <rect x="364" y="20" width="160" height="22" rx="11" fill="#0F38C4"/>
-      <text x="444" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="600" fill="#FFFFFF">84–85% context saved</text>
+      <rect x="332" y="20" width="192" height="22" rx="11" fill="#0F38C4"/>
+      <text x="428" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" fill="#FFFFFF">84–85% Step-3 context saved</text>
 
       <!-- Card Title -->
       <text x="24" y="68" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="16.5" font-weight="700" letter-spacing="-0.015em" fill="#111318">.kdna Layered Selective Read</text>
@@ -110,9 +110,9 @@
         <rect x="0" y="0" width="144" height="106" rx="8" fill="#FAF9F6" stroke="#D7DDF5" stroke-width="1.2"/>
         <text x="12" y="19" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="700" letter-spacing="0.06em" fill="#0F38C4">STEP 1</text>
         <text x="12" y="38" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="13" font-weight="700" fill="#111318">catalog</text>
-        <text x="12" y="55" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">Compact index</text>
-        <rect x="12" y="70" width="96" height="22" rx="5" fill="#EEF2FF"/>
-        <text x="60" y="84.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" fill="#0F38C4">~180 tokens</text>
+        <text x="12" y="55" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">Titles &amp; IDs only</text>
+        <rect x="12" y="70" width="120" height="22" rx="5" fill="#EEF2FF"/>
+        <text x="72" y="84.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#0F38C4">~1.1–1.4k tokens</text>
 
         <!-- Arrow 1 -> 2 -->
         <line x1="149" y1="53" x2="167" y2="53" stroke="#0F38C4" stroke-width="1.8"/>
@@ -148,7 +148,7 @@
       <!-- Structured Points -->
       <g transform="translate(24, 236)" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#111318">
         <circle cx="4" cy="-6" r="3.2" fill="#0F38C4"/>
-        <text x="18" y="-2"><tspan font-weight="600">Step 1:</tspan> <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">catalog</tspan> index (~180 tokens) scans scope first</text>
+        <text x="18" y="-2"><tspan font-weight="600">Step 1:</tspan> <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">catalog</tspan> index (~1.1–1.4k tokens) scans scope first</text>
 
         <circle cx="4" cy="22" r="3.2" fill="#0F38C4"/>
         <text x="18" y="26"><tspan font-weight="600">Step 2:</tspan> <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">exact_selection</tspan> loads only 1–3 judgments + closure</text>
@@ -157,7 +157,7 @@
         <text x="18" y="54">Explicit <tspan font-weight="700" fill="#E85D26">Conflict Brake</tspan> halts contradictory actions</text>
 
         <circle cx="4" cy="78" r="3.2" fill="#0F38C4"/>
-        <text x="18" y="82">Offline AEAD &amp; <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">kdna diff</tspan> · <tspan font-weight="700" fill="#0F38C4">84–85% context saved</tspan></text>
+        <text x="18" y="82">Offline AEAD &amp; <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">kdna diff</tspan> · <tspan font-weight="700" fill="#0F38C4">84–85% Step-3 context saved</tspan></text>
       </g>
     </g>
 

@@ -24,7 +24,7 @@ For everyday Agent tasks (Claude Code, Cursor, Codex, OpenCode, Antigravity, etc
 # English edition (5,354,792 bytes, container 0.6.0):
 curl -fsSLO https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.en.kdna
 curl -fsSLO https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.en.kdna.sha256
-shasum -a 256 -c kdna-whitepaper-2.1.2.en.kdna.sha256
+shasum -a 256 -c kdna-whitepaper-2.2.0.en.kdna.sha256
 # Chinese edition: https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.zh-CN.kdna (.sha256)
 # GitHub Releases fallback: https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.0/kdna-whitepaper-2.2.0.en.kdna
 
@@ -235,8 +235,8 @@ permission to act.
 ## Optional MCP adapter
 
 The `kdna-skills` repository also provides an optional local stdio MCP adapter
-`@aikdna/kdna-mcp-server@0.8.11` compatible with `@aikdna/kdna-cli@0.47.8`, Core
-`0.37.16`, and Read `0.13.10` (published on `latest` and available in Git source). A local
+`@aikdna/kdna-mcp-server@0.9.0` compatible with `@aikdna/kdna-cli@0.47.8`, Core
+`0.37.17`, and Read `0.13.11` (published on `latest` and available in Git source). A local
 operator selects the files through explicit `--asset` arguments at Host
 startup. [The MCP guide](https://github.com/aikdna/kdna-skills/blob/main/mcp-server/README.md)
 covers credentials for each protected file. The direct CLI above is the primary route, and named Host

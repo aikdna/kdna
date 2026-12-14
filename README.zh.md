@@ -45,7 +45,7 @@
 
 ```sh
 # 一行拉取官方校验通过的 .kdna 作品，先看目录，再按需加载单条判断与闭包
-npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang zh-CN
+npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang zh-CN --out code-review-system.zh-CN.kdna
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.zh-CN.kdna \
   --mode exact_selection \
