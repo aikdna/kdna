@@ -15,7 +15,7 @@
   </p>
 
   <p>
-    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.9</code></a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
+    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.10</code></a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
   </p>
 </div>
 
@@ -58,7 +58,7 @@ npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.en.kdna \
 pip install aikdna==0.9.0
 
 # macOS Desktop Apps (Homebrew Cask)
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.9 (3D helix viewer)
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.10 (3D helix viewer)
 brew install --cask kdna-work                             # KDNA Work v0.2.0 (Apache-2.0 workstation)
 ```
 
@@ -90,7 +90,7 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.0`** (*《AIKDNA
 | **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.47.8` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
 | **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.9.0` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
 | **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.0` (`Public preview` · `Apache-2.0`) | Local-first BYO-LLM / Ollama desktop workstation & `.kdna` studio |
-| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.9` (macOS signed; Linux/macOS preview) | Free local `.kdna` reader & 3D judgment helix inspector |
+| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.10` (macOS signed; Linux/macOS preview) | Free local `.kdna` reader & 3D judgment helix inspector |
 | **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.0` + 4 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
 | **Homebrew Tap** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | Official macOS Homebrew Cask formulas |
 

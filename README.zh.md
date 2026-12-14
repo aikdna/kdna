@@ -15,7 +15,7 @@
   </p>
 
   <p>
-    <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/zh/explore/systems">对比案例与实测</a> · <a href="https://aikdna.com/zh/downloads">KDNA Reader <code>v0.3.9</code></a> · <a href="./docs/start-here.zh.md">中文文档</a> · <a href="https://aikdna.cn">中文官网</a>
+    <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/zh/explore/systems">对比案例与实测</a> · <a href="https://aikdna.com/zh/downloads">KDNA Reader <code>v0.3.10</code></a> · <a href="./docs/start-here.zh.md">中文文档</a> · <a href="https://aikdna.cn">中文官网</a>
   </p>
 </div>
 
@@ -58,7 +58,7 @@ npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.zh-CN.kdna \
 pip install aikdna==0.9.0
 
 # macOS 桌面应用（Homebrew Cask）
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.9（3D 判断螺旋阅读器）
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.10（3D 判断螺旋阅读器）
 brew install --cask kdna-work                             # KDNA Work v0.2.0（Apache-2.0 本地工作台）
 ```
 
@@ -90,7 +90,7 @@ brew install --cask kdna-work                             # KDNA Work v0.2.0（A
 | **官方命令行工具** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.47.8` | 离线 `pull`、`init`、`create`、`validate`、`read`、`diff`、`protect` |
 | **Agent Skills 与本地 MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.9.0` | `kdna-creator` / `kdna-loader` 技能包与本地 stdio MCP 服务 |
 | **开源桌面工作台** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.0`（`公开预览版` · `Apache-2.0`） | 本地优先 BYO-LLM / Ollama 工作台与 `.kdna` 创作工作室 |
-| **桌面阅读器** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [下载页](https://aikdna.com/zh/downloads) | `v0.3.9`（macOS 公证版；Linux/macOS 预览版） | 免费本地 `.kdna` 阅读器与 3D 判断螺旋视图 |
+| **桌面阅读器** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [下载页](https://aikdna.com/zh/downloads) | `v0.3.10`（macOS 公证版；Linux/macOS 预览版） | 免费本地 `.kdna` 阅读器与 3D 判断螺旋视图 |
 | **开放索引与官方作品** | [KDNA Hub](https://kdnahub.com)（[`kdna-hub`](https://github.com/aikdna/kdna-hub)）· [`kdna-assets`](https://github.com/aikdna/kdna-assets) | 白皮书 `2.2.0` + 4 套公开示范 | 免登录 `.kdna` 检索、结构核验与官方双语作品 |
 | **Homebrew 软件源** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | macOS 官方 Homebrew Cask 一键安装源 |
 
