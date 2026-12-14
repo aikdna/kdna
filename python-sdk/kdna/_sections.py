@@ -15,7 +15,7 @@ import zlib
 from ._cbor import decode_cbor
 from .core import admit_bytes, inspect_snapshot
 from .core._digests import content_tree as _content_tree, digest as _sha256_digest, word as _word
-from .core._values import Rejection, entry_name, parse_json, scalar
+from .core._values import Rejection, entry_name, jcs, parse_json, scalar
 
 SECTION_LIMITS = {
     'container': 25 * 1024 * 1024,  # 25 MiB
@@ -28,10 +28,130 @@ SECTION_LIMITS = {
 SUPPORTED_LOADER_VERSION = (0, 37, 17)
 SUPPORTED_LOADER_VERSION_STR = '0.37.17'
 
+_SUPPORTED_ASSET_CRITICAL_EXTENSIONS = frozenset({'kdna.component-adoption/2'})
+_SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS = frozenset({'kdna.component-semantics/2', 'kdna.static-policy/2'})
+SUPPORTED_CRITICAL_EXTENSIONS = _SUPPORTED_ASSET_CRITICAL_EXTENSIONS | _SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS
+
+KDSIG_PROFILE = 'kdsig.ed25519'
+KDSIG_PROFILE_VERSION = '0.1.0'
+KDSIG_ALGORITHM = 'ed25519'
+_KDSIG_BUNDLE_FIELDS = frozenset(('algorithm', 'content_digest', 'profile', 'profile_version', 'public_key', 'signature'))
+_KDSIG_EXCLUDED_EXACT = frozenset(('.DS_Store', 'build-receipt.json', 'signature.kdsig'))
+
 _STRICT_LOADER_VERSION_RE = re.compile(r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z')
 _PACK_NAME_RE = re.compile(r'^sections/pack-(0|[1-9][0-9]*)\.kdnab\Z')
 _DIGEST_RE = re.compile(r'^sha256:[0-9a-f]{64}\Z')
+_HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+_HEX128_RE = re.compile(r'^[0-9a-f]{128}\Z')
 _RESERVED_MEMBERS = frozenset({'mimetype', 'kdna.json', 'checksums.json', 'signature.kdsig', 'payload.kdnab'})
+
+# Pure-Python RFC 8032 Ed25519 verification constants (zero third-party dependencies).
+_ED25519_P = (1 << 255) - 19
+_ED25519_L = (1 << 252) + 27742317777372353535851937790883648493
+_ED25519_D = (-121665 * pow(121666, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
+_ED25519_I = pow(2, (_ED25519_P - 1) // 4, _ED25519_P)
+_ED25519_BY = (4 * pow(5, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
+
+
+def _ed25519_recover_x(y, sign):
+    if y >= _ED25519_P:
+        return None
+    p = _ED25519_P
+    y2 = (y * y) % p
+    u = (y2 - 1) % p
+    v = (_ED25519_D * y2 + 1) % p
+    if v == 0:
+        return None
+    v3 = (v * v * v) % p
+    v7 = (v3 * v3 * v) % p
+    x = (u * v3 * pow((u * v7) % p, (p - 5) // 8, p)) % p
+    vx2 = (v * x * x) % p
+    if vx2 == u:
+        pass
+    elif vx2 == (-u) % p:
+        x = (x * _ED25519_I) % p
+    else:
+        return None
+    if x == 0 and sign == 1:
+        return None
+    if (x & 1) != sign:
+        x = p - x
+    return x
+
+
+def _ed25519_decode_point(enc):
+    if type(enc) is not bytes or len(enc) != 32:
+        return None
+    y = int.from_bytes(enc, 'little')
+    sign = (y >> 255) & 1
+    y &= (1 << 255) - 1
+    x = _ed25519_recover_x(y, sign)
+    if x is None:
+        return None
+    return (x, y, 1, (x * y) % _ED25519_P)
+
+
+def _ed25519_point_add(p1, p2):
+    p = _ED25519_P
+    x1, y1, z1, t1 = p1
+    x2, y2, z2, t2 = p2
+    a = ((y1 - x1) * (y2 - x2)) % p
+    b = ((y1 + x1) * (y2 + x2)) % p
+    c = (2 * _ED25519_D * t1 * t2) % p
+    d = (2 * z1 * z2) % p
+    e = (b - a) % p
+    f = (d - c) % p
+    g = (d + c) % p
+    h = (b + a) % p
+    return ((e * f) % p, (g * h) % p, (f * g) % p, (e * h) % p)
+
+
+def _ed25519_point_mul(k, point):
+    res = (0, 1, 1, 0)
+    addend = point
+    while k > 0:
+        if k & 1:
+            res = _ed25519_point_add(res, addend)
+        addend = _ed25519_point_add(addend, addend)
+        k >>= 1
+    return res
+
+
+def _ed25519_point_equal(p1, p2):
+    p = _ED25519_P
+    return (p1[0] * p2[2] - p2[0] * p1[2]) % p == 0 and (p1[1] * p2[2] - p2[1] * p1[2]) % p == 0
+
+
+_ED25519_BX = _ed25519_recover_x(_ED25519_BY, 0)
+_ED25519_BASE = (_ED25519_BX, _ED25519_BY, 1, (_ED25519_BX * _ED25519_BY) % _ED25519_P)
+
+
+def _ed25519_verify(public_key_bytes, message, signature_bytes):
+    """Verify an RFC 8032 Ed25519 signature strictly (rejects S >= L and small-order keys)."""
+    if (
+        type(public_key_bytes) is not bytes
+        or len(public_key_bytes) != 32
+        or type(signature_bytes) is not bytes
+        or len(signature_bytes) != 64
+        or type(message) is not bytes
+    ):
+        return False
+    a_point = _ed25519_decode_point(public_key_bytes)
+    if a_point is None:
+        return False
+    r_bytes = signature_bytes[:32]
+    r_point = _ed25519_decode_point(r_bytes)
+    if r_point is None:
+        return False
+    s = int.from_bytes(signature_bytes[32:], 'little')
+    if s >= _ED25519_L:
+        return False
+    if _ed25519_point_equal(_ed25519_point_mul(8, a_point), (0, 1, 1, 0)):
+        return False
+    k = int.from_bytes(hashlib.sha512(r_bytes + public_key_bytes + message).digest(), 'little') % _ED25519_L
+    lhs = _ed25519_point_mul(s, _ED25519_BASE)
+    rhs = _ed25519_point_add(r_point, _ed25519_point_mul(k, a_point))
+    return _ed25519_point_equal(lhs, rhs)
 
 
 class KdnaError(Exception):
@@ -610,10 +730,215 @@ def _build_relation_edges(relationships):
     return edges
 
 
+def _validate_signature_policy(require_signature, expected_public_key):
+    if type(require_signature) is not bool:
+        _fail('READ_INPUT_INVALID', 'require_signature must be a boolean', stage='input')
+    if expected_public_key is not None:
+        if type(expected_public_key) is not str or not _HEX64_RE.match(expected_public_key):
+            _fail('READ_INPUT_INVALID', 'expected_public_key must be 64 lowercase hex characters or None', stage='input')
+
+
+def _is_signature_excluded(name):
+    return name in _KDSIG_EXCLUDED_EXACT or name.startswith('reports/')
+
+
+def _signature_content_digest(entries):
+    """Compute the exact RFC-0021 / section-signatures.js kdsig 0.1.0 content digest."""
+    rows = []
+    excluded = []
+    for name in sorted(entries.keys(), key=lambda s: s.encode('utf-8')):
+        if _is_signature_excluded(name):
+            excluded.append(name)
+            continue
+        member = entries[name]
+        if name.lower().endswith('.json'):
+            if member.startswith(b'\xef\xbb\xbf'):
+                _fail('SECTION_SIGNATURE_INVALID', f'Invalid UTF-8 BOM in signed JSON member {name}', stage='integrity')
+            try:
+                value = parse_json(member)
+            except Rejection:
+                _fail('SECTION_SIGNATURE_INVALID', f'Malformed JSON in signed member {name}', stage='integrity')
+            if name == 'kdna.json' and type(value) is dict:
+                for key in ('asset_digest', 'container_sha256', 'content_digest', '_source'):
+                    value.pop(key, None)
+                authoring = value.get('authoring')
+                if type(authoring) is dict:
+                    authoring.pop('content_digest', None)
+            try:
+                member = jcs(value).encode('utf-8')
+            except Rejection:
+                _fail('SECTION_SIGNATURE_INVALID', f'Cannot canonicalize signed JSON member {name}', stage='integrity')
+        rows.append(f'{name}:{hashlib.sha256(member).hexdigest()}')
+    observed = _sha256_digest('\n'.join(rows).encode('utf-8'))
+    return observed, excluded
+
+
+def _absent_signature_verification():
+    return {
+        'status': 'absent',
+        'cryptographically_valid': None,
+        'key_pinned': False,
+        'profile': None,
+        'profile_version': None,
+        'algorithm': None,
+        'signature_document_digest': None,
+        'expected_signature_content_digest': None,
+        'observed_signature_content_digest': None,
+        'public_key': None,
+        'key_fingerprint': None,
+        'excluded_members': [],
+    }
+
+
+def _verify_signature_entry(entries, *, require_signature=False, expected_public_key=None):
+    """Verify optional/required signature.kdsig offline and fail closed on any defect."""
+    _validate_signature_policy(require_signature, expected_public_key)
+    if 'signature.kdsig' not in entries:
+        if require_signature or expected_public_key is not None:
+            _fail('SECTION_SIGNATURE_REQUIRED', 'Container is missing required signature.kdsig', stage='integrity')
+        return _absent_signature_verification()
+
+    raw = entries['signature.kdsig']
+    if len(raw) > 1048576 or raw.startswith(b'\xef\xbb\xbf'):
+        _fail('SECTION_SIGNATURE_INVALID', 'signature.kdsig exceeds size limit or carries UTF-8 BOM', stage='integrity')
+    try:
+        bundle = parse_json(raw)
+    except Rejection:
+        _fail('SECTION_SIGNATURE_INVALID', 'Malformed JSON in signature.kdsig', stage='integrity')
+    if (
+        type(bundle) is not dict
+        or set(bundle.keys()) != _KDSIG_BUNDLE_FIELDS
+        or any(type(bundle[k]) is not str for k in _KDSIG_BUNDLE_FIELDS)
+    ):
+        _fail('SECTION_SIGNATURE_INVALID', 'Invalid signature.kdsig bundle shape', stage='integrity')
+    if (
+        not _DIGEST_RE.match(bundle['content_digest'])
+        or not _HEX64_RE.match(bundle['public_key'])
+        or not _HEX128_RE.match(bundle['signature'])
+    ):
+        _fail('SECTION_SIGNATURE_INVALID', 'Malformed digest, public_key, or signature encoding in signature.kdsig', stage='integrity')
+    if (
+        bundle['profile'] != KDSIG_PROFILE
+        or bundle['profile_version'] != KDSIG_PROFILE_VERSION
+        or bundle['algorithm'] != KDSIG_ALGORITHM
+    ):
+        _fail(
+            'SIGNATURE_PROFILE_UNSUPPORTED',
+            f"Unsupported signature profile {bundle['profile']}/{bundle['profile_version']} ({bundle['algorithm']})",
+            stage='integrity',
+        )
+    if expected_public_key is not None and bundle['public_key'] != expected_public_key:
+        _fail('SECTION_SIGNATURE_PIN_MISMATCH', 'signature.kdsig public_key does not match expected_public_key', stage='integrity')
+
+    observed_digest, excluded_members = _signature_content_digest(entries)
+    if bundle['content_digest'] != observed_digest:
+        _fail('SECTION_SIGNATURE_INVALID', 'signature.kdsig content_digest does not match container contents', stage='integrity')
+
+    signing_payload = f'{KDSIG_PROFILE}:{KDSIG_PROFILE_VERSION}:{observed_digest}'.encode('utf-8')
+    pub_bytes = bytes.fromhex(bundle['public_key'])
+    sig_bytes = bytes.fromhex(bundle['signature'])
+    if not _ed25519_verify(pub_bytes, signing_payload, sig_bytes):
+        _fail('SECTION_SIGNATURE_INVALID', 'Ed25519 signature verification failed for signature.kdsig', stage='integrity')
+
+    return {
+        'status': 'verified_pinned_key' if expected_public_key is not None else 'verified_self_key',
+        'cryptographically_valid': True,
+        'key_pinned': expected_public_key is not None,
+        'profile': KDSIG_PROFILE,
+        'profile_version': KDSIG_PROFILE_VERSION,
+        'algorithm': KDSIG_ALGORITHM,
+        'signature_document_digest': _sha256_digest(raw),
+        'expected_signature_content_digest': bundle['content_digest'],
+        'observed_signature_content_digest': observed_digest,
+        'public_key': bundle['public_key'],
+        'key_fingerprint': _sha256_digest(pub_bytes),
+        'excluded_members': excluded_members,
+    }
+
+
+def _check_extension_object(ext, allowed_critical_ids, location):
+    if type(ext) is not dict:
+        _fail('READ_CORE_INVALID', f'Extension must be an object at {location}', stage='semantic')
+    ext_id = ext.get('id')
+    critical = ext.get('critical')
+    if not _is_nonempty_str(ext_id) or type(critical) is not bool:
+        _fail('READ_CORE_INVALID', f'Extension missing valid id or boolean critical flag at {location}', stage='semantic')
+    if critical is True and ext_id not in allowed_critical_ids:
+        _fail('READ_UNSUPPORTED_CRITICAL', f'Unsupported critical extension {ext_id!r} at {location}', stage='semantic')
+
+
+def _check_extensions_list(extensions, allowed_critical_ids, location):
+    if extensions is None:
+        return
+    if type(extensions) is not list:
+        _fail('READ_CORE_INVALID', f'extensions must be a list at {location}', stage='semantic')
+    for idx, ext in enumerate(extensions):
+        _check_extension_object(ext, allowed_critical_ids, f'{location}[{idx}]')
+
+
+def _check_term_ref_extension(term_ref, location):
+    if type(term_ref) is dict and 'extension' in term_ref and term_ref['extension'] is not None:
+        _check_extension_object(term_ref['extension'], frozenset(), f'{location}.extension')
+
+
+def _check_relationship_term_extensions(rel, location):
+    if type(rel) is not dict:
+        return
+    for field in ('kind', 'operator', 'effect'):
+        _check_term_ref_extension(rel.get(field), f'{location}.{field}')
+    participants = rel.get('participants')
+    if type(participants) is list:
+        for idx, participant in enumerate(participants):
+            if type(participant) is dict:
+                _check_term_ref_extension(participant.get('role'), f'{location}.participants[{idx}].role')
+
+
+def _check_manifest_extensions(manifest, meta):
+    if 'extensions' in manifest:
+        _check_extensions_list(manifest.get('extensions'), frozenset(), 'manifest.extensions')
+    if type(meta) is dict and type(meta.get('relationships')) is list:
+        for idx, rel in enumerate(meta['relationships']):
+            _check_relationship_term_extensions(rel, f'manifest.representation_metadata.relationships[{idx}]')
+
+
+def _check_node_extensions(node, location):
+    if type(node) is not dict:
+        return
+    val = node.get('value')
+    if type(val) is not dict:
+        return
+    role = node.get('role')
+    target_kind = node.get('target', {}).get('kind') if type(node.get('target')) is dict else None
+    if role == 'asset_declaration' or target_kind == 'asset':
+        if 'extensions' in val:
+            _check_extensions_list(val.get('extensions'), _SUPPORTED_ASSET_CRITICAL_EXTENSIONS, f'{location}.extensions')
+    elif role == 'judgment' or target_kind == 'judgment':
+        if 'extensions' in val:
+            _check_extensions_list(val.get('extensions'), _SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS, f'{location}.extensions')
+        method = val.get('method')
+        if type(method) is dict:
+            _check_term_ref_extension(method.get('method'), f'{location}.method.method')
+            comps = method.get('components')
+            if type(comps) is list:
+                for idx, comp in enumerate(comps):
+                    if type(comp) is dict:
+                        _check_term_ref_extension(comp.get('method'), f'{location}.method.components[{idx}].method')
+                        if 'extensions' in comp:
+                            _check_extensions_list(comp.get('extensions'), frozenset(), f'{location}.method.components[{idx}].extensions')
+    else:
+        if 'extensions' in val:
+            _check_extensions_list(val.get('extensions'), frozenset(), f'{location}.extensions')
+        if role == 'relationship' or target_kind == 'relationship':
+            _check_relationship_term_extensions(val, location)
+        else:
+            for field in ('kind', 'operator', 'effect', 'role', 'method'):
+                _check_term_ref_extension(val.get(field), f'{location}.{field}')
+
+
 class _SectionContainer06:
     """Opened, security-validated Container 0.6.0 session (Tier-0 & Tier-1)."""
 
-    def __init__(self, data, entries, methods, manifest):
+    def __init__(self, data, entries, methods, manifest, *, require_signature=False, expected_public_key=None):
         self.data = data
         self.entries = entries
         self.methods = methods
@@ -675,8 +1000,14 @@ class _SectionContainer06:
             if 'payload.kdnab' in entries and methods.get('payload.kdnab') != 0:
                 _fail('READ_CORE_INVALID', 'Encrypted payload.kdnab must use STORED method=0', stage='metadata')
 
+        _check_manifest_extensions(self.manifest, self.meta)
         self._verify_checksums()
         self._verify_content_digest()
+        self.signature_verification = _verify_signature_entry(
+            self.entries,
+            require_signature=require_signature,
+            expected_public_key=expected_public_key,
+        )
 
     def _runtime_mandatory_entries(self):
         runtime = self.manifest.get('runtime')
@@ -1111,6 +1442,7 @@ class _SectionContainer06:
                 for node in frame['records']:
                     if type(node) is not dict or not _is_nonempty_str(node.get('id')):
                         _fail('READ_CORE_INVALID', f'Invalid node in {row["section_id"]}', stage='content')
+                    _check_node_extensions(node, f'{row["section_id"]}:{node["id"]}')
                     nodes[node['id']] = node
         return nodes, loaded
 
@@ -1122,11 +1454,13 @@ class _SectionContainer06:
         for node in frame['records']:
             if type(node) is not dict or not _is_nonempty_str(node.get('id')):
                 _fail('READ_CORE_INVALID', f'Invalid node in {sid}', stage='content')
+            _check_node_extensions(node, f'{sid}:{node["id"]}')
             nodes[node['id']] = node
         return nodes, sid
 
 
-def _open_any(path):
+def _open_any(path, *, require_signature=False, expected_public_key=None):
+    _validate_signature_policy(require_signature, expected_public_key)
     data = _read_container_file(path)
     entries, methods = _parse_zip_06(data)
     try:
@@ -1139,14 +1473,36 @@ def _open_any(path):
     fmt = manifest.get('format_version')
     if fmt == '0.6.0':
         _check_loader_compatibility(manifest)
-        return ('0.6.0', _SectionContainer06(data, entries, methods, manifest))
+        return (
+            '0.6.0',
+            _SectionContainer06(
+                data,
+                entries,
+                methods,
+                manifest,
+                require_signature=require_signature,
+                expected_public_key=expected_public_key,
+            ),
+        )
 
     if 'payload.kdnab' in entries and not any(k.startswith('sections/') for k in entries):
         admitted = admit_bytes(data)
         if admitted['status'] != 'accepted':
             _fail(admitted['reason'], '0.2.0 container rejected', stage='core')
+        if require_signature or expected_public_key is not None:
+            _fail('SECTION_SIGNATURE_REQUIRED', 'Container is missing required signature.kdsig', stage='integrity')
         view = inspect_snapshot(admitted['snapshot'])
-        return ('0.2.0', {'data': data, 'entries': entries, 'methods': methods, 'manifest': manifest, 'view': view})
+        return (
+            '0.2.0',
+            {
+                'data': data,
+                'entries': entries,
+                'methods': methods,
+                'manifest': manifest,
+                'view': view,
+                'signature_verification': _absent_signature_verification(),
+            },
+        )
 
     _fail('READ_CORE_INVALID', f'Unsupported container format_version: {fmt}', stage='metadata')
 
@@ -1179,12 +1535,17 @@ def _compression_summary_06(session):
     }
 
 
-def inspect_asset(path):
+def inspect_asset(path, *, require_signature=False, expected_public_key=None):
     """Inspect a KDNA 0.6.0 or 0.2.0 container without decrypting protected payloads."""
-    fmt, obj = _open_any(path)
+    fmt, obj = _open_any(
+        path,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
     if fmt == '0.2.0':
         manifest = obj['manifest']
         view = obj['view']
+        sig_ver = copy.deepcopy(obj['signature_verification'])
         tier0_members = sorted(name for name, method in obj['methods'].items() if method == 8)
         return {
             'format_version': '0.2.0',
@@ -1213,7 +1574,9 @@ def inspect_asset(path):
                 'tier1_none_frames': 0,
             },
             'has_checksums': 'checksums.json' in obj['entries'],
-            'has_signature': 'signature.kdsig' in obj['entries'],
+            'has_signature': sig_ver['status'] != 'absent',
+            'signature_status': sig_ver['status'],
+            'signature_verification': sig_ver,
             'tuple': copy.deepcopy(view['tuple']),
             'digests': {k: v['observed'] for k, v in view['digests'].items()},
         }
@@ -1223,8 +1586,10 @@ def inspect_asset(path):
     meta = session.meta
     if not session.protected:
         session.validate_tables()
+        session.load_volumes()
     comp_summary = _compression_summary_06(session)
     pack_count = sum(1 for name in session.entries if name.startswith('sections/'))
+    sig_ver = copy.deepcopy(session.signature_verification)
     return {
         'format_version': '0.6.0',
         'asset_id': manifest.get('asset_id'),
@@ -1248,7 +1613,9 @@ def inspect_asset(path):
         'compressed_frames': comp_summary['tier1_deflate_frames'],
         'compression_summary': comp_summary,
         'has_checksums': 'checksums.json' in session.entries,
-        'has_signature': 'signature.kdsig' in session.entries,
+        'has_signature': sig_ver['status'] != 'absent',
+        'signature_status': sig_ver['status'],
+        'signature_verification': sig_ver,
         'tuple': copy.deepcopy(meta.get('tuple')) if meta else None,
         'digests': {'A': session.digest_A},
     }
@@ -1363,14 +1730,18 @@ def _overview_from_nodes(fmt, encoding, asset, catalog, relationships, nodes_by_
     }
 
 
-def read_overview(path):
+def read_overview(path, *, require_signature=False, expected_public_key=None):
     """Read a structured overview of a 0.6.0 or 0.2.0 KDNA asset without loading topic frames."""
-    fmt, obj = _open_any(path)
+    fmt, obj = _open_any(
+        path,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
     if fmt == '0.2.0':
         view = obj['view']
         ir = view['ir']
         nodes_by_id = {n['id']: n for n in ir['nodes']}
-        return _overview_from_nodes(
+        out = _overview_from_nodes(
             '0.2.0',
             'cbor',
             view['asset'],
@@ -1380,10 +1751,12 @@ def read_overview(path):
             view['ir_digest'],
             manifest=obj['manifest'],
         )
+        out['signature_status'] = obj['signature_verification']['status']
+        return out
 
     session = obj
     vol_nodes, _ = session.load_volumes()
-    return _overview_from_nodes(
+    out = _overview_from_nodes(
         '0.6.0',
         session.encoding,
         session.meta['asset'],
@@ -1393,11 +1766,17 @@ def read_overview(path):
         session.meta.get('ir_digest_claim'),
         manifest=session.manifest,
     )
+    out['signature_status'] = session.signature_verification['status']
+    return out
 
 
-def read_catalog(path, *, include_details=False):
+def read_catalog(path, *, include_details=False, require_signature=False, expected_public_key=None):
     """Read the full topic and judgment catalog of a 0.6.0 or 0.2.0 KDNA asset."""
-    fmt, obj = _open_any(path)
+    fmt, obj = _open_any(
+        path,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
     if fmt == '0.2.0':
         view = obj['view']
         ir = view['ir']
@@ -1436,6 +1815,7 @@ def read_catalog(path, *, include_details=False):
             'topics': [],
             'judgments': judgments,
             'judgment_count': len(judgments),
+            'signature_status': obj['signature_verification']['status'],
         }
 
     session = obj
@@ -1489,6 +1869,7 @@ def read_catalog(path, *, include_details=False):
         'topics': sections,
         'judgments': judgments,
         'judgment_count': len(judgments),
+        'signature_status': session.signature_verification['status'],
     }
 
 
@@ -1538,7 +1919,7 @@ def _compute_mandatory_edges(relationships, dependencies):
     return adj
 
 
-def read_selection(path, judgment_ids):
+def read_selection(path, judgment_ids, *, require_signature=False, expected_public_key=None):
     """Selectively read requested judgments plus deterministic mandatory support/qualify/conflict closure brakes."""
     if type(judgment_ids) in (str, bytes, bytearray, dict) or not hasattr(judgment_ids, '__iter__'):
         _fail('READ_INPUT_INVALID', 'judgment_ids must be a non-empty sequence of strings', stage='input')
@@ -1547,7 +1928,11 @@ def read_selection(path, judgment_ids):
         _fail('READ_INPUT_INVALID', 'judgment_ids must contain non-empty judgment ID strings', stage='input')
     requested_set = set(raw_ids)
 
-    fmt, obj = _open_any(path)
+    fmt, obj = _open_any(
+        path,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
     if fmt == '0.2.0':
         view = obj['view']
         ir = view['ir']
@@ -1608,6 +1993,7 @@ def read_selection(path, judgment_ids):
             'references': closure_refs,
             'catalog': [copy.deepcopy(c) for c in ir['catalog'] if c['judgment_id'] in closure_jids],
             'loaded_sections': ['payload.kdnab'],
+            'signature_status': obj['signature_verification']['status'],
             'omissions': [
                 {
                     'state': 'explicitly_omitted',
@@ -1788,6 +2174,7 @@ def read_selection(path, judgment_ids):
         'references': closure_refs,
         'catalog': [copy.deepcopy(c) for c in catalog if c['judgment_id'] in closure_jids],
         'loaded_sections': loaded_sections,
+        'signature_status': session.signature_verification['status'],
         'omissions': [
             {
                 'state': 'explicitly_omitted',
