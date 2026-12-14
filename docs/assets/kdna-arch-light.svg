@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Comparison of 200+ Line Flat Markdown vs .kdna Layered Selective Read">
+  <defs>
+    <clipPath id="arch-frame-light">
+      <rect x="0.5" y="0.5" width="1199" height="459" rx="16"/>
+    </clipPath>
+    <clipPath id="right-card-clip-light">
+      <rect x="0" y="0" width="548" height="354" rx="12"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#arch-frame-light)">
+    <!-- Ivory Background -->
+    <rect width="1200" height="460" fill="#FAF9F6"/>
+
+    <!-- LEFT CARD: Muted Neutral (200+ Line Flat Markdown) -->
+    <g transform="translate(28, 24)">
+      <rect x="0" y="0" width="548" height="354" rx="12" fill="#F3F1EB" stroke="#DFDCD3" stroke-width="1.2"/>
+
+      <!-- Header Badges -->
+      <rect x="24" y="20" width="154" height="22" rx="6" fill="#E8E5DC"/>
+      <text x="101" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#5A6070">FLAT PROMPT INJECTION</text>
+
+      <rect x="378" y="20" width="146" height="22" rx="11" fill="#FFFFFF" stroke="#DFDCD3" stroke-width="1"/>
+      <text x="451" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="600" fill="#5A6070">~7,600 tokens / turn</text>
+
+      <!-- Card Title -->
+      <text x="24" y="68" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="16.5" font-weight="600" letter-spacing="-0.015em" fill="#2A2E38">200+ Line Flat Markdown (CLAUDE.md / AGENTS.md)</text>
+
+      <!-- Schematic Diagram -->
+      <g transform="translate(24, 88)">
+        <!-- Flat File Box -->
+        <rect x="0" y="0" width="188" height="106" rx="8" fill="#FFFFFF" stroke="#DFDCD3" stroke-width="1.2"/>
+        <text x="12" y="19" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" letter-spacing="0.05em" fill="#6E7485">FLAT FILE · 200+ LINES</text>
+        <!-- Dense prose bars -->
+        <rect x="12" y="29" width="148" height="5" rx="2.5" fill="#D5D2C8"/>
+        <rect x="12" y="39" width="162" height="5" rx="2.5" fill="#D5D2C8"/>
+        <rect x="12" y="49" width="136" height="5" rx="2.5" fill="#D5D2C8"/>
+        <!-- Buried stop-line -->
+        <rect x="12" y="59" width="164" height="13" rx="3" fill="#F9ECE6" stroke="#E85D26" stroke-opacity="0.45" stroke-width="0.9"/>
+        <text x="18" y="68.5" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="600" fill="#B6491E">stop-line buried at L142</text>
+        <rect x="12" y="78" width="154" height="5" rx="2.5" fill="#D5D2C8"/>
+        <rect x="12" y="88" width="128" height="5" rx="2.5" fill="#D5D2C8"/>
+
+        <!-- Arrow: dump all -->
+        <text x="224" y="43" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#7A8191">dump all</text>
+        <line x1="196" y1="53" x2="246" y2="53" stroke="#9EA4B0" stroke-width="1.8" stroke-dasharray="4 3"/>
+        <polygon points="246,48.5 255,53 246,57.5" fill="#9EA4B0"/>
+
+        <!-- Context Window Box -->
+        <rect x="260" y="0" width="240" height="106" rx="8" fill="#FFFFFF" stroke="#DFDCD3" stroke-width="1.2"/>
+        <text x="272" y="19" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" letter-spacing="0.05em" fill="#6E7485">EVERY PROMPT CONTEXT</text>
+        <!-- Full crowded bar -->
+        <rect x="272" y="29" width="216" height="22" rx="4" fill="#E8E5DC"/>
+        <rect x="272" y="29" width="206" height="22" rx="4" fill="#B8BDC9"/>
+        <text x="380" y="43.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#2A2E38">100% loaded upfront</text>
+        <!-- Silent drop box -->
+        <rect x="272" y="60" width="216" height="34" rx="5" fill="#F7F5F0" stroke="#DFDCD3" stroke-width="1"/>
+        <text x="380" y="74.5" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#5A6070">Competing rules collide</text>
+        <text x="380" y="88" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" fill="#8C513A">stop-line silently dropped</text>
+      </g>
+
+      <!-- Divider -->
+      <line x1="24" y1="212" x2="524" y2="212" stroke="#E2DFD7" stroke-width="1"/>
+
+      <!-- Bullet Points -->
+      <g transform="translate(24, 236)" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#4B5263">
+        <rect x="0" y="-7" width="8" height="2" rx="1" fill="#8E95A4"/>
+        <text x="18" y="-2">Full file dumped into every prompt</text>
+
+        <rect x="0" y="21" width="8" height="2" rx="1" fill="#8E95A4"/>
+        <text x="18" y="26">Competing rules silently drop stop-lines</text>
+
+        <rect x="0" y="49" width="8" height="2" rx="1" fill="#8E95A4"/>
+        <text x="18" y="54">No semantic diff or conflict brake</text>
+
+        <rect x="0" y="77" width="8" height="2" rx="1" fill="#8E95A4"/>
+        <text x="18" y="82"><tspan font-weight="600" fill="#2A2E38">~7,600 tokens</tspan> loaded upfront</text>
+      </g>
+    </g>
+
+    <!-- CENTER DIVIDER -->
+    <g transform="translate(600, 24)">
+      <line x1="0" y1="16" x2="0" y2="338" stroke="#E0DDD5" stroke-width="1.2" stroke-dasharray="4 4"/>
+      <circle cx="0" cy="177" r="15" fill="#FAF9F6" stroke="#D5D2C8" stroke-width="1.2"/>
+      <text x="0" y="181" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="700" fill="#6E7485">VS</text>
+    </g>
+
+    <!-- RIGHT CARD: Klein Blue + Persimmon (.kdna Layered Selective Read) -->
+    <g transform="translate(624, 24)">
+      <g clip-path="url(#right-card-clip-light)">
+        <rect x="0" y="0" width="548" height="354" rx="12" fill="#FFFFFF"/>
+        <!-- Top Klein Blue Architectural Accent Bar -->
+        <rect x="0" y="0" width="548" height="4" fill="#0F38C4"/>
+      </g>
+      <rect x="0.75" y="0.75" width="546.5" height="352.5" rx="11.5" fill="none" stroke="#0F38C4" stroke-opacity="0.45" stroke-width="1.5"/>
+
+      <!-- Header Badges -->
+      <rect x="24" y="20" width="124" height="22" rx="6" fill="#EEF2FF" stroke="#0F38C4" stroke-opacity="0.25" stroke-width="1"/>
+      <text x="86" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="700" letter-spacing="0.05em" fill="#0F38C4">CONTAINER 0.6.0</text>
+
+      <rect x="364" y="20" width="160" height="22" rx="11" fill="#0F38C4"/>
+      <text x="444" y="34.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="600" fill="#FFFFFF">84–85% context saved</text>
+
+      <!-- Card Title -->
+      <text x="24" y="68" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="16.5" font-weight="700" letter-spacing="-0.015em" fill="#111318">.kdna Layered Selective Read</text>
+
+      <!-- 3-Stage Pipeline Schematic -->
+      <g transform="translate(24, 88)">
+        <!-- Stage 1: catalog -->
+        <rect x="0" y="0" width="144" height="106" rx="8" fill="#FAF9F6" stroke="#D7DDF5" stroke-width="1.2"/>
+        <text x="12" y="19" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="700" letter-spacing="0.06em" fill="#0F38C4">STEP 1</text>
+        <text x="12" y="38" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="13" font-weight="700" fill="#111318">catalog</text>
+        <text x="12" y="55" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">Compact index</text>
+        <rect x="12" y="70" width="96" height="22" rx="5" fill="#EEF2FF"/>
+        <text x="60" y="84.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="10" font-weight="600" fill="#0F38C4">~180 tokens</text>
+
+        <!-- Arrow 1 -> 2 -->
+        <line x1="149" y1="53" x2="167" y2="53" stroke="#0F38C4" stroke-width="1.8"/>
+        <polygon points="166,48.5 174,53 166,57.5" fill="#0F38C4"/>
+
+        <!-- Stage 2: exact_selection -->
+        <rect x="178" y="0" width="160" height="106" rx="8" fill="#F5F7FF" stroke="#0F38C4" stroke-width="1.5"/>
+        <text x="190" y="19" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="700" letter-spacing="0.06em" fill="#0F38C4">STEP 2</text>
+        <text x="190" y="38" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12.5" font-weight="700" fill="#0F38C4">exact_selection</text>
+        <text x="190" y="55" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#111318">1–3 relevant judgments</text>
+        <text x="190" y="70" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">+ dependency closure</text>
+        <rect x="190" y="80" width="128" height="14" rx="3" fill="#0F38C4" fill-opacity="0.1"/>
+        <text x="254" y="90" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="600" fill="#0F38C4">exact IDs · zero bloat</text>
+
+        <!-- Arrow 2 -> 3 -->
+        <line x1="343" y1="53" x2="361" y2="53" stroke="#E85D26" stroke-width="1.8"/>
+        <polygon points="360,48.5 368,53 360,57.5" fill="#E85D26"/>
+
+        <!-- Stage 3: Conflict Brake -->
+        <rect x="372" y="0" width="128" height="106" rx="8" fill="#FFF7F4" stroke="#E85D26" stroke-width="1.5"/>
+        <circle cx="386" cy="16" r="3.5" fill="#E85D26"/>
+        <text x="395" y="19.5" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="700" letter-spacing="0.05em" fill="#E85D26">STOP GATE</text>
+        <text x="383" y="40" font-family="Inter, -apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#111318">Conflict Brake</text>
+        <text x="383" y="57" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">Halts contradictory</text>
+        <text x="383" y="71" font-family="Inter, -apple-system, sans-serif" font-size="10.5" fill="#4B5263">actions explicitly</text>
+        <rect x="383" y="80" width="104" height="14" rx="3" fill="#E85D26" fill-opacity="0.14"/>
+        <text x="435" y="90" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700" fill="#C44616">explicit halt</text>
+      </g>
+
+      <!-- Divider -->
+      <line x1="24" y1="212" x2="524" y2="212" stroke="#E8ECF8" stroke-width="1"/>
+
+      <!-- Structured Points -->
+      <g transform="translate(24, 236)" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#111318">
+        <circle cx="4" cy="-6" r="3.2" fill="#0F38C4"/>
+        <text x="18" y="-2"><tspan font-weight="600">Step 1:</tspan> <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">catalog</tspan> index (~180 tokens) scans scope first</text>
+
+        <circle cx="4" cy="22" r="3.2" fill="#0F38C4"/>
+        <text x="18" y="26"><tspan font-weight="600">Step 2:</tspan> <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">exact_selection</tspan> loads only 1–3 judgments + closure</text>
+
+        <circle cx="4" cy="50" r="3.5" fill="#E85D26"/>
+        <text x="18" y="54">Explicit <tspan font-weight="700" fill="#E85D26">Conflict Brake</tspan> halts contradictory actions</text>
+
+        <circle cx="4" cy="78" r="3.2" fill="#0F38C4"/>
+        <text x="18" y="82">Offline AEAD &amp; <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#0F38C4">kdna diff</tspan> · <tspan font-weight="700" fill="#0F38C4">84–85% context saved</tspan></text>
+      </g>
+    </g>
+
+    <!-- BOTTOM RESTRAINED CALLOUT BAR -->
+    <g transform="translate(28, 394)">
+      <rect x="0" y="0" width="1144" height="44" rx="10" fill="#FFFFFF" stroke="#E5E3DC" stroke-width="1.2"/>
+      <rect x="14" y="11" width="3.5" height="22" rx="1.75" fill="#0F38C4"/>
+      <text x="30" y="26.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#4B5263">
+        <tspan font-weight="600" fill="#111318">20–50 line repo checklist?</tspan>
+        <tspan> Keep it in </tspan>
+        <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12.5" fill="#111318">CLAUDE.md</tspan>
+        <tspan> or </tspan>
+        <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12.5" fill="#111318">AGENTS.md</tspan>
+        <tspan>. Reach for </tspan>
+        <tspan font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="12.5" font-weight="600" fill="#0F38C4">.kdna</tspan>
+        <tspan> when judgment rules outgrow flat prose.</tspan>
+      </text>
+    </g>
+  </g>
+
+  <!-- Outer Hairline Border -->
+  <rect x="0.5" y="0.5" width="1199" height="459" rx="16" fill="none" stroke="#E5E3DC" stroke-width="1"/>
+</svg>

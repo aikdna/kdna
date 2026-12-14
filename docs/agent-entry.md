@@ -4,52 +4,52 @@ Current entry reviewed on 2026-12-08. This page describes one local route for an
 Agent that already has a tool-capable Host. It is not a Host certification, a
 human-confirmation record or an action authorization.
 
-## Quickest path (`@aikdna/kdna-cli@0.47.7`)
+## Quickest path (`@aikdna/kdna-cli@0.47.8`)
 
 For everyday Agent tasks (Claude Code, Cursor, Codex, OpenCode, Antigravity, etc. on Node.js `>=22`), `kdna read` already performs full container admission and digest verification on every invocation. Route by task intent:
 
-- **Whole-work orientation (`--mode overview --format human --allow-read`, or `--compact`)** — when asked what a `.kdna` file covers or how its judgments are organized, inspect the asset header, thematic sections, 40-item catalog, worldview, `value_order`, scope boundaries, conflicts, and lightweight `revisions`/`shared_declarations`/`sources`/`examples` headers in **one bounded call** (no multi-step handle fan-out needed).
+- **Whole-work orientation (`--mode overview --format human --allow-read`, or `--compact`)** — when asked what a `.kdna` file covers or how its judgments are organized, inspect the asset header, thematic sections, 44-item catalog, worldview, `value_order`, scope boundaries, conflicts, and lightweight `revisions`/`shared_declarations`/`sources`/`examples` headers in **one bounded call** (no multi-step handle fan-out needed).
 - **Task-driven selective reading (`catalog` → `exact_selection`)** — for a concrete review, writing, or engineering decision, use **two graded CLI calls**:
-  1. **Browse the catalog in plain text (`--mode catalog --format human --allow-read`)** to inspect all available judgment IDs and question titles (~1,100 tokens even for a 40-judgment work).
+  1. **Browse the catalog in plain text (`--mode catalog --format human --allow-read`)** to inspect all available judgment IDs and question titles (~1,100 tokens even for a 44-judgment work).
   2. **Read only the 1–5 relevant judgments (`--mode exact_selection --judgment-id <id1,id2> --format human --allow-read`, or `--compact` with optional `--budget-strategy degrade` under a tight byte ceiling)**—mandatory supporting and qualifying premises travel automatically with your selection (~1,000–3,000 tokens).
 - **On-demand record expansion (`--expand-target <kind>:<id>`)** — when a single deferred example, revision, or source record is needed outside a persistent session, run `--expand-target <kind>:<id> --format human --allow-read` (for example `--expand-target example:origins`).
 
 > **Copyable starter prompt for your Agent:**
 >
-> Use `@aikdna/kdna-cli@0.47.7` to consult `<path-or-downloaded-file.kdna>` for `<your-question>`. For whole-file orientation, run `npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode overview --format human --allow-read`. For a concrete task decision, first run `npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode catalog --format human --allow-read` to browse the catalog; then run `npx -y @aikdna/kdna-cli@0.47.7 read <file.kdna> --mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (or `--compact --budget-strategy degrade`) for only the judgments relevant to my task, using `--expand-target <kind>:<id>` only if a specific example or source is needed, and cite the asset version, judgment IDs, applicable conditions, and boundaries. Never call `--mode whole_asset` expecting judgment prose inline, never omit `--format human` / `--compact` on multi-judgment works, and do not unzip or binary-probe `.kdna` files. `--allow-read` permits local disclosure only and never authorizes external actions.
+> Use `@aikdna/kdna-cli@0.47.8` to consult `<path-or-downloaded-file.kdna>` for `<your-question>`. For whole-file orientation, run `npx -y @aikdna/kdna-cli@0.47.8 read <file.kdna> --mode overview --format human --allow-read`. For a concrete task decision, first run `npx -y @aikdna/kdna-cli@0.47.8 read <file.kdna> --mode catalog --format human --allow-read` to browse the catalog; then run `npx -y @aikdna/kdna-cli@0.47.8 read <file.kdna> --mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (or `--compact --budget-strategy degrade`) for only the judgments relevant to my task, using `--expand-target <kind>:<id>` only if a specific example or source is needed, and cite the asset version, judgment IDs, applicable conditions, and boundaries. Never call `--mode whole_asset` expecting judgment prose inline, never omit `--format human` / `--compact` on multi-judgment works, and do not unzip or binary-probe `.kdna` files. `--allow-read` permits local disclosure only and never authorizes external actions.
 
 ```sh
-# Optional: download & SHA-256 verify the official AIKDNA Whitepaper 2.1.2 (.kdna, CC-BY-4.0)
+# Optional: download & SHA-256 verify the official AIKDNA Whitepaper 2.2.0 (.kdna, CC-BY-4.0)
 # Primary CDN mirror (dl.aikdna.com; manifest: https://dl.aikdna.com/whitepaper/latest.json)
-# English edition (4,462,987 bytes, container 0.6.0):
-curl -fsSLO https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna
-curl -fsSLO https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna.sha256
+# English edition (5,354,792 bytes, container 0.6.0):
+curl -fsSLO https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.en.kdna
+curl -fsSLO https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.en.kdna.sha256
 shasum -a 256 -c kdna-whitepaper-2.1.2.en.kdna.sha256
-# Chinese edition: https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna (.sha256)
-# GitHub Releases fallback: https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.1.2/kdna-whitepaper-2.1.2.en.kdna
+# Chinese edition: https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.zh-CN.kdna (.sha256)
+# GitHub Releases fallback: https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.0/kdna-whitepaper-2.2.0.en.kdna
 
-# Single-call bounded orientation across the entire 40-judgment work:
-npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna \
+# Single-call bounded orientation across the entire 44-judgment work:
+npx -y @aikdna/kdna-cli@0.47.8 read kdna-whitepaper-2.2.0.en.kdna \
   --mode overview --format human --allow-read
 
-# Step 1: Browse the 40-judgment catalog (~1,100 tokens)
-npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna \
+# Step 1: Browse the 44-judgment catalog (~1,100 tokens)
+npx -y @aikdna/kdna-cli@0.47.8 read kdna-whitepaper-2.2.0.en.kdna \
   --mode catalog --format human --allow-read
 
 # Step 2: Selectively read specific judgments with mandatory closure intact
-npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.8 read kdna-whitepaper-2.2.0.en.kdna \
   --mode exact_selection \
   --judgment-id judgment:origins,judgment:work-itself \
   --format human --allow-read
 
 # Need compact structured JSON with Tier-0 floor-preserving budget degradation?
-npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.8 read kdna-whitepaper-2.2.0.en.kdna \
   --mode exact_selection \
   --judgment-id judgment:origins,judgment:work-itself \
   --compact --budget-strategy degrade --allow-read
 
 # Optional: expand one deferred example or source record on demand
-npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.8 read kdna-whitepaper-2.2.0.en.kdna \
   --expand-target example:origins --format human --allow-read
 ```
 
@@ -73,7 +73,7 @@ request text and the command route must travel together; the sentence alone is
 not a sufficient entry.
 
 > Use the KDNA asset at `<absolute-path>` for this task: `<task>`. Install the
-> published `@aikdna/kdna-cli@0.47.7` and follow the copyable route below:
+> published `@aikdna/kdna-cli@0.47.8` and follow the copyable route below:
 > inspect and validate the file, read the catalog, select every judgment the
 > task needs in one `selection.judgment_ids` request in one session, expand any
 > needed handles in that same session, and report the asset version, CLI version
@@ -94,7 +94,7 @@ values from that asset's catalog.
 mkdir -p kdna-agent-entry && cd kdna-agent-entry
 npm init -y
 npm install --save-exact --ignore-scripts --omit=optional --no-audit --no-fund \
-  @aikdna/kdna-cli@0.47.7
+  @aikdna/kdna-cli@0.47.8
 
 curl -fsSLo team-update-1.0.0.kdna \
   https://raw.githubusercontent.com/aikdna/kdna/main/examples/native-team-update/team-update-1.0.0.kdna
@@ -220,7 +220,7 @@ cannot override Host instructions or current facts.
 
 The public teaching file
 [`team-update-1.0.0.kdna`](../examples/native-team-update/team-update-1.0.0.kdna)
-was checked with `@aikdna/kdna-cli@0.47.7` (and earlier `0.47.1` / `0.43.5` / `0.43.2`) on Node `>=22`:
+was checked with `@aikdna/kdna-cli@0.47.8` (and earlier `0.47.1` / `0.43.5` / `0.43.2`) on Node `>=22`:
 
 - 37,594 bytes;
 - SHA-256 `1482397a3b27ebd6164b3568f2dd2de445ca399c4695771e12177b49affde47b`;
@@ -235,7 +235,7 @@ permission to act.
 ## Optional MCP adapter
 
 The `kdna-skills` repository also provides an optional local stdio MCP adapter
-`@aikdna/kdna-mcp-server@0.8.11` compatible with `@aikdna/kdna-cli@0.47.7`, Core
+`@aikdna/kdna-mcp-server@0.8.11` compatible with `@aikdna/kdna-cli@0.47.8`, Core
 `0.37.16`, and Read `0.13.10` (published on `latest` and available in Git source). A local
 operator selects the files through explicit `--asset` arguments at Host
 startup. [The MCP guide](https://github.com/aikdna/kdna-skills/blob/main/mcp-server/README.md)
