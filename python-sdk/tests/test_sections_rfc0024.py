@@ -1614,7 +1614,7 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         )
         report = json.loads(proc.stdout)
         self.assertEqual(report['name'], 'aikdna')
-        self.assertEqual(report['version'], '0.9.0')
+        self.assertEqual(report['version'], '0.9.1')
         self.assertEqual(len(report['artifacts']), 2)
 
 

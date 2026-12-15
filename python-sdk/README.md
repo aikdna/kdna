@@ -1,20 +1,10 @@
-# KDNA Python SDK (`aikdna` 0.9.0)
-
-> **Publication status:** `0.9.0` is prepared for Phase 2 PyPI publication
-> following the Founder's 2026-12-13 decision lifting the 2026-12-06 freeze,
-> and remains **unpublished** prior to Phase 2 release execution. PyPI stable
-> currently serves `aikdna==0.6.0` and the published prerelease is
-> `aikdna==0.8.0rc2`; neither currently published version implements native
-> Container `0.6.0`. `pip install aikdna` therefore does **not** install
-> `0.9.0` yet. Build and verify from source as described below; PyPI upload
-> runs via `.github/workflows/publish.yml` (`python/0.9.0` tag + Founder
-> sign-off).
+# KDNA Python SDK (`aikdna` 0.9.1)
 
 Pure-Python standard-library implementation supporting **Native Container `0.6.0`** (`sections/pack-*.kdnab` + **RFC-0024** Tier-0 and Tier-1 `strict-cbor-frames-compressed/1`) as well as the historical **Container `0.2.0`** Core and Read contract.
 
 - **Zero third-party dependencies** (Python `>=3.10` standard library only: `zlib`, `hashlib`, `struct`, `json`, `os`, `stat`, `pathlib`)
 - **Cross-platform** (Windows, Linux, macOS)
-- **Fail-closed security bounds**: symlink refusal, `8 MiB` per-entry / per-frame decoded cap, `12 MiB` aggregate decoded cap, `100:1` max compression ratio, strict streaming raw-DEFLATE inflate, pre-CBOR SHA-256 verification, and strict bounded RFC 8949 CBOR decoding
+- **Fail-closed security bounds**: symlink refusal, `8 MiB` per-entry / per-frame decoded cap, `12 MiB` aggregate decoded cap, `100:1` max compression ratio, strict streaming raw-DEFLATE inflate, pre-CBOR SHA-256 verification, strict bounded RFC 8949 CBOR decoding, fail-closed rejection of unknown `critical: true` extensions (`READ_UNSUPPORTED_CRITICAL`), offline pure-Python RFC 8032 Ed25519 verification of `signature.kdsig` (`kdsig.ed25519` `0.1.0`), and explicit allowlist PEP 517 packaging
 
 ## Native Container `0.6.0` & RFC-0024 Quick Start
 
@@ -80,7 +70,7 @@ python3 -m pytest tests -v
 python3 -I -B scripts/build-source-distribution.py --output /absolute/new-python-dist
 ```
 
-The standard-library builder produces `aikdna-0.9.0-py3-none-any.whl`, `aikdna-0.9.0.tar.gz`, and `source-artifacts.json` with zero runtime dependencies.
+The standard-library builder produces `aikdna-0.9.1-py3-none-any.whl`, `aikdna-0.9.1.tar.gz`, and `source-artifacts.json` with zero runtime dependencies.
 
 ## Authority Limits
 
