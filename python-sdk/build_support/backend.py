@@ -1,7 +1,8 @@
 """Dependency-free PEP 517 backend for this pure-Python distribution.
 
-Only the explicit source allowlist is distributable; retired source and local
-test outputs cannot enter the wheel. No build-time executable hooks run.
+Only the explicit source allowlist is distributable; retired source, unlisted
+prototype directories, and local test outputs cannot enter the wheel or sdist.
+No build-time executable hooks run.
 """
 import ast
 import base64
@@ -9,6 +10,7 @@ import csv
 import gzip
 import hashlib
 import io
+import os
 import pathlib
 import tarfile
 import zipfile
@@ -103,6 +105,76 @@ NAME = PROJECT['name'].replace('-', '_')
 VERSION = PROJECT['version']
 DIST = f'{NAME}-{VERSION}.dist-info'
 
+# Explicit allowlist of distributable files under `kdna/`. Any unlisted file or
+# directory under `kdna/` (such as experimental prototype trees) fails closed.
+RUNTIME_FILE_ALLOWLIST = (
+    'kdna/__init__.py',
+    'kdna/_cbor.py',
+    'kdna/_sections.py',
+    'kdna/core/__init__.py',
+    'kdna/core/_components.py',
+    'kdna/core/_container.py',
+    'kdna/core/_digests.py',
+    'kdna/core/_ir.py',
+    'kdna/core/_schema.py',
+    'kdna/core/_schemas/agent-host-capabilities.schema.json',
+    'kdna/core/_schemas/agent-host-receipt.schema.json',
+    'kdna/core/_schemas/agent-host-request.schema.json',
+    'kdna/core/_schemas/bundle-profile.schema.json',
+    'kdna/core/_schemas/canonical-ir-0.1.schema.json',
+    'kdna/core/_schemas/canonical-ir-0.2.schema.json',
+    'kdna/core/_schemas/checksums.schema.json',
+    'kdna/core/_schemas/consumption-plan.schema.json',
+    'kdna/core/_schemas/digest-evidence.schema.json',
+    'kdna/core/_schemas/external-grant-envelope.schema.json',
+    'kdna/core/_schemas/external-key-grant.schema.json',
+    'kdna/core/_schemas/generated-contract.json',
+    'kdna/core/_schemas/judgment-trace.schema.json',
+    'kdna/core/_schemas/load-contract.schema.json',
+    'kdna/core/_schemas/load-plan.schema.json',
+    'kdna/core/_schemas/manifest-0.2.schema.json',
+    'kdna/core/_schemas/manifest.schema.json',
+    'kdna/core/_schemas/payload-profile-0.2.schema.json',
+    'kdna/core/_schemas/payload-profile.schema.json',
+    'kdna/core/_schemas/public-diagnostics.json',
+    'kdna/core/_schemas/public-vocabulary.json',
+    'kdna/core/_schemas/read-contract-0.1.schema.json',
+    'kdna/core/_schemas/read-contract-0.2.schema.json',
+    'kdna/core/_schemas/runtime-capsule.schema.json',
+    'kdna/core/_values.py',
+    'kdna/public-contract-binding.json',
+    'kdna/read.py',
+)
+_RUNTIME_FILE_ALLOWLIST_SET = frozenset(RUNTIME_FILE_ALLOWLIST)
+RUNTIME_DIR_ALLOWLIST = frozenset({'kdna', 'kdna/core', 'kdna/core/_schemas'})
+ALLOWED_RUNTIME_PYCACHE_DIRS = frozenset({'kdna/__pycache__', 'kdna/core/__pycache__'})
+
+SDIST_ROOT_FILES = (
+    'LICENSE',
+    'NOTICE',
+    'README.md',
+    'build_support/backend.py',
+    'pyproject.toml',
+    'scripts/build-source-distribution.py',
+    'surface-disposition.json',
+)
+SDIST_TEST_FILES = (
+    'tests/basic_read.py',
+    'tests/scenarios.py',
+    'tests/test_build_backend_allowlist.py',
+    'tests/test_components.py',
+    'tests/test_container_deflate.py',
+    'tests/test_material_reference.py',
+    'tests/test_public_contract.py',
+    'tests/test_sections_relationship_guard.py',
+    'tests/test_sections_rfc0024.py',
+    'tests/test_sections_security_failclosed.py',
+)
+_SDIST_TEST_FILES_SET = frozenset(SDIST_TEST_FILES)
+SDIST_FIXTURE_DIRS = frozenset({'tests/fixtures', 'tests/fixtures/material-reference'})
+SDIST_FIXTURE_EXTENSIONS = frozenset({'.kdna', '.json'})
+ALLOWED_TEST_PYCACHE_DIRS = frozenset({'tests/__pycache__'})
+
 
 def get_requires_for_build_wheel(config_settings=None):
     return []
@@ -123,13 +195,131 @@ def _metadata():
             f'{DIST}/licenses/NOTICE': (ROOT / 'NOTICE').read_bytes()}
 
 
-def _runtime_files():
+def _audit_pycache_dir(pycache_path, root):
+    for entry in sorted(os.scandir(pycache_path), key=lambda item: item.name):
+        rel = pathlib.Path(entry.path).relative_to(root).as_posix()
+        if entry.is_symlink():
+            raise ValueError(f'Symlinks are not allowed in the distribution: {rel}')
+        if not entry.is_file(follow_symlinks=False):
+            raise ValueError(f'Unexpected non-file entry inside bytecode cache: {rel}')
+        if pathlib.Path(entry.name).suffix not in ('.pyc', '.pyo'):
+            raise ValueError(f'Non-bytecode file inside __pycache__ refused by allowlist: {rel}')
+
+
+def _read_regular_file(root, relative, anchor_dir):
+    anchor = anchor_dir.resolve()
+    current = root
+    for part in pathlib.PurePosixPath(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(f'Symlinks are not allowed in the distribution: {relative}')
+    if not current.is_file():
+        raise ValueError(f'Allowlisted distribution file is missing or not a regular file: {relative}')
+    resolved = current.resolve()
+    try:
+        resolved.relative_to(anchor)
+    except ValueError as exc:
+        raise ValueError(f'Allowlisted distribution file escapes root: {relative}') from exc
+    return current.read_bytes()
+
+
+def _audit_runtime_tree(root):
+    kdna_dir = root / 'kdna'
+    if kdna_dir.is_symlink():
+        raise ValueError('Symlinks are not allowed in the distribution: kdna')
+    if not kdna_dir.is_dir():
+        raise ValueError('Runtime package directory kdna/ is missing')
+
+    def _walk(directory):
+        for entry in sorted(os.scandir(directory), key=lambda item: item.name):
+            rel = pathlib.Path(entry.path).relative_to(root).as_posix()
+            if entry.is_symlink():
+                raise ValueError(f'Symlinks are not allowed in the distribution: {rel}')
+            if entry.is_dir(follow_symlinks=False):
+                if rel in ALLOWED_RUNTIME_PYCACHE_DIRS:
+                    _audit_pycache_dir(entry.path, root)
+                elif rel in RUNTIME_DIR_ALLOWLIST:
+                    _walk(entry.path)
+                else:
+                    raise ValueError(
+                        f'Unlisted directory in runtime package refused by explicit allowlist: {rel}'
+                    )
+            elif entry.is_file(follow_symlinks=False):
+                if rel not in _RUNTIME_FILE_ALLOWLIST_SET:
+                    raise ValueError(
+                        f'Unlisted file in runtime package refused by explicit allowlist: {rel}'
+                    )
+            else:
+                raise ValueError(f'Unsupported non-regular entry in runtime package: {rel}')
+
+    _walk(kdna_dir)
+
+
+def _runtime_files(root=ROOT):
+    root = pathlib.Path(root)
+    _audit_runtime_tree(root)
+    kdna_dir = root / 'kdna'
     files = {}
-    for path in sorted((ROOT / 'kdna').rglob('*')):
-        if path.is_symlink():
-            raise ValueError('Symlinks are not allowed in the distribution')
-        if path.is_file() and path.suffix in ('.py', '.json'):
-            files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for relative in RUNTIME_FILE_ALLOWLIST:
+        files[relative] = _read_regular_file(root, relative, kdna_dir)
+    return files
+
+
+def _sdist_root_files(root=ROOT):
+    root = pathlib.Path(root)
+    files = {}
+    for relative in SDIST_ROOT_FILES:
+        files[relative] = _read_regular_file(root, relative, root)
+    return files
+
+
+def _sdist_test_files(root=ROOT):
+    root = pathlib.Path(root)
+    tests_dir = root / 'tests'
+    if tests_dir.is_symlink():
+        raise ValueError('Symlink in test source: tests')
+    if not tests_dir.is_dir():
+        raise ValueError('Test source directory tests/ is missing')
+
+    fixture_files = []
+
+    def _walk_tests(directory, rel_dir):
+        for entry in sorted(os.scandir(directory), key=lambda item: item.name):
+            rel = pathlib.Path(entry.path).relative_to(root).as_posix()
+            if entry.is_symlink():
+                raise ValueError(f'Symlink in test source: {rel}')
+            if entry.is_dir(follow_symlinks=False):
+                if rel in ALLOWED_TEST_PYCACHE_DIRS:
+                    _audit_pycache_dir(entry.path, root)
+                elif rel in SDIST_FIXTURE_DIRS:
+                    _walk_tests(entry.path, rel)
+                else:
+                    raise ValueError(
+                        f'Unlisted test directory refused by explicit allowlist: {rel}'
+                    )
+            elif entry.is_file(follow_symlinks=False):
+                if rel_dir == 'tests':
+                    if rel not in _SDIST_TEST_FILES_SET:
+                        raise ValueError(
+                            f'Unlisted test file refused by explicit allowlist: {rel}'
+                        )
+                elif rel_dir in SDIST_FIXTURE_DIRS:
+                    if pathlib.Path(entry.name).suffix not in SDIST_FIXTURE_EXTENSIONS:
+                        raise ValueError(
+                            f'Unlisted fixture file type refused by explicit allowlist: {rel}'
+                        )
+                    fixture_files.append(rel)
+                else:
+                    raise ValueError(f'Unlisted test file refused by explicit allowlist: {rel}')
+            else:
+                raise ValueError(f'Unsupported non-regular entry in test source: {rel}')
+
+    _walk_tests(tests_dir, 'tests')
+    files = {}
+    for relative in SDIST_TEST_FILES:
+        files[relative] = _read_regular_file(root, relative, tests_dir)
+    for relative in sorted(fixture_files):
+        files[relative] = _read_regular_file(root, relative, tests_dir)
     return files
 
 
@@ -163,14 +353,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
 
 def build_sdist(sdist_directory, config_settings=None):
     prefix = f'{NAME}-{VERSION}'
-    files = _runtime_files()
-    for relative in ['pyproject.toml','README.md','LICENSE','NOTICE','build_support/backend.py','surface-disposition.json','scripts/build-source-distribution.py']:
-        files[relative] = (ROOT / relative).read_bytes()
-    for path in sorted((ROOT / 'tests').rglob('*')):
-        if path.is_symlink():
-            raise ValueError('Symlink in test source')
-        if path.is_file() and '__pycache__' not in path.parts:
-            files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    files = _runtime_files() | _sdist_root_files() | _sdist_test_files()
     files['PKG-INFO'] = _metadata()[f'{DIST}/METADATA']
     name = prefix + '.tar.gz'
     with open(pathlib.Path(sdist_directory) / name, 'wb') as output:
