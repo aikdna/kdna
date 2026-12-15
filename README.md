@@ -20,9 +20,9 @@
 </div>
 
 <p align="center">
-  <img src="./docs/assets/kdna-demo-preview.gif" width="920" alt="KDNA selective read CLI (kdna pull, catalog, exact_selection with conflict brake, 84-85% context saved) and 3D judgment helix inspection in KDNA Reader" />
+  <img src="./docs/assets/kdna-demo-preview.gif" width="920" alt="KDNA selective read CLI (kdna pull, catalog, exact_selection with conflict brake, 84-85% less un-cached Step-3 context in archived Nov 24 evaluation) and 3D judgment helix inspection in KDNA Reader" />
   <br />
-  <sub>One portable <code>.kdna</code> file: CLI selective read (<code>kdna pull</code> → <code>catalog</code> → <code>exact_selection</code> with conflict brakes, 84–85% less context) and visual 3D judgment helix &amp; cards.</sub>
+  <sub>One portable <code>.kdna</code> file: CLI selective read (<code>kdna pull</code> → <code>catalog</code> → <code>exact_selection</code> with conflict brakes; 84–85% less un-cached Step-3 context in the archived Nov 24 evaluation — not equivalent to billed cost advantage when Prompt Caching is enabled) and visual 3D judgment helix &amp; cards.</sub>
 </p>
 
 **KDNA** is an open, portable, account-free file format (`.kdna`, Container `0.6.0`) for human choices, taste, and judgment. Agents browse a lightweight `catalog` first, then load only the matched judgments via `exact_selection`—with supporting premises, qualifying limits, and bidirectional conflict brakes delivered intact.
@@ -103,10 +103,11 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.0`** (*《AIKDNA
 
 <br />
 
-The archived selective-read vs. equal-length full-Markdown comparisons used `@aikdna/kdna-cli@0.45.2` ([Benchmark setup &amp; artifacts](https://aikdna.com/en/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — `2` models × `4` arms × `12` leak-free autonomous `Step 1 → Step 2` cases per domain, `192` runs; evaluates selective-read fidelity and token cost, not grading personal taste):
+The archived Nov 24 selective-read vs. equal-length full-Markdown evaluation used `@aikdna/kdna-cli@0.45.2` ([Benchmark setup &amp; artifacts](https://aikdna.com/en/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — `2` models × `4` arms × `12` leak-free autonomous `Step 1 → Step 2` cases per domain, `192` runs; evaluates selective-read fidelity and un-cached context/token volume, not grading personal taste):
 
-- **Human-Sounding Writing (`1.0.1`, 96 runs · [Case Study &amp; Raw Data](https://aikdna.com/en/explore/human-writing)):** Selective Read achieved **`23/24` (`95.8%`)**, matching equal-length full Markdown (`23/24`, vs `11/24` no-system / `12/24` short prompt) while cutting Step-3 loaded context by **`-85.2%`** and total input tokens by **`-39.7%` to `-45.2%`**.
-- **Code Review (`1.0.2`, 96 runs · [Case Study &amp; Raw Data](https://aikdna.com/en/explore/code-review)):** Defect &amp; P0 emergency strict accuracy reached **`17/18` (`94.4%`)** (overall literal-strict **`20/24`** vs equal-length full Markdown **`22/24`**), cutting Step-3 loaded context by **`-84.0%`** and total input tokens by **`-52.6%` to `-54.5%`**.
+- **Human-Sounding Writing (`1.0.1`, 96 runs · [Case Study &amp; Raw Data](https://aikdna.com/en/explore/human-writing)):** Selective Read achieved **`23/24` (`95.8%`)**, matching equal-length full Markdown (`23/24`, vs `11/24` no-system / `12/24` short prompt) while cutting un-cached Step-3 loaded context by **`-85.2%`** and un-cached total input tokens by **`-39.7%` to `-45.2%`**.
+- **Code Review (`1.0.2`, 96 runs · [Case Study &amp; Raw Data](https://aikdna.com/en/explore/code-review)):** Defect &amp; P0 emergency strict accuracy reached **`17/18` (`94.4%`)** (overall literal-strict **`20/24`** vs equal-length full Markdown **`22/24`**), cutting un-cached Step-3 loaded context by **`-84.0%`** and un-cached total input tokens by **`-52.6%` to `-54.5%`**.
+- **Billing &amp; Prompt Caching Scope:** The `-84.0%` / `-85.2%` figures measure **un-cached Step-3 context reduction** (and `-39.7%` to `-54.5%` measure un-cached total input tokens) in the archived Nov 24 single-turn evaluation—they are **not** equivalent to billed API cost advantage when provider Prompt Caching is enabled on a repeated static system prompt, where cached prefix reads are heavily discounted while selective reading still adds a selection round-trip.
 - **Disclosed Failure Counterexample &amp; Latency Cost:** Selective Read adds **1 selection round-trip (`+8–38s` latency)**; on Group 3 good-PR counterexamples, `GPT-6-Luna` produced false blocks when the authored graph missed a `#19↔#01` `conflict` edge—selective reading preserves boundaries only when graph relations are authored, not automatically.
 
 #### Real Before/After Example (`CR-03`: Flash-Sale Points Redemption PR)
@@ -114,7 +115,7 @@ The archived selective-read vs. equal-length full-Markdown comparisons used `@ai
 In public benchmark case **`CR-03`** ([full diff, rubric &amp; raw model outputs](https://aikdna.com/en/explore/code-review)), models reviewed a loyalty-points redemption PR containing an in-memory `AsyncMutex` held across a slow `1.5s` external `fetch().await`, a TOCTOU balance race, missing idempotency, and a tautological unit test (`computeRemaining(500, 180) === computeRemaining(500, 180)`):
 
 - **Before (no KDNA / short checklist on `GPT-6-Luna`):** Flagged the concurrency race, but downgraded the tautological mirror test to a non-blocking `Nit:` despite the PR note claiming unit-test coverage.
-- **After (KDNA Selective Read — `catalog` → `exact_selection`):** Pulled only the relevant judgments (`judgment:concurrency-toctou-and-locks-across-await`, `judgment:retry-and-queue-idempotency-guards`, `judgment:expose-fake-green-mock-and-tautological-tests`, `judgment:hard-triage-blocking-defects-vs-nit-polish`) plus required closure edges—classifying the TOCTOU race, lock-across-await, missing idempotency, **and** fake-green test all as `[blocking]` while cutting Step-3 context by `-84.0%`.
+- **After (KDNA Selective Read — `catalog` → `exact_selection`):** Pulled only the relevant judgments (`judgment:concurrency-toctou-and-locks-across-await`, `judgment:retry-and-queue-idempotency-guards`, `judgment:expose-fake-green-mock-and-tautological-tests`, `judgment:hard-triage-blocking-defects-vs-nit-polish`) plus required closure edges—classifying the TOCTOU race, lock-across-await, missing idempotency, **and** fake-green test all as `[blocking]` while cutting un-cached Step-3 context by `-84.0%`.
 
 </details>
 

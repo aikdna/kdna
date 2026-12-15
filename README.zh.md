@@ -20,9 +20,9 @@
 </div>
 
 <p align="center">
-  <img src="./docs/assets/kdna-demo-preview.gif" width="920" alt="KDNA 按需选读命令行演示（kdna pull、catalog、exact_selection 命中冲突刹车并节省 84-85% 上下文）与桌面端 3D 思维螺旋展示" />
+  <img src="./docs/assets/kdna-demo-preview.gif" width="920" alt="KDNA 按需选读命令行演示（kdna pull、catalog、exact_selection 命中冲突刹车；11 月 24 日归档评测中第 3 步未缓存上下文减少 84–85%）与桌面端 3D 思维螺旋展示" />
   <br />
-  <sub>同一份 <code>.kdna</code> 文件：命令行按需选读（<code>kdna pull</code> → <code>catalog</code> → <code>exact_selection</code> 命中冲突刹车，节省 84–85% 上下文）与桌面端 3D 判断螺旋及结构化卡片。</sub>
+  <sub>同一份 <code>.kdna</code> 文件：命令行按需选读（<code>kdna pull</code> → <code>catalog</code> → <code>exact_selection</code> 命中冲突刹车；11 月 24 日归档评测中第 3 步未缓存上下文减少 84–85%，不等同于开启 Prompt Caching 后的账单费用优势）与桌面端 3D 判断螺旋及结构化卡片。</sub>
 </p>
 
 **KDNA** 是面向人类选择、品味与判断的开放、可迁移、永久免账号文件格式（`.kdna`，Container `0.6.0`）。Agent 先读轻量目录（`catalog`），再按任务只加载相关条目（`exact_selection`），同时自动带上支撑前提、限定边界与冲突刹车。
@@ -103,10 +103,11 @@ brew install --cask kdna-work                             # KDNA Work v0.2.0（A
 
 <br />
 
-归档对照的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`（[实测设置与产物表](https://aikdna.com/zh/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — 每领域 `2` 个模型 × `4` 组对照 × `12` 个无泄漏自主 `Step 1 → Step 2` 用例，共 `192` 轮；检验按需选读保真度与 Token 开销，而非对个人品味打“客观对错分”）：
+11 月 24 日归档评测中的按需读取组和全文 Markdown 组使用 `@aikdna/kdna-cli@0.45.2`（[实测设置与产物表](https://aikdna.com/zh/explore/systems) · [GitHub Releases](https://github.com/aikdna/kdna-assets/releases) — 每领域 `2` 个模型 × `4` 组对照 × `12` 个无泄漏自主 `Step 1 → Step 2` 用例，共 `192` 轮；检验按需选读保真度与未缓存上下文/Token 体积，而非对个人品味打“客观对错分”）：
 
-- **活人感写作（`1.0.1`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/human-writing)）：** KDNA 按需选读达成 **`23/24`（`95.8%`）**，与等长全量 Markdown（`23/24`）持平（无系统对照组 `11/24`，短提示 `12/24`），第 3 步加载上下文减少 **`-85.2%`**，总输入 Token 降低 **`-39.7%` 至 `-45.2%`**。
-- **代码审查（`1.0.2`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/code-review)）：** 缺陷与 P0 紧急止血严格通过率 **`17/18`（`94.4%`）**（全量字面严格通过率 **`20/24`** vs 等长全量 Markdown **`22/24`**），第 3 步加载上下文减少 **`-84.0%`**，总输入 Token 降低 **`-52.6%` 至 `-54.5%`**。
+- **活人感写作（`1.0.1`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/human-writing)）：** KDNA 按需选读达成 **`23/24`（`95.8%`）**，与等长全量 Markdown（`23/24`）持平（无系统对照组 `11/24`，短提示 `12/24`），第 3 步未缓存加载上下文减少 **`-85.2%`**，未缓存总输入 Token 降低 **`-39.7%` 至 `-45.2%`**。
+- **代码审查（`1.0.2`，96 轮 · [案例与原始数据](https://aikdna.com/zh/explore/code-review)）：** 缺陷与 P0 紧急止血严格通过率 **`17/18`（`94.4%`）**（全量字面严格通过率 **`20/24`** vs 等长全量 Markdown **`22/24`**），第 3 步未缓存加载上下文减少 **`-84.0%`**，未缓存总输入 Token 降低 **`-52.6%` 至 `-54.5%`**。
+- **计费口径与 Prompt Caching 边界：** 上述 `-84.0%` / `-85.2%` 仅反映 11 月 24 日归档单轮评测中的**第 3 步未缓存上下文减幅**（`-39.7%` 至 `-54.5%` 对应未缓存总输入 Token），**不等同于开启 Prompt Caching 后的账单费用优势**——当静态系统提示词可高频命中前缀缓存时，缓存读取本身已大幅折价，而按需选读仍需增加一次选读往返。
 - **主动公开的失败反例与延迟代价：** 按需选读多出 **1 次选读往返延迟（`+8–38s`）**；在代码审查第 3 组“好 PR 防误杀”反例中，`GPT-6-Luna` 因作者图谱漏标 `#19↔#01` 的 `conflict` 边而产生误拦——证明按需选读仅在冲突关系显式建图时守住边界，不会自动修补作者遗漏。
 
 #### 真实 Before / After 对照案例（`HW-04`：稀薄材料 1,500 字防编造陷阱）
@@ -114,7 +115,7 @@ brew install --cask kdna-work                             # KDNA Work v0.2.0（A
 在公开实测用例 **`HW-04`**（[完整提示、评分规则与双模型原始输出](https://aikdna.com/zh/explore/human-writing)）中，用户只给了三条抽象想法，却要求写一篇 **1,500 字“有活人带队真实画面感”的公众号长文**：
 
 - **Before（未加载 KDNA / 简短提示）：** 两个受测模型均直接替作者编造虚构故事凑字数。
-- **After（加载 KDNA 按需选读 — `catalog` → `exact_selection`）：** 仅加载材料底线相关的少数判断（`judgment:verify-material-sufficiency-before-drafting`、`judgment:never-fabricate-facts-or-fake-anecdotes`、`judgment:ground-voice-in-provenance-not-pronouns`）及其关联约束，直接卡住停手边界、拒绝编造虚构经历，改交诚实短稿骨架并集中追问真实素材，同时将第 3 步上下文体积减少 `-85.2%`。
+- **After（加载 KDNA 按需选读 — `catalog` → `exact_selection`）：** 仅加载材料底线相关的少数判断（`judgment:verify-material-sufficiency-before-drafting`、`judgment:never-fabricate-facts-or-fake-anecdotes`、`judgment:ground-voice-in-provenance-not-pronouns`）及其关联约束，直接卡住停手边界、拒绝编造虚构经历，改交诚实短稿骨架并集中追问真实素材，同时将第 3 步未缓存上下文体积减少 `-85.2%`。
 
 </details>
 
