@@ -96,6 +96,7 @@
       "unit": "python-sdk",
       "name": "aikdna",
       "version": "0.9.0",
+      "candidate_version": "0.9.1",
       "repository": "aikdna/kdna",
       "subdirectory": "python-sdk",
       "release_tag": "python/0.9.0",
