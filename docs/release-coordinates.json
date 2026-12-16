@@ -3,7 +3,7 @@
   "channel": "stable",
   "npm_tag": "latest",
   "registry": "https://registry.npmjs.org/",
-  "updated": "2026-12-14",
+  "updated": "2026-12-16",
   "note": "Single source for the public coordinate statements in README.md, the website/llms.txt snippet and the publication checks. Values are observed publication facts, not intentions. A row may declare `candidate_version`: a version the source produces that the registry has not published.",
   "packages": [
     {
@@ -35,15 +35,15 @@
     {
       "unit": "cli",
       "name": "@aikdna/kdna-cli",
-      "version": "0.47.8",
+      "version": "0.47.11",
       "npm_tag": "latest",
       "repository": "aikdna/kdna-cli",
-      "release_tag": "0.47.8",
-      "source_commit": "0b4822677ec4edfcca276cc641a5973a253aa714",
-      "artifact_sha256": "dcc83f70ea0711199a763716a9f4e821a5aa7cd9980ddc37857c6d258b74a3b6",
-      "release_id": 480216059,
-      "release_published_at": "2026-12-13T08:20:43Z",
-      "publish_run": 49086544910
+      "release_tag": "0.47.11",
+      "source_commit": "97c356420ad3a37cecb488c22cfed9c1cb8ef5cd",
+      "artifact_sha256": "ed8a4fb45069c45f8d4ff987eb5ea085a44a488157990f84a0c418b1c55377dd",
+      "release_id": 484196743,
+      "release_published_at": "2026-12-16T03:00:26Z",
+      "publish_run": 49706293949
     },
     {
       "unit": "studio-core",
@@ -78,36 +78,102 @@
     {
       "unit": "skills",
       "name": "aikdna/kdna-skills",
-      "main_commit": "57d6009eadbf015453385ecbb10c2dacae2e4a80",
+      "main_commit": "dbf978996222d2f1a72219f0caf2b931ea6e6e24",
       "mcp_package": "@aikdna/kdna-mcp-server",
-      "mcp_version": "0.9.0",
-      "npm_coordinate": "@aikdna/kdna-mcp-server@0.9.0",
-      "release_tag": "kdna-mcp-server-0.9.0",
-      "artifact_sha256": "2428378e38f92a33774a6bb7028d38367560622627e53f85d8ab14bef24a7f4c",
-      "publish_run": 49088276698,
-      "release_id": 480227927,
-      "release_published_at": "2026-12-13T08:39:49Z",
-      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.9.0 on latest",
-      "source_commit": "57d6009eadbf015453385ecbb10c2dacae2e4a80"
+      "mcp_version": "0.9.3",
+      "npm_coordinate": "@aikdna/kdna-mcp-server@0.9.3",
+      "release_tag": "kdna-mcp-server-0.9.3",
+      "artifact_sha256": "ea98598029e790b27fbb440ffeeaa941ca0d3feb1ad41b27e782618284a8cb42",
+      "publish_run": 49708691651,
+      "release_id": 484210332,
+      "release_published_at": "2026-12-16T03:17:06Z",
+      "delivery": "Agent Skills in Git source channel plus optional published local stdio MCP adapter @aikdna/kdna-mcp-server@0.9.3 on latest",
+      "source_commit": "dbf978996222d2f1a72219f0caf2b931ea6e6e24",
+      "status": "published"
     }
   ],
   "pypi_packages": [
     {
       "unit": "python-sdk",
       "name": "aikdna",
-      "version": "0.9.0",
-      "candidate_version": "0.9.1",
+      "version": "0.9.1",
       "repository": "aikdna/kdna",
       "subdirectory": "python-sdk",
-      "release_tag": "python/0.9.0",
-      "source_commit": "a85172682e6d595d5c9a728ce7f911090771a7ca",
-      "wheel_sha256": "60ae181e56c290f5f35c79146e1334f40532f266284e3cef3b4367b3321455f7",
-      "sdist_sha256": "fb4aed380856bcda7f6f3330ef96165180345e3b650c26a4317523a3361e8f0d",
-      "publish_run": 49085979230,
-      "release_id": 480212052,
-      "release_published_at": "2026-12-13T08:14:26Z",
+      "release_tag": "python/0.9.1",
+      "source_commit": "0e0e6e013edf274c0c1f1db378074e9751bcb184",
+      "wheel_sha256": "cacc7a1f46c3bb83eb107275c6afecb15db156d8621cf15774c8b4858f37cf88",
+      "sdist_sha256": "2bcaeb27b98697a135cbecd96e69bb8e6c3fd23488d24ef69c970a452a6f013c",
+      "publish_run": 49542886530,
+      "release_id": 483212371,
+      "release_published_at": "2026-12-15T12:44:21Z",
       "status": "published",
-      "note": "Published to PyPI (aikdna==0.9.0) on 2026-12-13 via GitHub Actions trusted publishing after lifting the 2026-12-06 Python freeze."
+      "note": "Published to PyPI (aikdna==0.9.1) on 2026-12-15 via GitHub Actions trusted publishing."
+    }
+  ],
+  "desktop_apps": [
+    {
+      "unit": "reader",
+      "name": "KDNA Reader",
+      "version": "0.3.11",
+      "build": 38,
+      "release_tag": "v0.3.11-build38",
+      "repository": "aikdna/kdna-reader-releases",
+      "homebrew_cask": "aikdna/tap/kdna-reader",
+      "dmg_filename": "KDNA-Reader-0.3.11-build38-arm64.dmg",
+      "dmg_bytes": 6984302,
+      "dmg_sha256": "9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9",
+      "zip_filename": "KDNA-Reader-0.3.11-build38-arm64.zip",
+      "zip_bytes": 6894761,
+      "zip_sha256": "b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def",
+      "status": "published"
+    },
+    {
+      "unit": "work",
+      "name": "KDNA Work",
+      "version": "0.2.1",
+      "release_tag": "v0.2.1",
+      "repository": "aikdna/kdna-work",
+      "license": "Apache-2.0",
+      "channel_label": "Public preview",
+      "homebrew_cask": "aikdna/tap/kdna-work",
+      "dmg_filename": "kdna-work_0.2.1_aarch64.dmg",
+      "dmg_bytes": 158235731,
+      "dmg_sha256": "35f1b435f6f63d3eb37dba0a619a291dc7e6208f206bbdf521b64b3f49e3af0d",
+      "updater_filename": "kdna-work-macos-aarch64.app.tar.gz",
+      "updater_bytes": 151115101,
+      "updater_sha256": "d126155240b8e363a478453f3f69c4f6a29e66216e5f9231a17a004b5633715a",
+      "status": "published"
+    }
+  ],
+  "official_works": [
+    {
+      "unit": "whitepaper",
+      "name": "AIKDNA Whitepaper",
+      "version": "2.2.1",
+      "container": "0.6.0",
+      "license": "CC-BY-4.0",
+      "judgments": 44,
+      "conflict_brakes": 7,
+      "repository": "aikdna/kdna-assets",
+      "release_tag": "kdna-whitepaper-2.2.1",
+      "zenodo_concept_doi": "10.5281/zenodo.24942588",
+      "status": "published",
+      "editions": {
+        "en": {
+          "filename": "kdna-whitepaper-2.2.1.en.kdna",
+          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna",
+          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.en.kdna",
+          "bytes": 5440175,
+          "sha256": "9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3"
+        },
+        "zh-CN": {
+          "filename": "kdna-whitepaper-2.2.1.zh-CN.kdna",
+          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna",
+          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna",
+          "bytes": 5328835,
+          "sha256": "3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a"
+        }
+      }
     }
   ],
   "preserved_preview_tags": {
