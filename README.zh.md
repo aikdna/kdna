@@ -163,11 +163,13 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.11 read locked.kdna \
 | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `0.37.17` | npm `latest` | `f6e93b3ce71e5ded6a829ecb4badf2f29e7bc0e4bd724cc2dc60b884c3219c32` |
 | `@aikdna/kdna-read` | `0.13.11` | npm `latest` | `5ee855ddc5874a857091d2f0751b5f63326a0259135bace5f066b575a752ea9c` |
-| `@aikdna/kdna-cli` | `0.47.11` | npm `latest` | `PENDING_RELEASE_FILL_IN_BEFORE_MERGE`（待上游发布后合并前补填） |
-| `@aikdna/kdna-mcp-server` | `0.9.3` | npm `latest` | `PENDING_RELEASE_FILL_IN_BEFORE_MERGE`（待上游发布后合并前补填） |
+| `@aikdna/kdna-cli` | `0.47.11` | npm `latest` | `ed8a4fb45069c45f8d4ff987eb5ea085a44a488157990f84a0c418b1c55377dd` |
+| `@aikdna/kdna-mcp-server` | `0.9.3` | npm `latest` | `ea98598029e790b27fbb440ffeeaa941ca0d3feb1ad41b27e782618284a8cb42` |
 | `aikdna` (Python SDK) | `0.9.1` | PyPI | whl: `cacc7a1f46c3bb83eb107275c6afecb15db156d8621cf15774c8b4858f37cf88`<br>sdist: `2bcaeb27b98697a135cbecd96e69bb8e6c3fd23488d24ef69c970a452a6f013c` |
-| `kdna-whitepaper-2.2.1.zh-CN.kdna` | `2.2.1`（Container `0.6.0`） | R2 / GitHub | `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN`（待 Founder 签名发布后合并前补填） |
-| `kdna-whitepaper-2.2.1.en.kdna` | `2.2.1`（Container `0.6.0`） | R2 / GitHub | `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN`（待 Founder 签名发布后合并前补填） |
+| `KDNA Reader` (macOS arm64) | `v0.3.11` (Build 38) | R2 / GitHub / Homebrew | DMG: `9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9`<br>ZIP: `b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def` |
+| `KDNA Work` (macOS arm64) | `v0.2.1`（公开预览版） | R2 / GitHub / Homebrew | DMG: `35f1b435f6f63d3eb37dba0a619a291dc7e6208f206bbdf521b64b3f49e3af0d` |
+| `kdna-whitepaper-2.2.1.zh-CN.kdna` | `2.2.1`（Container `0.6.0`） | R2 / GitHub | `3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a`（`5,328,835` B） |
+| `kdna-whitepaper-2.2.1.en.kdna` | `2.2.1`（Container `0.6.0`） | R2 / GitHub | `9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3`（`5,440,175` B） |
 
 完整机器可读坐标矩阵见 [`docs/release-coordinates.json`](./docs/release-coordinates.json)。
 

@@ -168,7 +168,7 @@ published from their reviewed source commits (archived Container `0.5.0` Studio 
 | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `0.37.17` | `latest` | `f6e93b3ce71e5ded6a829ecb4badf2f29e7bc0e4bd724cc2dc60b884c3219c32` |
 | `@aikdna/kdna-read` | `0.13.11` | `latest` | `5ee855ddc5874a857091d2f0751b5f63326a0259135bace5f066b575a752ea9c` |
-| `@aikdna/kdna-cli` | `0.47.11` | `latest` | `PENDING_RELEASE_FILL_IN_BEFORE_MERGE` |
+| `@aikdna/kdna-cli` | `0.47.11` | `latest` | `ed8a4fb45069c45f8d4ff987eb5ea085a44a488157990f84a0c418b1c55377dd` |
 
 Agent Skills (`aikdna/kdna-skills`) are delivered from Git, alongside the optional local stdio MCP adapter coordinate recorded in the matrix.
 Exact source commits, release runs, preserved preview
@@ -178,15 +178,20 @@ earlier `latest` values stay in the
 This wave keeps every already-published preview tag unchanged, and **R2** remains a live channel label rather than a relabeled generation.
 <!-- release-coordinates:end -->
 
-#### Additional Live Coordinates &amp; Whitepaper `2.2.1` SHA-256
+#### Additional Live Coordinates, Desktop Apps &amp; Whitepaper `2.2.1` SHA-256
 
-- **MCP Server (`@aikdna/kdna-mcp-server@0.9.3`):** SHA-256 `PENDING_RELEASE_FILL_IN_BEFORE_MERGE` *(pending upstream `0.9.3` release fill-in before merge)*
+- **MCP Server (`@aikdna/kdna-mcp-server@0.9.3`):** SHA-256 `ea98598029e790b27fbb440ffeeaa941ca0d3feb1ad41b27e782618284a8cb42`
 - **Python SDK (`aikdna==0.9.1` on PyPI):**
   - Wheel (`aikdna-0.9.1-py3-none-any.whl`): `cacc7a1f46c3bb83eb107275c6afecb15db156d8621cf15774c8b4858f37cf88`
   - Source (`aikdna-0.9.1.tar.gz`): `2bcaeb27b98697a135cbecd96e69bb8e6c3fd23488d24ef69c970a452a6f013c`
+- **KDNA Reader `v0.3.11` (Build 38 · macOS Apple Silicon):**
+  - `KDNA-Reader-0.3.11-build38-arm64.dmg` (`6,984,302` B): `9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9`
+  - `KDNA-Reader-0.3.11-build38-arm64.zip` (`6,894,761` B): `b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def`
+- **KDNA Work `v0.2.1` (`Public preview` · macOS Apple Silicon):**
+  - `kdna-work_0.2.1_aarch64.dmg` (`158,235,731` B): `35f1b435f6f63d3eb37dba0a619a291dc7e6208f206bbdf521b64b3f49e3af0d`
 - ***AIKDNA Whitepaper* `2.2.1` (`CC BY 4.0`, Container `0.6.0`, `44` judgments / `7` conflict brakes):**
-  - `kdna-whitepaper-2.2.1.en.kdna`: SHA-256 `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN` *(pending Founder-signed `2.2.1` release fill-in before merge)*
-  - `kdna-whitepaper-2.2.1.zh-CN.kdna`: SHA-256 `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN` *(pending Founder-signed `2.2.1` release fill-in before merge)*
+  - `kdna-whitepaper-2.2.1.en.kdna` (`5,440,175` B): `9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3`
+  - `kdna-whitepaper-2.2.1.zh-CN.kdna` (`5,328,835` B): `3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a`
 
 </details>
 

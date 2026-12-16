@@ -12,8 +12,8 @@
 
 - **macOS 桌面阅读器（`KDNA Reader v0.3.11` · Apple Silicon · 永久免费、已获 Apple 公证）：** [下载 KDNA Reader](https://aikdna.com/zh/downloads)（GitHub Releases 镜像：[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)） — 打开即可免登录离线阅读内置中英双语《AIKDNA 白皮书》与本地公开或口令保护 `.kdna` 文件，同时可选免费登录 `AIKDNA ID` 开启多标签对照。其他中英双语示范 `.kdna` 作品可免登录直接从 [aikdna.com/zh/explore](https://aikdna.com/zh/explore) 与 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases) 获取。（不提供在线托管 Web 阅读器；非 Mac 用户可使用 `@aikdna/kdna-cli`、`@aikdna/kdna-mcp-server` 或访问 [aikdna.com/zh/explore](https://aikdna.com/zh/explore)。）
 - **`.kdna` 原件直链下载（GitHub Release `kdna-whitepaper-2.2.1`）：**
-  - 中文版（`zh-CN`）：[`kdna-whitepaper-2.2.1.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)（SHA-256 `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)）
-  - 英文版（`en`）：[`kdna-whitepaper-2.2.1.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.en.kdna)（SHA-256 `PENDING_FOUNDER_SIGNED_RELEASE_FILL_IN` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna)）
+  - 中文版（`zh-CN`）：[`kdna-whitepaper-2.2.1.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)（SHA-256 `3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)）
+  - 英文版（`en`）：[`kdna-whitepaper-2.2.1.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.en.kdna)（SHA-256 `9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna)）
 
 ---
 
