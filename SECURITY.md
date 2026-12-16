@@ -18,11 +18,12 @@ We actively support the latest release for security updates.
 
 | Component | Supported Versions |
 |-----------|-------------------|
-| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.16` / `0.13.10`, Container `0.6.0` & `0.5.0`) |
+| KDNA Protocol & Core (`@aikdna/kdna-core`, `@aikdna/kdna-read`) | Latest tagged release (`0.37.17` / `0.13.11`, Container `0.6.0` & `0.5.0`) |
 | Official CLI (`@aikdna/kdna-cli`) | Latest minor release (`0.47.x`, Container `0.6.0`) |
-| Official MCP Server (`@aikdna/kdna-mcp-server`) | Latest minor release (`0.8.x`, Container `0.6.0`) |
+| Official MCP Server (`@aikdna/kdna-mcp-server`) | Latest minor release (`0.9.x`, Container `0.6.0`) |
+| Python SDK (`aikdna` on PyPI) | Latest tagged release (`0.9.1`, Container `0.6.0` & RFC-0024) |
 | Legacy Studio CLI / Core (`@aikdna/kdna-studio-cli`, `@aikdna/kdna-studio-core`) | Archived Container `0.5.0` compatibility line (`0.14.0` / `4.1.0`; no new features) |
-| Public reference works (`aikdna/kdna-assets`) | *AIKDNA Whitepaper* `2.1.0` (`kdna-whitepaper-2.1.0.{en,zh-CN}.kdna`, Container `0.6.0`) |
+| Public reference works (`aikdna/kdna-assets`) | *AIKDNA Whitepaper* `2.2.1` (`kdna-whitepaper-2.2.1.{en,zh-CN}.kdna`, Container `0.6.0`) |
 
 Older versions may receive critical security patches on a case-by-case basis.
 
@@ -36,19 +37,12 @@ Install official KDNA software only from these coordinates:
   do not install it.
 - **PyPI (`aikdna`)** — the project owns the **`aikdna`** coordinate on PyPI
   (whereas the bare `kdna` name on PyPI is an unrelated third-party
-  placeholder; never `pip install kdna`). **Published versions:** PyPI
-  `aikdna==0.6.0` is the stable release and `aikdna==0.8.0rc2` is a published
-  prerelease. Both implement the **retired historical Container `0.1.0` /
-  Runtime Capsule line** (`kdna.json` + `payload.cbor` + `checksums.sha256`)
-  and **cannot** create, validate, or read current **Container `0.6.0`**
-  `.kdna` works (such as *AIKDNA Whitepaper* `2.1.0`). The in-repo
-  `python-sdk` source candidate `aikdna==0.9.0` does implement native Container
-  `0.6.0` with RFC-0024 Tier-0/Tier-1 support, but **`0.9.0` is not published
-  to PyPI**: `pip install aikdna` still installs `0.6.0`, and
-  `pip install --pre aikdna` still installs `0.8.0rc2`. For all published
-  Container `0.6.0` workflows, use the official Node.js packages on npm
-  (`@aikdna/kdna-cli`, `@aikdna/kdna-core`, `@aikdna/kdna-read`), or build the
-  `0.9.0` source candidate and review its local evidence.
+  placeholder; never `pip install kdna`). **Published release:** PyPI
+  `aikdna==0.9.1` implements native **Container `0.6.0`** admission, selective
+  read, and RFC-0024 Tier-0/Tier-1 compression (superseding legacy `0.6.0` /
+  `0.8.0rc2` releases from the retired historical Container `0.1.0` / Runtime
+  Capsule line). Check SHA-256 digests in
+  [`docs/release-coordinates.json`](./docs/release-coordinates.json).
 
 If you find a package that impersonates these names or coordinates, please
 report it through the private channels above.
