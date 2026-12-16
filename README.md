@@ -11,11 +11,10 @@
     <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.47.11-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.47.11" /></a>
     <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.9.3-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.9.3" /></a>
     <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_0.9.1-E85D26.svg" alt="PyPI aikdna 0.9.1" /></a>
-    <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills"><img src="https://img.shields.io/badge/Glama-Grade%20A-0F38C4.svg" alt="Glama Grade A" /></a>
   </p>
 
   <p>
-    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.1</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.11</code></a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
+    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.1</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.11</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
   </p>
 </div>
 
