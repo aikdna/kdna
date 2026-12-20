@@ -4,6 +4,27 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.37.18
+
+- Unifies the Container `0.6.0` decoded entry ceiling to `16 MiB` (total
+  `24 MiB`) across Node, browser, protected capture, and schema definitions
+  while keeping the outer ZIP (`25 MiB`) and protected `payload.kdnab`
+  (`24 MiB`) caps enforced.
+- Stamps RFC-0024 Tier-1 containers with `RFC0024_TIER1_MIN_LOADER_VERSION`
+  (`0.37.17`) across browser/Node creation and source repacking so Tier-1
+  containers remain backward-compatible with `0.37.17` loaders and
+  byte-deterministic across patch releases, while raising the loader version
+  coordinate to `0.37.18`.
+- Hardens `protected-host-crypto.js` key-slot validation (`0..15`) fail-closed.
+  Pairs with exact Read `0.13.12`.
+
+## Read 0.13.12
+
+- Carries the sibling Core `0.37.18` exact peer and exports
+  `REALITY_FIRST_PREAMBLE` from `@aikdna/kdna-read/compact-view` alongside the
+  unified `16 MiB` Container `0.6.0` entry ceiling. Pairs with exact Core
+  `0.37.18`.
+
 ## Core 0.37.17
 
 - Implements RFC-0024 deterministic container compression: opt-in Tier-0

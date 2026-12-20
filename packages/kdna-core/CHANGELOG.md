@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.37.18 (2026-12-20)
+
+- Unifies Container `0.6.0` decoded entry ceiling to `16 MiB` (total `24 MiB`)
+  across Node, browser, protected capture, and schema definitions while keeping
+  protected `payload.kdnab` (`24 MiB`) and outer ZIP (`25 MiB`) caps enforced.
+- Aligns RFC-0024 Tier-1 `min_loader_version` stamping on
+  `RFC0024_TIER1_MIN_LOADER_VERSION` (`0.37.17`) across browser/Node creation
+  and source repacking so Tier-1 containers stay backward-compatible with
+  `0.37.17` loaders and byte-deterministic across patch releases.
+- Hardens `protected-host-crypto.js` key-slot validation (`0..15`) and rejects
+  duplicate/malformed `slotIndex` values fail-closed. Pairs with exact
+  `@aikdna/kdna-read@0.13.12`.
+
 ## 0.37.17 (2026-12-12)
 
 - Implements RFC-0024 deterministic container compression: opt-in Tier-0

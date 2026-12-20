@@ -4,7 +4,7 @@ const D=require('./digests.js');
 const {buildIR}=require('./canonical-ir.js');
 const {validateDecodedPayload}=require('./semantic-admission.js');
 const {buildFrames,normalizeCompressionOptions}=require('./source-route-frame-writer.js');
-const {SUPPORTED_LOADER_VERSION,compareLoaderVersions}=require('../loader-compatibility.js');
+const {RFC0024_TIER1_MIN_LOADER_VERSION,compareLoaderVersions}=require('../loader-compatibility.js');
 const M=require('./section-metadata-codec.js');
 const {encodeStored}=require('./container-writer.js');
 const {admitPublicBytes}=require('./source-public-admission.js');
@@ -25,8 +25,8 @@ function packPublic(source,edits,policy,captureId,requestDigest,options={}){
     const built=buildFrames(ir,compressionCfg),oldPacks=Object.keys(entries).filter(n=>n.startsWith('sections/'));
     const newPacks=Object.keys(built.packs);
     manifest.runtime.mandatory_entries=[...new Set(manifest.runtime.mandatory_entries.flatMap(n=>oldPacks.includes(n)?newPacks:[n]))];
-    if(compressionCfg.tier1&&compareLoaderVersions(manifest.compatibility.min_loader_version,SUPPORTED_LOADER_VERSION)<0){
-      manifest.compatibility.min_loader_version=SUPPORTED_LOADER_VERSION;
+    if(compressionCfg.tier1&&compareLoaderVersions(manifest.compatibility.min_loader_version,RFC0024_TIER1_MIN_LOADER_VERSION)<0){
+      manifest.compatibility.min_loader_version=RFC0024_TIER1_MIN_LOADER_VERSION;
     }
     manifest.payload={layout:'sections',encoding:compressionCfg.tier1?'strict-cbor-frames-compressed/1':'strict-cbor-frames',encrypted:false,tables:built.tables,xref_codec:'frame-local-ordered-scope-dictionary/1'};
     const {nodes,expansion_targets,...meta}=ir;

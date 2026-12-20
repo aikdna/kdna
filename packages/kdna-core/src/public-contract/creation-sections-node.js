@@ -8,7 +8,7 @@ const {rejected} = require('./admit.js');
 const {validateDecodedPayload} = require('./semantic-admission.js');
 const {buildIR} = require('./canonical-ir.js');
 const {buildFrames, normalizeCompressionOptions} = require('./source-route-frame-writer.js');
-const {SUPPORTED_LOADER_VERSION, compareLoaderVersions} = require('../loader-compatibility.js');
+const {RFC0024_TIER1_MIN_LOADER_VERSION, compareLoaderVersions} = require('../loader-compatibility.js');
 const metadataCodec = require('./section-metadata-codec.js');
 const {encodeStored} = require('./container-writer.js');
 const {parseSectionContainer, inflateRawStrict} = require('./section-container.js');
@@ -188,8 +188,8 @@ function construct(owned, current, outputStage, compressionCfg) {
   const built = buildFrames(ir, compressionCfg), packNames = Object.keys(built.packs);
   current('output');
   const actions = ['/format_version', '/payload', '/representation_metadata'].map(path => ({path, action: 'added'}));
-  if (compressionCfg.tier1 && compareLoaderVersions(manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION) < 0) {
-    manifest.compatibility.min_loader_version = SUPPORTED_LOADER_VERSION;
+  if (compressionCfg.tier1 && compareLoaderVersions(manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) < 0) {
+    manifest.compatibility.min_loader_version = RFC0024_TIER1_MIN_LOADER_VERSION;
   }
   manifest.payload = {layout: 'sections', encoding: compressionCfg.tier1 ? 'strict-cbor-frames-compressed/1' : 'strict-cbor-frames', encrypted: false, tables: built.tables, xref_codec: 'frame-local-ordered-scope-dictionary/1'};
   const {nodes, expansion_targets, ...metadata} = ir;

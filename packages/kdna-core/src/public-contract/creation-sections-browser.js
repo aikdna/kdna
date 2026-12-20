@@ -2,7 +2,7 @@
 
 const { Encoder } = require('cbor-x/index-no-eval');
 const { deflateRaw } = require('pako/lib/deflate.js');
-const { SUPPORTED_LOADER_VERSION, compareLoaderVersions } = require('../loader-compatibility.js');
+const { RFC0024_TIER1_MIN_LOADER_VERSION, compareLoaderVersions } = require('../loader-compatibility.js');
 const C = require('./browser-native/section-common.js');
 const B = require('./browser-native/bytes.js');
 const D = require('./browser-native/digests.js');
@@ -408,9 +408,9 @@ function buildAssetBytesBrowser(manifest, payload, attachmentMembers, entries, c
 
   if (
     compressionCfg.tier1 &&
-    compareLoaderVersions(manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION) < 0
+    compareLoaderVersions(manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) < 0
   ) {
-    manifest.compatibility.min_loader_version = SUPPORTED_LOADER_VERSION;
+    manifest.compatibility.min_loader_version = RFC0024_TIER1_MIN_LOADER_VERSION;
   }
 
   manifest.payload = {

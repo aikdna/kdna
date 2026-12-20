@@ -5,7 +5,7 @@ backend-path = ["build_support"]
 
 [project]
 name = "aikdna"
-version = "0.9.1"
+version = "0.9.2"
 description = "Pure-Python standard-library SDK for KDNA Container 0.6.0 (RFC-0024) and 0.2.0"
 requires-python = ">=3.10"
 readme = "README.md"
