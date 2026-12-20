@@ -968,9 +968,9 @@
     }
   ],
   "source": {
-    "bytes": 1565064,
+    "bytes": 1565077,
     "path": "specs/public-semantic-source.json",
-    "sha256": "5f025e227fa4757dfd52ad622401de04fd4082537b3cf218970e2cfb197213b5"
+    "sha256": "0f7a219ccd9b6923affa850c68826e7d531938d0545c2cd654de2889188d63ff"
   },
   "status": "UNPUBLISHED_GENERATED_STRUCTURE",
   "tools": {
@@ -985,7 +985,7 @@
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "92c45a0773bd36aa03d2a31faba25a095414c0846c5d48f67b4a6ffb9d4a55a0"
+      "sha256": "e2e9db79dcbb52c639702a649d32eebcceaedf4b00451866f4c6cda8e84d8ef0"
     },
     "base_types": 432,
     "canonical_types": 796

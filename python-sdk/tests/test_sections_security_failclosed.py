@@ -128,9 +128,11 @@ def _rebuild_06_with_frame_mutation(
     section_id,
     mutator,
     manifest_mutator=None,
+    update_ir_digest=True,
 ):
     """Decode one section frame in a synthetic 0.6.0 container, mutate its CBOR, and repack cleanly."""
     from kdna._cbor import decode_cbor
+    from kdna._sections import _decode_representation_metadata, _stream_jcs_sha256
 
     specs = _unpack_zip_specs(base_bytes)
     k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
@@ -161,10 +163,23 @@ def _rebuild_06_with_frame_mutation(
 
     ordered_sections = sorted(sec_rows, key=lambda r: r['pack_ordinal'])
     rebuilt_frames = []
+    rebuilt_nodes = {}
+    rebuilt_expansions = []
     for row in ordered_sections:
         obj = read_row_cbor(row)
         if row['section_id'] == section_id:
             mutator(obj)
+        if row['kind'] == 'xref':
+            sdict = obj.get('scope_dictionary', [])
+            for rec in obj.get('records', []):
+                rebuilt_expansions.append({
+                    'anchor': rec['anchor'],
+                    'target': rec['target'],
+                    'scope': sdict[rec['scope_index']],
+                })
+        else:
+            for node in obj.get('records', []):
+                rebuilt_nodes[node['id']] = node
         plain = _encode_cbor(obj)
         rebuilt_frames.append((row, plain))
 
@@ -242,6 +257,17 @@ def _rebuild_06_with_frame_mutation(
         next_ordinal += 1
 
     manifest['payload']['tables'] = new_tables
+    if update_ir_digest and 'representation_metadata' in manifest:
+        decoded_meta = _decode_representation_metadata(manifest['representation_metadata'])
+        if all(nid in rebuilt_nodes for nid in decoded_meta['node_order']):
+            ir = {
+                k: v
+                for k, v in decoded_meta.items()
+                if k not in ('node_order', 'ir_digest_claim', 'runtime_entry_names')
+            }
+            ir['nodes'] = [rebuilt_nodes[nid] for nid in decoded_meta['node_order']]
+            ir['expansion_targets'] = rebuilt_expansions
+            manifest['representation_metadata']['ir_digest_claim'] = _stream_jcs_sha256(ir)
     if manifest_mutator is not None:
         manifest_mutator(manifest)
 
@@ -277,10 +303,9 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
         return path
 
     def test_supported_critical_extensions_match_js_core(self):
-        self.assertEqual(
-            SUPPORTED_CRITICAL_EXTENSIONS,
-            frozenset({'kdna.component-adoption/2', 'kdna.component-semantics/2', 'kdna.static-policy/2'}),
-        )
+        # Python SDK does not validate component-semantics/2 or static-policy/2 payloads,
+        # so it must fail closed on ALL critical: true extensions rather than silently accepting them.
+        self.assertEqual(SUPPORTED_CRITICAL_EXTENSIONS, frozenset())
 
     def test_unknown_critical_asset_extension_rejected_across_all_apis(self):
         def add_critical_asset_ext(frame):
@@ -320,17 +345,24 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
                 'value': {'kind': 'text', 'value': 'Must fail closed.'},
             })
 
-        # 1. Directly selected judgment j:0 carries unknown critical: true
+        # 1. Directly selected judgment j:0 carries unknown critical: true -> rejected across ALL APIs
         p_direct = self._write(
             'judgment-crit-direct.kdna',
             _rebuild_06_with_frame_mutation(self.tier1_bytes, section_id='topic:j:0', mutator=add_critical_judgment_ext),
         )
-        with self.assertRaises(KdnaError) as ctx:
-            read_selection(p_direct, ['j:0'])
-        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
-        with self.assertRaises(KdnaError) as ctx:
-            read_catalog(p_direct, include_details=True)
-        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+        for api_name, call in (
+            ('inspect_asset', lambda: inspect_asset(p_direct)),
+            ('inspect_asset_noverify', lambda: inspect_asset(p_direct, verify_ir=False)),
+            ('read_overview', lambda: read_overview(p_direct)),
+            ('read_catalog_default', lambda: read_catalog(p_direct)),
+            ('read_catalog_details', lambda: read_catalog(p_direct, include_details=True)),
+            ('read_selection', lambda: read_selection(p_direct, ['j:0'])),
+        ):
+            with self.subTest(api=api_name):
+                with self.assertRaises(KdnaError) as ctx:
+                    call()
+                self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+                self.assertEqual(ctx.exception.stage, 'semantic')
 
         # 2. Mandatory closure brake judgment j:1 carries unknown critical: true -> selecting j:0 must fail closed
         p_brake = self._write(
@@ -340,18 +372,31 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
         with self.assertRaises(KdnaError) as ctx:
             read_selection(p_brake, ['j:0'])
         self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(p_brake)
+        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+        with self.assertRaises(KdnaError) as ctx:
+            read_overview(p_brake)
+        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+        with self.assertRaises(KdnaError) as ctx:
+            read_catalog(p_brake)
+        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
 
-    def test_legacy_v1_critical_carriers_and_wrong_position_v2_rejected(self):
-        # Legacy CS1 / SP1 / presence /1 carriers are unsupported in Container 0.6.0 (JS r2-core parity)
+    def test_legacy_v1_and_unvalidated_v2_critical_carriers_rejected(self):
+        # Legacy /1 carriers, wrong-position /2 carriers, AND unvalidated /2 carriers MUST all fail closed.
         for ext_id, sec_id, role in (
             ('kdna.component-adoption/1', 'volume:0', 'asset_declaration'),
             ('kdna.component-semantics/1', 'topic:j:0', 'judgment'),
             ('kdna.method-declaration-presence/1', 'topic:j:0', 'judgment'),
             ('kdna.static-policy/1', 'topic:j:0', 'judgment'),
-            # Wrong-position /2 critical carriers must also fail closed
+            # Wrong-position /2 critical carriers
             ('kdna.component-semantics/2', 'volume:0', 'asset_declaration'),
             ('kdna.static-policy/2', 'volume:0', 'asset_declaration'),
             ('kdna.component-adoption/2', 'topic:j:0', 'judgment'),
+            # Canonical-position /2 critical carriers (unvalidated in Python SDK -> must fail closed!)
+            ('kdna.component-adoption/2', 'volume:0', 'asset_declaration'),
+            ('kdna.component-semantics/2', 'topic:j:0', 'judgment'),
+            ('kdna.static-policy/2', 'topic:j:0', 'judgment'),
         ):
             with self.subTest(ext_id=ext_id, section=sec_id):
                 def mutate(frame, eid=ext_id, target_role=role):
@@ -359,17 +404,24 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
                     node['value'].setdefault('extensions', []).append({
                         'id': eid,
                         'critical': True,
-                        'definition': 'Legacy or misplaced critical carrier.',
-                        'value': {'kind': 'text', 'value': 'rejected'},
+                        'definition': 'Legacy, misplaced, or unvalidated critical carrier.',
+                        'value': {'kind': 'record', 'fields': []},
                     })
 
                 path = self._write(
                     f'crit-{ext_id.replace("/", "_").replace(".", "_")}-{sec_id.replace(":", "_")}.kdna',
                     _rebuild_06_with_frame_mutation(self.tier1_bytes, section_id=sec_id, mutator=mutate),
                 )
-                with self.assertRaises(KdnaError) as ctx:
-                    read_selection(path, ['j:0'])
-                self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
+                for fn_name, call in (
+                    ('inspect_asset', lambda p=path: inspect_asset(p)),
+                    ('read_overview', lambda p=path: read_overview(p)),
+                    ('read_catalog', lambda p=path: read_catalog(p)),
+                    ('read_selection', lambda p=path: read_selection(p, ['j:0'])),
+                ):
+                    with self.subTest(api=fn_name):
+                        with self.assertRaises(KdnaError) as ctx:
+                            call()
+                        self.assertEqual(ctx.exception.code, 'READ_UNSUPPORTED_CRITICAL')
 
     def test_manifest_and_termref_critical_extensions_rejected(self):
         # 1. Manifest top-level critical extension
@@ -473,15 +525,9 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
                     'definition': 'Non-critical open questions carrier.',
                     'value': {'kind': 'list', 'items': []},
                 },
-                {
-                    'id': 'kdna.component-adoption/2',
-                    'critical': True,
-                    'definition': 'Static component adoption record for KDNA public component semantics 2.0.0.',
-                    'value': {'kind': 'record', 'fields': []},
-                },
             ])
 
-        def add_noncritical_and_supported_judgment_exts(frame):
+        def add_noncritical_judgment_exts(frame):
             j_node = next(n for n in frame['records'] if n['role'] == 'judgment')
             j_node['value']['extensions'] = [
                 {
@@ -490,33 +536,94 @@ class CriticalExtensionFailClosedTests(unittest.TestCase):
                     'definition': 'Optional vendor metadata.',
                     'value': {'kind': 'text', 'value': 'safe to ignore'},
                 },
-                {
-                    'id': 'kdna.component-semantics/2',
-                    'critical': True,
-                    'definition': 'Explicit adoption of KDNA public component semantics 2.0.0.',
-                    'value': {'kind': 'record', 'fields': []},
-                },
-                {
-                    'id': 'kdna.static-policy/2',
-                    'critical': True,
-                    'definition': 'Explicit adoption of KDNA public static policy 2.0.0.',
-                    'value': {'kind': 'record', 'fields': []},
-                },
             ]
 
         step1 = _rebuild_06_with_frame_mutation(self.tier1_bytes, section_id='volume:0', mutator=add_noncritical_asset_exts)
-        step2 = _rebuild_06_with_frame_mutation(step1, section_id='topic:j:0', mutator=add_noncritical_and_supported_judgment_exts)
-        path = self._write('valid-noncritical-and-supported.kdna', step2)
+        step2 = _rebuild_06_with_frame_mutation(step1, section_id='topic:j:0', mutator=add_noncritical_judgment_exts)
+        path = self._write('valid-noncritical.kdna', step2)
 
         info = inspect_asset(path)
         self.assertEqual(info['format_version'], '0.6.0')
+        self.assertTrue(info['ir_digest_verified'])
+        self.assertEqual(info['ir_digest'], info['ir_digest_claim'])
+        self.assertEqual(set(info['digests'].keys()), {'A', 'C', 'E'})
         ov = read_overview(path)
         self.assertEqual(ov['judgment_count'], 6)
+        self.assertIsNone(ov['ir_digest'])
+        self.assertFalse(ov['ir_digest_verified'])
+        self.assertEqual(ov['ir_digest_claim'], info['ir_digest'])
         cat = read_catalog(path, include_details=True)
         self.assertEqual(cat['judgment_count'], 6)
         sel = read_selection(path, ['j:0'])
         self.assertEqual(sel['selected_judgment_ids'], ['j:0'])
         self.assertEqual(sel['brake_judgment_ids'], ['j:1', 'j:2', 'j:3'])
+
+    def test_ir_digest_verification_tamper_fails_closed_and_digests_a_c_e(self):
+        # 1. Valid asset reports verified ir_digest and full A/C/E digests
+        valid_path = self._write('valid-ir.kdna', self.tier1_bytes)
+        info = inspect_asset(valid_path)
+        self.assertTrue(info['ir_digest_verified'])
+        self.assertEqual(info['ir_digest'], info['ir_digest_claim'])
+        for key in ('A', 'C', 'E'):
+            self.assertRegex(info['digests'][key], r'^sha256:[0-9a-f]{64}$')
+
+        # verify_ir=False reports unverified honestly without claiming verified ir_digest
+        fast = inspect_asset(valid_path, verify_ir=False)
+        self.assertIsNone(fast['ir_digest'])
+        self.assertFalse(fast['ir_digest_verified'])
+        self.assertEqual(fast['ir_digest_claim'], info['ir_digest'])
+
+        # read_overview default does not claim verified ir_digest; verify_ir=True verifies it
+        ov_default = read_overview(valid_path)
+        self.assertIsNone(ov_default['ir_digest'])
+        self.assertFalse(ov_default['ir_digest_verified'])
+        self.assertEqual(ov_default['ir_digest_claim'], info['ir_digest'])
+        ov_ver = read_overview(valid_path, verify_ir=True)
+        self.assertTrue(ov_ver['ir_digest_verified'])
+        self.assertEqual(ov_ver['ir_digest'], info['ir_digest'])
+
+        # 2. Tampered ir_digest_claim fails closed on inspect_asset() and read_overview(verify_ir=True)
+        def tamper_claim(manifest):
+            manifest['representation_metadata']['ir_digest_claim'] = 'sha256:' + '0' * 64
+
+        tampered_claim_path = self._write(
+            'tampered-ir-claim.kdna',
+            _rebuild_06_with_frame_mutation(
+                self.tier1_bytes,
+                section_id='volume:0',
+                mutator=lambda _f: None,
+                manifest_mutator=tamper_claim,
+                update_ir_digest=False,
+            ),
+        )
+        for fn_name, call in (
+            ('inspect_asset', lambda: inspect_asset(tampered_claim_path)),
+            ('read_overview_verified', lambda: read_overview(tampered_claim_path, verify_ir=True)),
+        ):
+            with self.subTest(case=fn_name):
+                with self.assertRaises(KdnaError) as ctx:
+                    call()
+                self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+                self.assertEqual(ctx.exception.stage, 'integrity')
+
+        # 3. Mutated topic frame without updating ir_digest_claim fails closed on inspect_asset()
+        def tamper_topic_prose(frame):
+            j_node = next(n for n in frame['records'] if n['role'] == 'judgment')
+            j_node['value']['core_expression']['statement'] = 'Tampered prose inconsistent with ir_digest_claim.'
+
+        tampered_frame_path = self._write(
+            'tampered-ir-frame.kdna',
+            _rebuild_06_with_frame_mutation(
+                self.tier1_bytes,
+                section_id='topic:j:2',
+                mutator=tamper_topic_prose,
+                update_ir_digest=False,
+            ),
+        )
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(tampered_frame_path)
+        self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+        self.assertEqual(ctx.exception.stage, 'integrity')
 
 
 class SignatureFailClosedTests(unittest.TestCase):
@@ -927,6 +1034,67 @@ const tier1Unsigned = createSectionAssetBytes(input, { compression: 'rfc0024-tie
         with self.assertRaises(KdnaError) as ctx:
             inspect_asset(prot_path, expected_public_key=WRONG_PUB_HEX)
         self.assertEqual(ctx.exception.code, 'SECTION_SIGNATURE_PIN_MISMATCH')
+
+    def test_020_container_signature_verification_and_tamper_rejection(self):
+        legacy_path = Path(__file__).resolve().parent / 'fixtures' / 'scale-1.kdna'
+        base_specs = _unpack_zip_specs(legacy_path.read_bytes())
+
+        # 1. Valid signed 0.2.0 container verifies cleanly across all ergonomic APIs
+        signed_specs, bundle, expected_digest = _sign_zip_specs(base_specs, seed_hex=VECTOR_SEED_HEX)
+        signed_path = self._write('legacy-020-signed.kdna', _build_zip(signed_specs))
+        info = inspect_asset(signed_path)
+        self.assertEqual(info['format_version'], '0.2.0')
+        self.assertTrue(info['has_signature'])
+        self.assertEqual(info['signature_status'], 'verified_self_key')
+        self.assertTrue(info['signature_verification']['cryptographically_valid'])
+        self.assertEqual(info['signature_verification']['public_key'], VECTOR_PUB_HEX)
+        self.assertEqual(info['signature_verification']['observed_signature_content_digest'], expected_digest)
+        self.assertEqual(set(info['digests'].keys()), {'A', 'C', 'E'})
+        self.assertTrue(info['ir_digest_verified'])
+
+        pinned = inspect_asset(signed_path, expected_public_key=VECTOR_PUB_HEX)
+        self.assertEqual(pinned['signature_status'], 'verified_pinned_key')
+        self.assertEqual(read_overview(signed_path, require_signature=True)['signature_status'], 'verified_self_key')
+        self.assertEqual(read_catalog(signed_path, require_signature=True)['signature_status'], 'verified_self_key')
+        self.assertEqual(read_selection(signed_path, ['j:0'], expected_public_key=VECTOR_PUB_HEX)['signature_status'], 'verified_pinned_key')
+
+        # 2. Wrong pinned key on signed 0.2.0 container -> SECTION_SIGNATURE_PIN_MISMATCH
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(signed_path, expected_public_key=WRONG_PUB_HEX)
+        self.assertEqual(ctx.exception.code, 'SECTION_SIGNATURE_PIN_MISMATCH')
+        self.assertEqual(ctx.exception.stage, 'integrity')
+
+        # 3. Tampered signature.kdsig on 0.2.0 container -> SECTION_SIGNATURE_INVALID (never silent 'absent')
+        forged_bundle = dict(bundle)
+        sig_bytes = bytearray(bytes.fromhex(bundle['signature']))
+        sig_bytes[0] ^= 0x01
+        forged_bundle['signature'] = sig_bytes.hex()
+        forged_raw = json.dumps(forged_bundle).encode('utf-8')
+        forged_specs = [list(s) for s in base_specs if s[0] != 'signature.kdsig']
+        forged_specs.append(['signature.kdsig', 0, forged_raw, forged_raw, 0o100644])
+        forged_path = self._write('legacy-020-forged-sig.kdna', _build_zip(forged_specs))
+        for api_name, call in (
+            ('inspect_asset', lambda: inspect_asset(forged_path)),
+            ('read_overview', lambda: read_overview(forged_path)),
+            ('read_catalog', lambda: read_catalog(forged_path)),
+            ('read_selection', lambda: read_selection(forged_path, ['j:0'])),
+        ):
+            with self.subTest(api=api_name):
+                with self.assertRaises(KdnaError) as ctx:
+                    call()
+                self.assertEqual(ctx.exception.code, 'SECTION_SIGNATURE_INVALID')
+                self.assertEqual(ctx.exception.stage, 'integrity')
+
+        # 4. Tampered manifest after signing on 0.2.0 container -> SECTION_SIGNATURE_INVALID
+        tampered_specs = [list(s) for s in signed_specs]
+        k_idx = next(i for i, s in enumerate(tampered_specs) if s[0] == 'kdna.json')
+        m_obj = json.loads(tampered_specs[k_idx][3].decode('utf-8'))
+        m_obj['title'] = 'Tampered 0.2.0 Manifest'
+        raw_m = json.dumps(m_obj, separators=(',', ':')).encode('utf-8')
+        tampered_specs[k_idx][1], tampered_specs[k_idx][2], tampered_specs[k_idx][3] = 0, raw_m, raw_m
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write('legacy-020-tampered-manifest.kdna', _build_zip(tampered_specs)))
+        self.assertEqual(ctx.exception.code, 'SECTION_SIGNATURE_INVALID')
 
 
 if __name__ == '__main__':

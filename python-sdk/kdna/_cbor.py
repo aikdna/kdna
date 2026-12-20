@@ -16,7 +16,7 @@ import math
 import struct
 from .core._values import reject
 
-MAX_FRAME_BYTES = 8 * 1024 * 1024
+MAX_FRAME_BYTES = 16 * 1024 * 1024
 MAX_DEPTH = 64
 MAX_STRING_BYTES = 1024 * 1024
 MAX_COLLECTION_ITEMS = 10000

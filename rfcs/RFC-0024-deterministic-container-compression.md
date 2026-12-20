@@ -45,11 +45,15 @@ This RFC specifies a strictly backward-compatible, two-tier compression path:
    `2.50 MB -> 382 KB`), within 0.4–2.6 percentage points of whole-pack ZIP
    DEFLATE while preserving O(1) per-frame byte-range access.
 
-Across both tiers, content integrity digests (**C**, **E**, `ir_digest`, and
-per-frame `digest`) remain computed strictly over decoded uncompressed bytes so
-logical identity is invariant to encoder differences, while ZIP headers are
-canonicalized and optional deterministic encoder profiles govern bit-exact
-container-byte (**A**) reproducibility.
+Under Tier 0, content digests (**C**, **E**, `ir_digest`, and per-frame `digest`)
+remain identical to an uncompressed `STORED` build because every ZIP member is
+hashed over decoded uncompressed bytes. Under Tier 1, `ir_digest` and every
+per-frame `row.digest` remain strictly encoder-independent (computed over decoded
+uncompressed Canonical IR and CBOR frames), whereas container-level **C** and
+**E** depend on `sections/pack-N.kdnab` compressed frame bytes and `kdna.json`'s
+`stored_length_bytes`/`offset_bytes` directory entries and therefore require the
+canonical deterministic encoder profile (`kdna.compression.deflate-raw-zlib12/1`)
+for cross-runtime reproducibility alongside bit-exact **A**.
 
 **Intended audience:** protocol maintainers, `@aikdna/kdna-core` /
 `@aikdna/kdna-read` / `@aikdna/kdna-cli` / Python SDK implementers, browser
@@ -292,10 +296,11 @@ Normative per-frame rules:
 4. **Bounded single-frame decode:** A partial reader (`sectionAfterAuthorization`
    or `structureAfterAuthorization`) reads ONLY the byte span
    `[pack_data_offset + offset_bytes, stored_length_bytes]`:
-   * Checks `stored_length_bytes > 0`, `decoded_length_bytes <= LIMITS.entry`,
+   * Checks `stored_length_bytes > 0`, `decoded_length_bytes <= LIMITS.entry`
+     (`16 MiB`, `16,777,216` bytes),
      `decoded_length_bytes / stored_length_bytes <= LIMITS.ratio` (`100`), and
-     running decompressed session budget `<= LIMITS.total` (`12 MiB`) BEFORE
-     inflating.
+     running decompressed session budget `<= LIMITS.total` (`24 MiB`,
+     `25,165,824` bytes) BEFORE inflating.
    * Inflates with a hard streaming ceiling equal to `decoded_length_bytes`
      (never waiting until EOF to check length).
    * Rejects trailing garbage bytes or incomplete DEFLATE streams (`!ended`).
@@ -306,8 +311,11 @@ Normative per-frame rules:
 6. **Whole-asset aggregate budget:** In whole-asset validation, the sum of
    `decoded_length_bytes` across all section frames PLUS the decoded byte
    lengths of all non-section ZIP members MUST NOT exceed `LIMITS.total`
-   (`12 MiB`, `12,582,912` bytes), and each individual member's decoded size
-   MUST NOT exceed `LIMITS.entry` (`8 MiB`, `8,388,608` bytes).
+   (`24 MiB`, `25,165,824` bytes), and each individual section frame or
+   non-envelope member's decoded size MUST NOT exceed `LIMITS.entry`
+   (`16 MiB`, `16,777,216` bytes; encrypted `payload.kdnab` AEAD envelopes are
+   bounded by `24 MiB` to accommodate Base64 expansion of up to `16 MiB`
+   logical payloads).
 
 ### 3.4 Canonical ZIP framing & cross-runtime determinism
 
@@ -353,26 +361,22 @@ compressed byte sequences that inflate to identical uncompressed bytes.
 
 Accordingly, this RFC establishes a strict three-part determinism contract:
 
-1. **Content identity is encoder-independent (MUST):**
-   * Digest **C** (`kdna.digest-basis.content-tree/0.2.0`),
-   * Digest **E** (`kdna.digest-basis.runtime-entry-set/0.3.0-candidate` and any
-     `0.7.0` successor),
-   * `ir_digest` (`CanonicalIR:SHA-256(RFC8785)`), and
-   * Per-frame `row.digest`
-   MUST all be computed over **uncompressed decoded bytes**. Two builds from the
-   same canonical authored source MUST yield identical **C**, **E** (for the
-   same uncompressed entry representation), `ir_digest`, and frame digests on
-   every OS and runtime, regardless of which RFC 1951 encoder compressed the
-   transport bytes.
-   *(Note: Under Tier 1, because `kdna.json` embeds frame `stored_length_bytes`
-   and `offset_bytes`, if two independent DEFLATE encoders produce different
-   compressed frame sizes, `kdna.json`'s table numbers—and therefore **C** and
-   **E** for the physical container—would differ unless either (a) a pinned
-   deterministic encoder profile is used, or (b) `C` excludes physical frame
-   offsets/lengths. This RFC records that coupling explicitly: under Tier 1,
-   reproducible `C`, `E`, and `A` across runtimes require the canonical
-   deterministic encoder profile below, whereas `ir_digest` and every per-frame
-   `row.digest` remain unconditionally encoder-independent!)*
+1. **Logical vs physical digest invariance (MUST):**
+   * `ir_digest` (`CanonicalIR:SHA-256(RFC8785)`) and per-frame `row.digest`
+     MUST always be computed strictly over **uncompressed decoded bytes** so
+     logical identity is unconditionally invariant across RFC 1951 encoders on
+     both Tier 0 and Tier 1.
+   * Digest **C** (`kdna.digest-basis.content-tree/0.2.0`) and Digest **E**
+     (`kdna.digest-basis.runtime-entry-set/0.3.0-candidate`) are computed over
+     decoded ZIP member bytes. Under **Tier 0**, `sections/pack-N.kdnab` stays
+     uncompressed and `kdna.json` inflates to identical JSON, so **C** and **E**
+     are identical to an all-`STORED` build regardless of RFC 1951 encoder.
+     Under **Tier 1**, `sections/pack-N.kdnab` holds compressed per-frame spans
+     and `kdna.json` embeds each frame's `stored_length_bytes` and
+     `offset_bytes`, so **C** and **E** bind the physical Tier-1 layout and
+     require the canonical deterministic encoder profile below for cross-OS
+     reproducibility alongside **A**; `ir_digest` and every per-frame
+     `row.digest` remain unconditionally encoder-independent.
 2. **Canonical deterministic encoder profile (SHOULD for reproducible builds):**
    Producers targeting cross-OS bit-exact container reproducibility (identical
    Digest **A**, **C**, and **E**) SHOULD implement the named profile
@@ -454,8 +458,8 @@ The following conformance test vectors (`V-CMP-01`–`V-CMP-17`, executable via
 | `V-CMP-10` | Negative | Unsupported ZIP compression method (e.g. `method=93` or `method=12`) | Reject fail-closed (`READ_CORE_CAPABILITY_UNAVAILABLE`) |
 | `V-CMP-11` | Negative | Tier 1 unknown frame `compression` value (e.g. `"zstd"`, `"gzip"`) | Reject fail-closed (manifest/table schema or unsupported codec error) |
 | `V-CMP-12` | Negative | Zip-bomb ZIP member or single Tier 1 frame with `decoded_bytes / compressed_bytes > 100` | Reject fail-closed (`READ_CORE_INVALID`) before inflating |
-| `V-CMP-13` | Negative | Inflate bomb: forged small `decoded_length_bytes` whose DEFLATE stream expands beyond declared length or `LIMITS.entry` (8 MiB) | Streaming inflate aborts immediately without OOM; reject fail-closed (`READ_CORE_INVALID`) |
-| `V-CMP-14` | Negative | Aggregate decompressed bomb: multiple legal frames (`<= 100:1`, `<= 8 MiB` each) whose total decoded size exceeds `LIMITS.total` (12 MiB) | Reject fail-closed (`READ_CORE_INVALID`) |
+| `V-CMP-13` | Negative | Inflate bomb: forged small `decoded_length_bytes` whose DEFLATE stream expands beyond declared length or `LIMITS.entry` (16 MiB) | Streaming inflate aborts immediately without OOM; reject fail-closed (`READ_CORE_INVALID`) |
+| `V-CMP-14` | Negative | Aggregate decompressed bomb: multiple legal frames (`<= 100:1`, `<= 16 MiB` each) whose total decoded size exceeds `LIMITS.total` (24 MiB) | Reject fail-closed (`READ_CORE_INVALID`) |
 | `V-CMP-15` | Negative | Truncated DEFLATE stream, missing final block marker, or trailing garbage after end-of-block | Reject fail-closed (`READ_CORE_INVALID`) |
 | `V-CMP-16` | Negative | Post-inflate byte length mismatch or `sha256(decoded) !== row.digest` | Reject fail-closed before CBOR decode |
 | `V-CMP-17` | Negative | Tier 1 asset opened by an older loader below `compatibility.min_loader_version` | Reject fail-closed with `LOADER_VERSION_UNSUPPORTED` (Read: `READ_UNSUPPORTED_VERSION`) before schema validation |
@@ -465,9 +469,10 @@ The following conformance test vectors (`V-CMP-01`–`V-CMP-17`, executable via
 ## 6. Security considerations
 
 1. **Zip-bomb and memory-exhaustion defense:**
-   * All existing Container `0.6.0` ceilings remain mandatory hard limits:
-     `LIMITS.container = 25 MiB`, `LIMITS.entries = 128`,
-     `LIMITS.entry = 8 MiB`, `LIMITS.total = 12 MiB`, and `LIMITS.ratio = 100`.
+   * Unified Container `0.6.0` hard ceilings remain mandatory across JS Core
+     and Python SDK: `LIMITS.container = 25 MiB`, `LIMITS.entries = 128`,
+     `LIMITS.entry = 16 MiB` (`24 MiB` for protected `payload.kdnab`),
+     `LIMITS.total = 24 MiB`, and `LIMITS.ratio = 100`.
    * Implementations MUST enforce `maxOutputLength` during streaming inflation
      (as `zlib.inflateRawSync(..., { maxOutputLength })` and
      `browser-native/portable-inflate.js` already do for ZIP entries) and MUST

@@ -1,7 +1,7 @@
 'use strict';
 const fail = (code, stage) => require('./protection-declaration.js').fail(code, stage);
 const { utf8, equal, concat } = require('./browser-native/bytes.js');
-const LIMIT = 8 * 1024 * 1024;
+const LIMIT = 24 * 1024 * 1024;
 function invalid() { fail('ENVELOPE_INVALID','envelope'); }
 function head(major, n) {
   if (!Number.isSafeInteger(n) || n < 0) invalid();

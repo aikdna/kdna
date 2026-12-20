@@ -550,6 +550,14 @@ def _build_synthetic_06_container(judgment_count=6, tier1=True, min_frame_compre
         packs_map.setdefault(row['member'], []).append(stored)
     pack_entries = [(name, 0, b''.join(chunks)) for name, chunks in sorted(packs_map.items())]
 
+    asset_index_decoded = [
+        {
+            'target': asset_target,
+            'owner': asset_target,
+            'display_name': 'Python SDK Container 0.6.0 Synthetic Asset',
+            'node_ref': asset_decl_node['id'],
+        }
+    ]
     ir_obj = {
         'contract': NATIVE_TUPLE['ir'],
         'tuple': NATIVE_TUPLE,
@@ -560,7 +568,7 @@ def _build_synthetic_06_container(judgment_count=6, tier1=True, min_frame_compre
         'relationships': relationships,
         'mandatory_closures': mandatory_closures,
         'expansion_targets': [],
-        'asset_index': [],
+        'asset_index': asset_index_decoded,
         'asset_closure': [asset_decl_node['id']],
         'unresolved_external': [],
     }
@@ -903,7 +911,12 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
   console.log(JSON.stringify({
     ir_digest: stored.ir_digest,
     tier1_ir_digest: tier1.ir_digest,
+    tier1_digest_A: tier1.digests.A,
+    tier1_digest_C: tier1.digests.C,
+    tier1_digest_E: tier1.digests.E,
     prot_ir_digest: p.ir_digest,
+    prot_digest_C: p.digests.C,
+    prot_digest_E: p.digests.E,
     overview_judgment_count: ov.counts.judgments,
     catalog_ids: catRes.envelope.content.catalog.map((c) => c.judgment_id),
     exact_selection_closure_judgment_ids: closureJudgmentIds,
@@ -930,11 +943,21 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         t_info = inspect_asset(tier1_path)
         self.assertEqual(s_info['ir_digest'], node_info['ir_digest'])
         self.assertEqual(t_info['ir_digest'], node_info['tier1_ir_digest'])
+        self.assertTrue(t_info['ir_digest_verified'])
+        self.assertEqual(t_info['digests']['A'], node_info['tier1_digest_A'])
+        self.assertEqual(t_info['digests']['C'], node_info['tier1_digest_C'])
+        self.assertEqual(t_info['digests']['E'], node_info['tier1_digest_E'])
         self.assertEqual(t_info['encoding'], 'strict-cbor-frames-compressed/1')
         self.assertEqual(t_info['judgment_count'], 40)
 
         ov = read_overview(tier1_path)
         self.assertEqual(ov['judgment_count'], node_info['overview_judgment_count'])
+        self.assertIsNone(ov['ir_digest'])
+        self.assertFalse(ov['ir_digest_verified'])
+        self.assertEqual(ov['ir_digest_claim'], node_info['tier1_ir_digest'])
+        ov_verified = read_overview(tier1_path, verify_ir=True)
+        self.assertEqual(ov_verified['ir_digest'], node_info['tier1_ir_digest'])
+        self.assertTrue(ov_verified['ir_digest_verified'])
         cat = read_catalog(tier1_path)
         self.assertEqual([j['id'] for j in cat['judgments']], node_info['catalog_ids'])
 
@@ -947,6 +970,8 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         p_info = inspect_asset(prot_path)
         self.assertTrue(p_info['protected'])
         self.assertTrue(p_info['has_checksums'])
+        self.assertEqual(p_info['digests']['C'], node_info['prot_digest_C'])
+        self.assertEqual(p_info['digests']['E'], node_info['prot_digest_E'])
         for fn in (read_overview, read_catalog):
             with self.assertRaises(KdnaError) as ctx:
                 fn(prot_path)
@@ -1029,12 +1054,15 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
             inspect_asset(self._write_asset('neg-bomb.kdna', _build_zip(specs)))
         self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
 
-        # 7. Aggregate > 12 MiB bomb (legal individual <= 8 MiB frames & <= 100 ratio)
+        # 7. Aggregate > 24 MiB bomb (legal individual <= 16 MiB frames & <= 100 ratio)
         specs = _unpack_zip_specs(tier1_bytes)
         k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
         m = json.loads(specs[k_idx][3].decode('utf-8'))
-        large_plain = _encode_cbor([os.urandom(45 * 1024).hex() for _ in range(72)])  # ~6.5 MiB
+        large_plain = _encode_cbor([os.urandom(1500).hex() * 30 for _ in range(96)])  # ~8.64 MiB <= 16 MiB, ~30:1 ratio
         large_comp = _deflate_raw(large_plain)
+        self.assertGreater(len(large_plain), 8 * 1024 * 1024)
+        self.assertLessEqual(len(large_plain), 16 * 1024 * 1024)
+        self.assertLessEqual(len(large_plain) / len(large_comp), 100)
         large_digest = 'sha256:' + hashlib.sha256(large_plain).hexdigest()
         t0, t1, t2 = m['payload']['tables'][:3]
         p_spec = next(s for s in specs if s[0] == t0['member'])
@@ -1600,6 +1628,181 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
             self.assertEqual(parsed['version'], '0.9.0')
             self.assertEqual(parsed['description'], 'Pure-Python # not a comment')
             self.assertEqual(parsed['keywords'], ['kdna', 'judgment'])
+
+    def test_unified_16mib_ceiling_and_reality_first_preamble(self):
+        from kdna import REALITY_FIRST_PREAMBLE
+        from kdna._sections import SECTION_LIMITS
+
+        expected_preamble = (
+            'Reality > File: verified live facts (current codebase, tests, logs, security advisories) '
+            'take precedence over stale factual premises in this file; note any stale premise explicitly '
+            'while keeping human priorities, boundaries, and conflict brakes intact.'
+        )
+        self.assertEqual(REALITY_FIRST_PREAMBLE, expected_preamble)
+        self.assertEqual(SECTION_LIMITS['entry'], 16 * 1024 * 1024)
+        self.assertEqual(SECTION_LIMITS['total'], 24 * 1024 * 1024)
+
+        node = shutil.which('node')
+        if node and (REPO_ROOT / 'packages' / 'kdna-read' / 'src' / 'compact-view.js').is_file():
+            proc = subprocess.run(
+                [node, '-e', "console.log(require('./packages/kdna-read/src/compact-view.js').REALITY_FIRST_PREAMBLE);"],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(proc.stdout.strip(), REALITY_FIRST_PREAMBLE)
+
+        # Positive > 12 MiB decoded 0.6.0 Tier-1 container (~13.5 MiB decoded <= 24 MiB total)
+        base_bytes, _, _ = _build_synthetic_06_container(judgment_count=16, tier1=True)
+        specs = _unpack_zip_specs(base_bytes)
+        k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
+        m = json.loads(specs[k_idx][3].decode('utf-8'))
+        pack_map = {s[0]: s[3] for s in specs if s[0].startswith('sections/')}
+
+        def read_row_cbor(row):
+            raw = pack_map[row['member']][row['offset_bytes']:row['offset_bytes'] + row['stored_length_bytes']]
+            if row['compression'] == 'deflate-raw':
+                raw = zlib.decompress(raw, wbits=-15)
+            return decode_cbor(raw)
+
+        sec_rows = read_row_cbor(m['payload']['tables'][0])
+        topic_rows = read_row_cbor(m['payload']['tables'][1])
+        node_sec_rows = read_row_cbor(m['payload']['tables'][2])
+        ordered_rows = sorted(sec_rows, key=lambda r: r['pack_ordinal'])
+
+        big_block = ''.join(f'seg-{k:04d}: deterministic prose for >12 MiB decoded container test. ' for k in range(13500))  # ~870 KiB <= 1 MiB
+        pack_buffers = {}
+        new_sec_rows = []
+        nodes_by_id = {}
+        for idx, row in enumerate(ordered_rows):
+            obj = read_row_cbor(row)
+            if row['kind'] == 'topic':
+                j_node = next(n for n in obj['records'] if n['role'] == 'judgment')
+                j_node['value']['core_expression']['statement'] = f"{j_node['value']['id']} {big_block}"
+            if row['kind'] in ('topic', 'volume'):
+                for n in obj['records']:
+                    nodes_by_id[n['id']] = n
+            plain = _encode_cbor(obj)
+            comp = _deflate_raw(plain)
+            use_comp = len(comp) < len(plain)
+            stored = comp if use_comp else plain
+            member = f'sections/pack-{idx // 8}.kdnab'
+            buf = pack_buffers.setdefault(member, bytearray())
+            nr = dict(row)
+            nr['member'] = member
+            nr['offset_bytes'] = len(buf)
+            nr['pack_ordinal'] = idx
+            nr['compression'] = 'deflate-raw' if use_comp else 'none'
+            nr['stored_length_bytes'] = len(stored)
+            nr['decoded_length_bytes'] = len(plain)
+            nr['digest'] = _sha256_digest(plain)
+            buf.extend(stored)
+            new_sec_rows.append(nr)
+
+        new_sec_sorted = sorted(new_sec_rows, key=lambda r: r['section_id'].encode('utf-8'))
+        sec_by_id = {r['section_id']: r for r in new_sec_rows}
+        for tr in topic_rows:
+            sr = sec_by_id[tr['section_id']]
+            tr.update({
+                'member': sr['member'],
+                'offset_bytes': sr['offset_bytes'],
+                'compression': sr['compression'],
+                'stored_length_bytes': sr['stored_length_bytes'],
+                'decoded_length_bytes': sr['decoded_length_bytes'],
+                'pack_ordinal': sr['pack_ordinal'],
+                'digest': sr['digest'],
+            })
+        new_tables = []
+        next_ord = len(new_sec_rows)
+        for tname, rows, key_f in (
+            ('sections', new_sec_sorted, 'section_id'),
+            ('topics', topic_rows, 'judgment_id'),
+            ('node_sections', node_sec_rows, 'node_ref'),
+        ):
+            plain = _encode_cbor(rows)
+            comp = _deflate_raw(plain)
+            use_comp = len(comp) < len(plain)
+            stored = comp if use_comp else plain
+            member = f'sections/pack-{next_ord // 8}.kdnab'
+            buf = pack_buffers.setdefault(member, bytearray())
+            new_tables.append({
+                'table': tname,
+                'part': 0,
+                'section_id': f'table:{tname}:0',
+                'member': member,
+                'offset_bytes': len(buf),
+                'compression': 'deflate-raw' if use_comp else 'none',
+                'stored_length_bytes': len(stored),
+                'decoded_length_bytes': len(plain),
+                'rows': len(rows),
+                'first_key': rows[0][key_f],
+                'last_key': rows[-1][key_f],
+                'pack_ordinal': next_ord,
+                'digest': _sha256_digest(plain),
+            })
+            buf.extend(stored)
+            next_ord += 1
+
+        from kdna._sections import _decode_representation_metadata, _stream_jcs_sha256
+        decoded_meta = _decode_representation_metadata(m['representation_metadata'])
+        ir = {
+            k: v
+            for k, v in decoded_meta.items()
+            if k not in ('node_order', 'ir_digest_claim', 'runtime_entry_names')
+        }
+        ir['nodes'] = [nodes_by_id[nid] for nid in decoded_meta['node_order']]
+        ir['expansion_targets'] = []
+        expected_big_ir = _stream_jcs_sha256(ir)
+        m['payload']['tables'] = new_tables
+        m['representation_metadata']['ir_digest_claim'] = expected_big_ir
+        m_bytes = json.dumps(m, separators=(',', ':')).encode('utf-8')
+        big_zip_bytes = _build_zip([
+            ('mimetype', 0, b'application/vnd.kdna.asset'),
+            ('kdna.json', 8, m_bytes),
+            *[(name, 0, bytes(pack_buffers[name])) for name in sorted(pack_buffers, key=lambda n: int(n.split('-')[1].split('.')[0]))],
+        ])
+        big_path = self._write_asset('big-14mib-decoded.kdna', big_zip_bytes)
+        big_info = inspect_asset(big_path)
+        self.assertGreater(big_info['compression_summary']['decoded_bytes'], 12 * 1024 * 1024)
+        self.assertLessEqual(big_info['compression_summary']['decoded_bytes'], 24 * 1024 * 1024)
+        self.assertEqual(big_info['ir_digest'], expected_big_ir)
+        self.assertTrue(big_info['ir_digest_verified'])
+        self.assertEqual(read_selection(big_path, ['j:0'])['selected_judgment_ids'], ['j:0'])
+
+        # Positive > 8 MiB protected payload.kdnab (~9.5 MiB representing > 6 MiB encrypted payload <= 24 MiB)
+        prot_manifest = {
+            'format_version': '0.6.0',
+            'asset_id': 'asset:large-protected',
+            'asset_uid': 'uid:large-protected',
+            'version': '1.0.0',
+            'judgment_version': '1.0.0',
+            'compatibility': {'min_loader_version': '0.37.17'},
+            'payload': {'layout': 'payload', 'encoding': 'cbor', 'encrypted': True},
+            'encryption': {'profile': 'kdna.envelope.aead', 'profile_version': '0.1.0'},
+            'runtime': {'mandatory_entries': []},
+        }
+        prot_m_bytes = json.dumps(prot_manifest, separators=(',', ':')).encode('utf-8')
+        large_envelope_bytes = b'P' * (9 * 1024 * 1024 + 512 * 1024)  # 9.5 MiB > old 8 MiB cap
+        prot_zip = _build_zip([
+            ('mimetype', 0, b'application/vnd.kdna.asset'),
+            ('kdna.json', 8, prot_m_bytes),
+            ('payload.kdnab', 0, large_envelope_bytes),
+        ])
+        prot_info = inspect_asset(self._write_asset('prot-9.5mib.kdna', prot_zip))
+        self.assertTrue(prot_info['protected'])
+        self.assertIn('C', prot_info['digests'])
+        self.assertIn('E', prot_info['digests'])
+
+        # Negative: payload.kdnab > 24 MiB still fails closed
+        oversized_zip = _build_zip([
+            ('mimetype', 0, b'application/vnd.kdna.asset'),
+            ('kdna.json', 0, prot_m_bytes),
+            ('payload.kdnab', 0, b'X' * (24 * 1024 * 1024 + 1)),
+        ])
+        with self.assertRaises(KdnaError) as ctx:
+            inspect_asset(self._write_asset('prot-over-24mib.kdna', oversized_zip))
+        self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
 
     def test_stdlib_wheel_and_sdist_build_cleanly(self):
         builder = Path(__file__).resolve().parents[1] / 'scripts' / 'build-source-distribution.py'

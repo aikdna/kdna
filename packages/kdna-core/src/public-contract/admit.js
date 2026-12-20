@@ -2,6 +2,15 @@
 
 const { parseJson, reject, freeze } = require('./strict-input.js');
 const { parseContainer } = require('./container.js');
+const { resource_limits: BASE_RESOURCE_LIMITS } = require('./generated-contract.json');
+const BASE_05_LIMITS = Object.freeze({
+  container: BASE_RESOURCE_LIMITS.container_bytes,
+  entries: BASE_RESOURCE_LIMITS.entries,
+  entry: BASE_RESOURCE_LIMITS.entry_bytes,
+  payloadEntry: BASE_RESOURCE_LIMITS.entry_bytes,
+  total: BASE_RESOURCE_LIMITS.total_uncompressed_bytes,
+  ratio: BASE_RESOURCE_LIMITS.compression_ratio,
+});
 const { digest, contentTreePreimage, runtimeEntryPreimage } = require('./digests.js');
 const { validate } = require('./validate.js');
 const { decodeValidatedPayload, assertContentBindings, finishAdmission } = require('./semantic-admission.js');
@@ -23,7 +32,7 @@ function admit(input, inflate) {
   try {
     if (!(input instanceof Uint8Array)) return rejected('READ_INPUT_INVALID');
     const bytes = new Uint8Array(input);
-    const entries = parseContainer(bytes, inflate);
+    const entries = parseContainer(bytes, inflate, undefined, BASE_05_LIMITS);
     const manifest = validate('Manifest', parseJson(entries['kdna.json']));
     // Keep the established protection-marker precedence on the ordinary surface.
     if (manifest.payload.encrypted || manifest.encryption || entries['signature.kdsig'] || entries['checksums.json']) return rejected('READ_CORE_CAPABILITY_UNAVAILABLE');

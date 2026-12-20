@@ -1,7 +1,7 @@
 {
   "format": "kdna.native-output-recipe/1",
   "source": "specs/public-semantic-source.json",
-  "input_sha256": "5f025e227fa4757dfd52ad622401de04fd4082537b3cf218970e2cfb197213b5",
+  "input_sha256": "0f7a219ccd9b6923affa850c68826e7d531938d0545c2cd654de2889188d63ff",
   "base_type_order": [
     "StaticPolicyCandidate",
     "StaticPolicyEntry",

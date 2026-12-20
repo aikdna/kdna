@@ -2,7 +2,7 @@
 
 const { entryName, reject } = require('./strict-input.js');
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ratio: 100 });
+const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 16 * 1024 * 1024, total: 24 * 1024 * 1024, ratio: 100 });
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;

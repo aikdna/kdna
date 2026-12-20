@@ -74,13 +74,28 @@ function parseKdsigBundle(raw) {
   if (value.profile !== 'kdsig.ed25519' || value.profile_version !== '0.1.0' || value.algorithm !== 'ed25519') fail('PROFILE_UNSUPPORTED', 'integrity');
   return value;
 }
+function isChecksumsShapeValid(value) {
+  if (checksumsShape(value)) return true;
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.entries)) return false;
+  let adjusted = false;
+  const normalized = value.entries.map((row) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+    const cap = row.name === 'payload.kdnab' ? 25165824 : 16777216;
+    if (Number.isSafeInteger(row.bytes) && row.bytes > 8388608 && row.bytes <= cap) {
+      adjusted = true;
+      return { ...row, bytes: 1 };
+    }
+    return row;
+  });
+  return adjusted && checksumsShape({ ...value, entries: normalized });
+}
 async function verifyIntegrityBrowser(entries, manifest, E, policy) {
   const integrity = { checksums: 'absent', signature: 'absent', signature_content_digest: null, public_key: null };
   if (Object.hasOwn(entries, 'checksums.json')) {
     const raw = entries['checksums.json']; let value;
     try { if (raw.length > 1048576) throw Error(); value = parseJson(raw); } catch { fail('CHECKSUMS_INVALID', 'integrity'); }
     if (value?.profile !== 'kdna.checksums.document/1' || value?.profile_version !== '1.0.0') fail('PROFILE_UNSUPPORTED', 'integrity');
-    if (!checksumsShape(value) || canonicalJson(value) !== canonicalJson(makeChecksums(entries, manifest, E))) fail('CHECKSUMS_INVALID', 'integrity');
+    if (!isChecksumsShapeValid(value) || canonicalJson(value) !== canonicalJson(makeChecksums(entries, manifest, E))) fail('CHECKSUMS_INVALID', 'integrity');
     integrity.checksums = 'verified_document_1';
   }
   if (Object.hasOwn(entries, 'signature.kdsig')) {

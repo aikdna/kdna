@@ -83,7 +83,7 @@ function copyBytes(value) {
   if (native.isSharedArrayBuffer(buffer)) fail('SOURCE_INPUT_INVALID', 'input');
   // An actual detached buffer must fail even when its reported length is zero.
   try { new Uint8Array(buffer, 0, 0); } catch { fail('SOURCE_INPUT_INVALID', 'input'); }
-  if (length > 8388608) C.need(false, 'READ_CORE_INVALID');
+  if (length > 16777216) C.need(false, 'READ_CORE_INVALID');
   const keys = Reflect.ownKeys(value);
   if (keys.length !== length || keys.some((key, i) => key !== String(i))) fail('SOURCE_INPUT_INVALID', 'input');
   const bytes = Buffer.alloc(length);
@@ -116,7 +116,7 @@ function ownInput(value) {
     if (!row.name.startsWith('attachments/')) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'input');
     const bytes = copyBytes(row.bytes);
     total += bytes.length;
-    if (!Number.isSafeInteger(total) || total > 12582912) C.need(false, 'READ_CORE_INVALID');
+    if (!Number.isSafeInteger(total) || total > 25165824) C.need(false, 'READ_CORE_INVALID');
     members.push({name: row.name, type: 'file', mode: row.mode, bytes});
   }
   const input = {

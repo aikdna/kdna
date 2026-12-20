@@ -97,7 +97,8 @@ async function openProtectedPayloadCapture(input) {
             names.add(name);
             need(['mimetype', 'kdna.json', 'payload.kdnab', 'checksums.json', 'signature.kdsig'].includes(name) || name.startsWith('attachments/'));
             need(!name.startsWith('sections/') || method === 0);
-            need(size <= LIMITS.entry && !(compressed === 0 && size !== 0) && (!compressed || size / compressed <= LIMITS.ratio) && (total += size) <= LIMITS.total);
+            const entryLimit = name === 'payload.kdnab' ? LIMITS.total : LIMITS.entry;
+            need(size <= entryLimit && !(compressed === 0 && size !== 0) && (!compressed || size / compressed <= LIMITS.ratio) && (total += size) <= LIMITS.total);
             need(local + 30 <= cdStart);
             const header = await range(local, 30, 'zip_local_header');
             need(header.readUInt32LE(0) === 0x04034b50 && header.readUInt16LE(6) === flags && header.readUInt16LE(8) === method && header.readUInt32LE(14) === crc && header.readUInt32LE(18) === compressed && header.readUInt32LE(22) === size && header.readUInt16LE(26) === nl);

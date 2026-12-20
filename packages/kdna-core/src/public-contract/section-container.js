@@ -3,7 +3,7 @@
 const { crc32: nativeCrc32, inflateRawSync } = require('node:zlib');
 const { entryName, reject } = require('./strict-input.js');
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ratio: 100 });
+const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 16 * 1024 * 1024, total: 24 * 1024 * 1024, ratio: 100 });
 function inflateRawStrict(bytes, maxOutputLength) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0 || !Number.isSafeInteger(maxOutputLength) || maxOutputLength < 0) {
     reject('READ_CORE_INVALID');

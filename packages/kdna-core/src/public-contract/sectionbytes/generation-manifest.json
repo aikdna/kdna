@@ -3,14 +3,14 @@
   "candidate_only": true,
   "source": {
     "path": "specs/public-semantic-source.json",
-    "bytes": 1565064,
-    "sha256": "5f025e227fa4757dfd52ad622401de04fd4082537b3cf218970e2cfb197213b5"
+    "bytes": 1565077,
+    "sha256": "0f7a219ccd9b6923affa850c68826e7d531938d0545c2cd654de2889188d63ff"
   },
   "producer": {
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "92c45a0773bd36aa03d2a31faba25a095414c0846c5d48f67b4a6ffb9d4a55a0"
+      "sha256": "e2e9db79dcbb52c639702a649d32eebcceaedf4b00451866f4c6cda8e84d8ef0"
     },
     "scripts": [
       {
@@ -93,8 +93,8 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/sectionbytes/schemas/NativeSectionByteAuthorityContext06.json",
-      "bytes": 13661,
-      "sha256": "6ce75602cf0710882894d893060d8a67166f77a0861b8bf63d4a5d8d16eef926"
+      "bytes": 13662,
+      "sha256": "64648fbd38099db537bd7ced525c95c6623fdf5a0651211335f6e6385fceebaf"
     },
     {
       "path": "packages/kdna-core/src/public-contract/sectionbytes/schemas/NativeSectionByteReadAuthority06.json",
@@ -129,7 +129,7 @@
     {
       "path": "packages/kdna-core/src/public-contract/sectionbytes/contract.json",
       "bytes": 14738,
-      "sha256": "90b4da7184a101c66e0d6f0ed636c73fab50f74a76f3b242b129d76005b0dd4c"
+      "sha256": "f892ccbb9bdf02cd9029486997609bdef3bf45df90926614944d547b70b7e826"
     },
     {
       "path": "packages/kdna-core/src/public-contract/sectionbytes/api.d.ts",

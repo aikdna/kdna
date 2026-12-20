@@ -2,14 +2,14 @@
 
 const { entryName, reject } = require('./strict-input.js');
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ratio: 100 });
+const LIMITS = Object.freeze({ container: 25 * 1024 * 1024, entries: 128, entry: 16 * 1024 * 1024, total: 24 * 1024 * 1024, ratio: 100 });
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;
 });
 function crc32(bytes) { let n = 0xffffffff; for (const b of bytes) n = CRC_TABLE[(n ^ b) & 255] ^ (n >>> 8); return (n ^ 0xffffffff) >>> 0; }
-function parseContainer(bytes, inflate, metadata) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 22 || bytes.length > LIMITS.container) reject('READ_CORE_INVALID');
+function parseContainer(bytes, inflate, metadata, limits = LIMITS) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 22 || bytes.length > limits.container) reject('READ_CORE_INVALID');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const need = (at, count) => { if (!Number.isSafeInteger(at) || at < 0 || at + count > bytes.length) reject('READ_CORE_INVALID'); };
   const u16 = at => { need(at, 2); return view.getUint16(at, true); };
@@ -20,7 +20,7 @@ function parseContainer(bytes, inflate, metadata) {
   }
   if (end < 0 || u16(end + 4) || u16(end + 6) || u16(end + 8) !== u16(end + 10)) reject('READ_CORE_INVALID');
   const count = u16(end + 10), centralSize = u32(end + 12), centralStart = u32(end + 16);
-  if (!count || count > LIMITS.entries || centralStart + centralSize !== end) reject('READ_CORE_INVALID');
+  if (!count || count > limits.entries || centralStart + centralSize !== end) reject('READ_CORE_INVALID');
   const entries = Object.create(null), ranges = []; let offset = centralStart, total = 0;
   for (let i = 0; i < count; i++) {
     need(offset, 46); if (u32(offset) !== 0x02014b50) reject('READ_CORE_INVALID');
@@ -32,7 +32,9 @@ function parseContainer(bytes, inflate, metadata) {
     const type = mode & 0o170000;
     if (type && type !== 0o100000) reject('READ_CORE_INVALID');
     if (!['mimetype', 'kdna.json', 'payload.kdnab', 'checksums.json', 'signature.kdsig'].includes(name) && !name.startsWith('attachments/')) reject('READ_CORE_INVALID');
-    if (size > LIMITS.entry || (compressed === 0 && size !== 0) || (compressed && size / compressed > LIMITS.ratio) || (total += size) > LIMITS.total) reject('READ_CORE_INVALID');
+    const payloadLimit = limits.payloadEntry ?? limits.total;
+    const entryLimit = name === 'payload.kdnab' ? payloadLimit : limits.entry;
+    if (size > entryLimit || (compressed === 0 && size !== 0) || (compressed && size / compressed > limits.ratio) || (total += size) > limits.total) reject('READ_CORE_INVALID');
     need(local, 30); if (u32(local) !== 0x04034b50 || u16(local + 6) !== flags || u16(local + 8) !== method || u32(local + 14) !== crc || u32(local + 18) !== compressed || u32(local + 22) !== size || u16(local + 26) !== length) reject('READ_CORE_INVALID');
     const start = local + 30 + length + u16(local + 28); need(local + 30, length); need(start, compressed);
     if (start + compressed > centralStart || ranges.some(([a, b]) => local < b && start + compressed > a)) reject('READ_CORE_INVALID');
@@ -40,7 +42,7 @@ function parseContainer(bytes, inflate, metadata) {
     if (nameBytes.some((b, j) => bytes[local + 30 + j] !== b)) reject('READ_CORE_INVALID');
     const encoded = bytes.subarray(start, start + compressed); let decoded;
     if (method === 0) decoded = new Uint8Array(encoded);
-    else if (method === 8 && typeof inflate === 'function') decoded = new Uint8Array(inflate(encoded, LIMITS.entry));
+    else if (method === 8 && typeof inflate === 'function') decoded = new Uint8Array(inflate(encoded, entryLimit));
     else reject('READ_CORE_CAPABILITY_UNAVAILABLE');
     if (decoded.length !== size || crc32(decoded) !== crc) reject('READ_CORE_INVALID');
     if (i === 0 && (name !== 'mimetype' || local !== 0 || method !== 0)) reject('READ_CORE_INVALID');

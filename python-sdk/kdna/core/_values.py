@@ -101,7 +101,7 @@ def _parse_json_object_pairs(pairs):
 
 def parse_json(value):
     if type(value) in (bytes, bytearray):
-        if len(value) > 8 * 1024 * 1024:
+        if len(value) > 16 * 1024 * 1024:
             reject('READ_INPUT_INVALID')
         try:
             text = value.decode('utf-8-sig')
@@ -113,7 +113,7 @@ def parse_json(value):
             text_utf8_len = len(value.encode('utf-8'))
         except UnicodeEncodeError:
             reject('READ_INPUT_INVALID')
-        if text_utf8_len > 8 * 1024 * 1024:
+        if text_utf8_len > 16 * 1024 * 1024:
             reject('READ_INPUT_INVALID')
         text = value
     else:

@@ -3,14 +3,14 @@
   "candidate_only": true,
   "source": {
     "path": "specs/public-semantic-source.json",
-    "bytes": 1565064,
-    "sha256": "5f025e227fa4757dfd52ad622401de04fd4082537b3cf218970e2cfb197213b5"
+    "bytes": 1565077,
+    "sha256": "0f7a219ccd9b6923affa850c68826e7d531938d0545c2cd654de2889188d63ff"
   },
   "producer": {
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "92c45a0773bd36aa03d2a31faba25a095414c0846c5d48f67b4a6ffb9d4a55a0"
+      "sha256": "e2e9db79dcbb52c639702a649d32eebcceaedf4b00451866f4c6cda8e84d8ef0"
     },
     "scripts": [
       {
@@ -457,8 +457,8 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedCall06_read_envelope.schema.json",
-      "bytes": 244982,
-      "sha256": "2111d686bee595751063de5c2c1ede302ab42054f7e00dd20ece79c6410c5df8"
+      "bytes": 244985,
+      "sha256": "1bd15538610761b9f712a788eb6e0a392ae1c8c5a6351cbfc1865d7e597b11aa"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedContent06_catalog.schema.json",
@@ -482,23 +482,23 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedEnvelope06_catalog.schema.json",
-      "bytes": 56733,
-      "sha256": "e66ffe2e9f67c782489118c94345a4ac602adde0e9702a930f55f5ff6eed380c"
+      "bytes": 56736,
+      "sha256": "2423897d2984abbf042c68a61716aff5981243b99eb9330abdadd3a2ac6069cf"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedEnvelope06_exact_selection.schema.json",
-      "bytes": 221619,
-      "sha256": "0830d9342a67fe999dd537ca8d3b5c81de3961b1b4b9e03bbb68dbdcb42987d1"
+      "bytes": 221622,
+      "sha256": "6ea0885240cea95ddb62abc9f66affd32b2bd7446ec8e8f21bbc48f6b7c0e451"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedEnvelope06_expand.schema.json",
-      "bytes": 220751,
-      "sha256": "0671d4a08990a6fc0fa506676f845b0cffd4344bd18c72272d474bcf5ca8198a"
+      "bytes": 220754,
+      "sha256": "397b6a57b8b3844260b0358ed399e1b8db9f90a3a6de16dc4dbf4f6853898ba0"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedEnvelope06_whole_asset.schema.json",
-      "bytes": 221200,
-      "sha256": "bb8fdfc441e07ad1e802f64d31555feb35b67aa9c79136e315d9f276e3c3cc0d"
+      "bytes": 221203,
+      "sha256": "12186c0f5081af71249a68cb5405a0828be468e4b22b3d6062699e3965b580b3"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedReadEnvelopeRejected06.schema.json",
@@ -577,13 +577,13 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedSectionReadCallResult06.schema.json",
-      "bytes": 254091,
-      "sha256": "648fecbf5ca301ec0c2de63a965a7daa0a2a0df7dba02958c42bb4be5e6dc8c2"
+      "bytes": 254094,
+      "sha256": "dcd3c74df691c6cae80f9fd7bdf39197f9c720088b84d1a477ea1a70602aecf1"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedSectionReadEnvelope06.schema.json",
-      "bytes": 244250,
-      "sha256": "3f487a74a66a5a7334b7cc453b9ed89a6715f266674ef5600c70578f7533b7df"
+      "bytes": 244253,
+      "sha256": "d7b5016bb7349d58d92551de8b94bbb6c4adb257a19405f939623c3549c1a2e1"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedSectionReadIntent06.schema.json",
@@ -607,8 +607,8 @@
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/RetainedSectionVerification06.schema.json",
-      "bytes": 30148,
-      "sha256": "3e7daf286474d9859f1dcdbce548fb16f98c9edaf98c0912f89bf9f7f1c0cd11"
+      "bytes": 30151,
+      "sha256": "738b4051a4cf30d42e10ee63586e037bdbec07feb9f8c563c6f2aeaf8e8c9212"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/validators.cjs",
@@ -623,7 +623,7 @@
     {
       "path": "packages/kdna-core/src/public-contract/retained/contract.json",
       "bytes": 28204,
-      "sha256": "d4c16256a863f1be0eb35a6bc5c8046fff6034786152fae326154636b638ea9e"
+      "sha256": "ff4baf464859b08e26a48a695780506d3b0411a5a6a8b4764e5a44167ddbff1f"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/api.d.ts",

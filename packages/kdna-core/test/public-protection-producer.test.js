@@ -51,9 +51,14 @@ test('producer supports exactly sixteen explicit slots and fresh CSPRNG cipherte
  const got=await core.admitProtectedNode(out.bytes,{credential:{kind:'password',password:Buffer.from('synthetic'),slotIndex:15},signaturePolicy:policy},{kind:'local',clock:()=>1000});assert.equal(got.status,'accepted');
  const other=await core.protectSourceBytes(source,{...options(a),slots:[slots[0]],signature:'none',checksums:false},{passwords:[secrets.passwords[0]]});assert.equal(other.status,'produced');assert.notEqual(out.evidence.output.A,other.evidence.output.A);
 });
-test('base64 envelope expansion cannot relax the original eight MiB member bound',async()=>{
+test('base64 envelope expansion fits within the unified 24 MiB payload.kdnab bound while >24 MiB still fails closed',async()=>{
  const a=asset(7);for(const j of a.payload.judgments)j.result.value.value='x'.repeat(950000);const source=F.encode(a,req);assert.equal(inspect(source).status,'accepted');
- const out=await core.protectSourceBytes(source,{...options(a),slots:[{slot:'primary',kdf_profile:'scrypt-sha256'}],signature:'none',checksums:false},{passwords:[passwords[0]]});assert.equal(out.status,'protection_failed');assert.equal(out.diagnostic.code,'PROTECTION_ENVELOPE_INVALID');assert.equal(Object.hasOwn(out,'bytes'),false);
+ const out=await core.protectSourceBytes(source,{...options(a),slots:[{slot:'primary',kdf_profile:'scrypt-sha256'}],signature:'none',checksums:false},{passwords:[passwords[0]]});assert.equal(out.status,'produced');
+ const payloadMember=parseContainer(out.bytes)['payload.kdnab'];assert.ok(payloadMember.length>8*1024*1024&&payloadMember.length<=24*1024*1024);
+ const got=await core.admitProtectedNode(out.bytes,{credential:{kind:'password',password:passwords[0].password,slotIndex:0},signaturePolicy:policy},{kind:'local',clock:()=>1000});assert.equal(got.status,'accepted');
+ const {encodeEnvelope,decodeEnvelope}=require('../src/public-contract/protection-envelope-codec.js');
+ assert.throws(()=>encodeEnvelope({ciphertext:'A'.repeat(24*1024*1024)}),err=>err?.code==='PROTECTION_ENVELOPE_INVALID');
+ assert.throws(()=>decodeEnvelope(new Uint8Array(24*1024*1024+1)),err=>err?.code==='PROTECTION_ENVELOPE_INVALID');
 });
 test('declared integrity rejects duplicate raw JSON, old coordinate, C substitution and missing required signature',async()=>{
  const a=asset(),source=F.encode(a,req),out=await core.protectSourceBytes(source,{kind:'integrity',checksums:true,signature:'ed25519'},{signingSeed:crypto.randomBytes(32)}),entries=parseContainer(out.bytes),admit=bytes=>core.admitProtectedNode(bytes,{credential:{kind:'none'},signaturePolicy:policy},{kind:'local',clock:()=>1000});
