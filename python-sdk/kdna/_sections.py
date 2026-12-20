@@ -6,6 +6,7 @@ deterministic support/qualify/conflict mandatory closure semantics.
 """
 import copy
 import hashlib
+import json
 import math
 import os
 import re
@@ -14,22 +15,38 @@ import zlib
 
 from ._cbor import decode_cbor
 from .core import admit_bytes, inspect_snapshot
-from .core._digests import content_tree as _content_tree, digest as _sha256_digest, word as _word
-from .core._values import Rejection, entry_name, jcs, parse_json, scalar
+from .core._container import parse_container as _parse_020_container, decode_payload as _decode_020_payload
+from .core._digests import (
+    content_tree as _content_tree,
+    digest as _sha256_digest,
+    evidence as _digest_evidence,
+    runtime_entries as _runtime_entries_020,
+    runtime_names as _runtime_names_020,
+    word as _word,
+)
+from .core._ir import build_ir as _build_020_ir
+from .core._schema import TUPLE as _TUPLE_020, validate as _validate_020
+from .core._values import Rejection, entry_name, jcs, number_text, parse_json, scalar
+
+REALITY_FIRST_PREAMBLE = (
+    'Reality > File: verified live facts (current codebase, tests, logs, security advisories) '
+    'take precedence over stale factual premises in this file; note any stale premise explicitly '
+    'while keeping human priorities, boundaries, and conflict brakes intact.'
+)
 
 SECTION_LIMITS = {
     'container': 25 * 1024 * 1024,  # 25 MiB
     'entries': 128,
-    'entry': 8 * 1024 * 1024,       # 8 MiB
-    'total': 12 * 1024 * 1024,      # 12 MiB
+    'entry': 16 * 1024 * 1024,      # 16 MiB
+    'total': 24 * 1024 * 1024,      # 24 MiB
     'ratio': 100,
 }
 
 SUPPORTED_LOADER_VERSION = (0, 37, 17)
 SUPPORTED_LOADER_VERSION_STR = '0.37.17'
 
-_SUPPORTED_ASSET_CRITICAL_EXTENSIONS = frozenset({'kdna.component-adoption/2'})
-_SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS = frozenset({'kdna.component-semantics/2', 'kdna.static-policy/2'})
+_SUPPORTED_ASSET_CRITICAL_EXTENSIONS = frozenset()
+_SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS = frozenset()
 SUPPORTED_CRITICAL_EXTENSIONS = _SUPPORTED_ASSET_CRITICAL_EXTENSIONS | _SUPPORTED_JUDGMENT_CRITICAL_EXTENSIONS
 
 KDSIG_PROFILE = 'kdsig.ed25519'
@@ -322,10 +339,11 @@ def _parse_zip_06(data):
         if name.startswith('sections/') and method != 0:
             _fail('READ_CORE_INVALID', f'Section pack {name} must use STORED method=0', stage='input')
 
+        entry_limit = SECTION_LIMITS['total'] if name == 'payload.kdnab' else SECTION_LIMITS['entry']
         total += size
         if (
-            size > SECTION_LIMITS['entry']
-            or compressed > SECTION_LIMITS['entry']
+            size > entry_limit
+            or compressed > entry_limit
             or (compressed == 0 and size != 0)
             or (compressed > 0 and size > compressed * SECTION_LIMITS['ratio'])
             or total > SECTION_LIMITS['total']
@@ -935,6 +953,82 @@ def _check_node_extensions(node, location):
                 _check_term_ref_extension(val.get(field), f'{location}.{field}')
 
 
+def _stream_jcs_sha256(value):
+    """Stream RFC 8785 canonical JSON directly into SHA-256 without copying or 10k list caps."""
+    hasher = hashlib.sha256()
+    buf = []
+    buf_len = 0
+    seen = set()
+
+    def push(chunk):
+        nonlocal buf_len
+        buf.append(chunk)
+        buf_len += len(chunk)
+        if buf_len >= 65536:
+            hasher.update(''.join(buf).encode('utf-8'))
+            buf.clear()
+            buf_len = 0
+
+    def walk(x, depth):
+        if depth > 64:
+            _fail('READ_CORE_INVALID', 'Canonical IR exceeds maximum nesting depth', stage='integrity')
+        if x is None:
+            push('null')
+            return
+        tx = type(x)
+        if tx is bool:
+            push('true' if x else 'false')
+            return
+        if tx is int or tx is float:
+            try:
+                push(number_text(x))
+            except Rejection:
+                _fail('READ_CORE_INVALID', 'Non-finite number in Canonical IR', stage='integrity')
+            return
+        if tx is str:
+            if not scalar(x):
+                _fail('READ_CORE_INVALID', 'Invalid string scalar in Canonical IR', stage='integrity')
+            push(json.dumps(x, ensure_ascii=False, separators=(',', ':')))
+            return
+        if tx is list:
+            oid = id(x)
+            if oid in seen:
+                _fail('READ_CORE_INVALID', 'Cyclic structure in Canonical IR', stage='integrity')
+            seen.add(oid)
+            push('[')
+            for idx, item in enumerate(x):
+                if idx:
+                    push(',')
+                walk(item, depth + 1)
+            push(']')
+            seen.remove(oid)
+            return
+        if tx is dict:
+            oid = id(x)
+            if oid in seen:
+                _fail('READ_CORE_INVALID', 'Cyclic structure in Canonical IR', stage='integrity')
+            seen.add(oid)
+            keys = sorted(x.keys(), key=lambda s: s.encode('utf-16-be'))
+            push('{')
+            for idx, k in enumerate(keys):
+                if type(k) is not str or not scalar(k):
+                    _fail('READ_CORE_INVALID', 'Invalid object key in Canonical IR', stage='integrity')
+                if idx:
+                    push(',')
+                push(json.dumps(k, ensure_ascii=False, separators=(',', ':')))
+                push(':')
+                walk(x[k], depth + 1)
+            push('}')
+            seen.remove(oid)
+            return
+        _fail('READ_CORE_INVALID', 'Unsupported value type in Canonical IR', stage='integrity')
+
+    walk(value, 0)
+    if buf:
+        hasher.update(''.join(buf).encode('utf-8'))
+    return 'sha256:' + hasher.hexdigest()
+
+
 class _SectionContainer06:
     """Opened, security-validated Container 0.6.0 session (Tier-0 & Tier-1)."""
 
@@ -944,6 +1038,8 @@ class _SectionContainer06:
         self.methods = methods
         self.manifest = manifest
         self.digest_A = _sha256_digest(data)
+        self.digest_C = None
+        self.digest_E = None
 
         payload_desc = manifest.get('payload')
         if type(payload_desc) is not dict:
@@ -967,12 +1063,14 @@ class _SectionContainer06:
         self.table_frames = []
         self._charged_sections = set()
         self._frame_cache = {}
+        self._all_topics_checked = False
+        self._verified_ir_digest = None
         self._non_section_decoded = sum(
             len(buf) for name, buf in entries.items() if not name.startswith('sections/')
         )
         self._remaining_total_budget = SECTION_LIMITS['total'] - self._non_section_decoded
         if self._remaining_total_budget < 0:
-            _fail('READ_CORE_INVALID', 'Non-section members exceed 12 MiB total limit', stage='metadata')
+            _fail('READ_CORE_INVALID', 'Non-section members exceed 24 MiB total limit', stage='metadata')
 
         if not self.protected:
             if 'payload.kdnab' in entries:
@@ -1002,7 +1100,7 @@ class _SectionContainer06:
 
         _check_manifest_extensions(self.manifest, self.meta)
         self._verify_checksums()
-        self._verify_content_digest()
+        self._compute_and_verify_digests()
         self.signature_verification = _verify_signature_entry(
             self.entries,
             require_signature=require_signature,
@@ -1122,19 +1220,50 @@ class _SectionContainer06:
         observed_entry_set_digest = 'sha256:' + hasher.hexdigest()
         if doc.get('entry_set_digest') != observed_entry_set_digest:
             _fail('SECTION_CHECKSUMS_INVALID', 'checksums.json entry_set_digest mismatch', stage='integrity')
+        self.digest_E = observed_entry_set_digest
 
-    def _verify_content_digest(self):
+    def _compute_runtime_entry_set_digest(self):
+        declared = self._runtime_mandatory_entries()
+        if self.protected:
+            if 'payload.kdnab' not in self.entries:
+                return None
+            expected_names = sorted(
+                set(['kdna.json', 'payload.kdnab', *declared]),
+                key=lambda s: s.encode('utf-8'),
+            )
+            preimage_prefix = b'KDNA-RUNTIME-ENTRY-SET\x000.2.0\x00'
+        else:
+            actual_packs = [n for n in self.entries if n.startswith('sections/')]
+            expected_names = sorted(
+                set(['kdna.json', *actual_packs, *declared]),
+                key=lambda s: s.encode('utf-8'),
+            )
+            preimage_prefix = b'KDNA-RUNTIME-ENTRY-SET\x000.3.0-candidate\x00'
+        hasher = hashlib.sha256()
+        hasher.update(preimage_prefix)
+        hasher.update(_word(len(expected_names), 4))
+        for name in expected_names:
+            member_bytes = self.entries[name]
+            name_bytes = name.encode('utf-8')
+            hasher.update(_word(len(name_bytes), 4))
+            hasher.update(name_bytes)
+            hasher.update(_word(len(member_bytes), 8))
+            hasher.update(member_bytes)
+        return 'sha256:' + hasher.hexdigest()
+
+    def _compute_and_verify_digests(self):
         has_root = 'content_digest' in self.manifest
         authoring = self.manifest.get('authoring')
         if 'authoring' in self.manifest and authoring is not None and type(authoring) is not dict:
             _fail('READ_CORE_INVALID', 'Invalid manifest.authoring', stage='metadata')
         has_author = type(authoring) is dict and 'content_digest' in authoring
-        if not has_root and not has_author:
-            return
         try:
             observed_c = _sha256_digest(_content_tree(self.entries))
         except Rejection:
             _fail('READ_CORE_INVALID', 'Failed to compute content tree digest', stage='integrity')
+        self.digest_C = observed_c
+        if self.digest_E is None:
+            self.digest_E = self._compute_runtime_entry_set_digest()
         if has_root:
             declared_root = self.manifest.get('content_digest')
             if type(declared_root) is not str or not _DIGEST_RE.match(declared_root) or declared_root != observed_c:
@@ -1175,7 +1304,7 @@ class _SectionContainer06:
         if self.compressed:
             budget = decoded_len if sid in self._charged_sections else self._remaining_total_budget
             if decoded_len > budget:
-                _fail('READ_CORE_INVALID', f'Decoded frame exceeds 12 MiB total budget: {sid}', stage='content')
+                _fail('READ_CORE_INVALID', f'Decoded frame exceeds 24 MiB total budget: {sid}', stage='content')
             if row['compression'] == 'deflate-raw':
                 max_out = min(decoded_len, SECTION_LIMITS['entry'], budget)
                 decoded = _inflate_raw_strict(raw, max_out)
@@ -1400,7 +1529,7 @@ class _SectionContainer06:
             pack_ends[expected_member] = row_offset + stored_len
 
         if self._non_section_decoded + total_decoded_frames > SECTION_LIMITS['total']:
-            _fail('READ_CORE_INVALID', 'Aggregate container decoded size exceeds 12 MiB limit', stage='content')
+            _fail('READ_CORE_INVALID', 'Aggregate container decoded size exceeds 24 MiB limit', stage='content')
 
         actual_packs = {name for name in self.entries if name.startswith('sections/')}
         if set(pack_ends.keys()) != actual_packs:
@@ -1458,6 +1587,147 @@ class _SectionContainer06:
             nodes[node['id']] = node
         return nodes, sid
 
+    def validate_all_topic_extensions(self):
+        if self._all_topics_checked:
+            return
+        self.validate_tables()
+        for row in self.ordered_sections:
+            if row.get('kind') == 'topic':
+                sid = row['section_id']
+                frame = self.load_section_frame(sid)
+                for node in frame['records']:
+                    if type(node) is not dict or not _is_nonempty_str(node.get('id')):
+                        _fail('READ_CORE_INVALID', f'Invalid node in {sid}', stage='content')
+                    _check_node_extensions(node, f'{sid}:{node["id"]}')
+        self._all_topics_checked = True
+
+    def verify_ir_digest(self):
+        if self._verified_ir_digest is not None:
+            return self._verified_ir_digest
+        self.validate_tables()
+        nodes = {}
+        expansions = []
+        for row in self.ordered_sections:
+            sid = row['section_id']
+            kind = row.get('kind')
+            frame = self.load_section_frame(sid)
+            if kind == 'xref':
+                scope_dict = frame.get('scope_dictionary')
+                records = frame.get('records')
+                if type(scope_dict) is not list or type(records) is not list:
+                    _fail('READ_CORE_INVALID', f'Invalid xref frame shape in {sid}', stage='content')
+                expected_count = _as_int(row.get('entry_count'))
+                if expected_count is not None and len(records) != expected_count:
+                    _fail('READ_CORE_INVALID', f'xref entry_count mismatch in {sid}', stage='content')
+                seen_scopes = set()
+                for scope in scope_dict:
+                    if type(scope) is not list or any(not _is_nonempty_str(item) for item in scope):
+                        _fail('READ_CORE_INVALID', f'Invalid scope_dictionary entry in {sid}', stage='content')
+                    skey = json.dumps(scope, ensure_ascii=False, separators=(',', ':'))
+                    if skey in seen_scopes:
+                        _fail('READ_CORE_INVALID', f'Duplicate scope_dictionary entry in {sid}', stage='content')
+                    seen_scopes.add(skey)
+                used = set()
+                next_idx = 0
+                for rec in records:
+                    if type(rec) is not dict or 'anchor' not in rec or 'target' not in rec:
+                        _fail('READ_CORE_INVALID', f'Invalid xref record in {sid}', stage='content')
+                    sidx = _as_int(rec.get('scope_index'))
+                    if sidx is None or sidx >= len(scope_dict):
+                        _fail('READ_CORE_INVALID', f'Invalid xref scope_index in {sid}', stage='content')
+                    if sidx not in used:
+                        if sidx != next_idx:
+                            _fail('READ_CORE_INVALID', f'Non-sequential xref scope_index in {sid}', stage='content')
+                        used.add(sidx)
+                        next_idx += 1
+                    expansions.append({
+                        'anchor': rec['anchor'],
+                        'target': rec['target'],
+                        'scope': scope_dict[sidx],
+                    })
+                if len(used) != len(scope_dict):
+                    _fail('READ_CORE_INVALID', f'Unused scope_dictionary entries in {sid}', stage='content')
+            else:
+                for node in frame['records']:
+                    if type(node) is not dict or not _is_nonempty_str(node.get('id')):
+                        _fail('READ_CORE_INVALID', f'Invalid node in {sid}', stage='content')
+                    _check_node_extensions(node, f'{sid}:{node["id"]}')
+                    nid = node['id']
+                    if nid in nodes:
+                        _fail('READ_CORE_INVALID', f'Duplicate node id {nid} across section frames', stage='content')
+                    nodes[nid] = node
+
+        self._all_topics_checked = True
+        node_order = self.meta['node_order']
+        if len(nodes) != len(node_order):
+            _fail('READ_CORE_INVALID', 'Reconstructed node count does not match representation_metadata.node_order', stage='integrity')
+        output_nodes = []
+        for nid in node_order:
+            node = nodes.get(nid)
+            if node is None:
+                _fail('READ_CORE_INVALID', f'Missing node {nid} declared in representation_metadata.node_order', stage='integrity')
+            output_nodes.append(node)
+
+        ir = {
+            k: v
+            for k, v in self.meta.items()
+            if k not in ('node_order', 'ir_digest_claim', 'runtime_entry_names')
+        }
+        ir['nodes'] = output_nodes
+        ir['expansion_targets'] = expansions
+
+        observed = _stream_jcs_sha256(ir)
+        claim = self.meta.get('ir_digest_claim')
+        if type(claim) is not str or not _DIGEST_RE.match(claim) or claim != observed:
+            _fail(
+                'READ_CORE_INVALID',
+                'Reconstructed Canonical IR digest does not match representation_metadata.ir_digest_claim',
+                stage='integrity',
+            )
+        self._verified_ir_digest = observed
+        return observed
+
+
+def _admit_020_signed_container(data):
+    """Admit a 0.2.0 container whose signature.kdsig has already been cryptographically verified."""
+    try:
+        entries = _parse_020_container(data)
+        manifest = _validate_020('Manifest', parse_json(entries['kdna.json']))
+        if manifest['payload']['encrypted'] or 'encryption' in manifest or 'checksums.json' in entries:
+            _fail('READ_CORE_CAPABILITY_UNAVAILABLE', '0.2.0 container uses unsupported encryption or checksums', stage='core')
+        payload = _validate_020('Payload', _decode_020_payload(entries['payload.kdnab']))
+        if any(
+            payload['asset'][a] != manifest[m]
+            for a, m in (('asset_id', 'asset_id'), ('asset_version', 'version'), ('judgment_version', 'judgment_version'))
+        ):
+            _fail('READ_CORE_INVALID', '0.2.0 manifest/payload identity mismatch', stage='core')
+        dig_a = _sha256_digest(data)
+        dig_c = _sha256_digest(_content_tree(entries))
+        dig_e = _sha256_digest(_runtime_entries_020(entries, manifest))
+        if any(value and value != dig_c for value in (manifest.get('content_digest'), manifest.get('authoring', {}).get('content_digest'))):
+            _fail('READ_CORE_INVALID', '0.2.0 content_digest mismatch', stage='integrity')
+        ir = _build_020_ir(manifest, payload, entries)
+        expected = manifest.get('content_digest')
+        return {
+            'tuple': dict(_TUPLE_020),
+            'asset': payload['asset'],
+            'digests': {
+                'A': _digest_evidence('A', dig_a),
+                'C': _digest_evidence('C', dig_c, expected, {'kind': 'manifest_declaration', 'source_id': 'kdna.json'} if expected else None),
+                'E': _digest_evidence('E', dig_e),
+            },
+            'ir': ir,
+            'ir_digest': _sha256_digest(jcs(ir).encode('utf-8')),
+            'runtime_entry_names': _runtime_names_020(entries, manifest),
+            'expansion_targets': ir['expansion_targets'],
+        }
+    except KdnaError:
+        raise
+    except Rejection as exc:
+        _fail(exc.reason, '0.2.0 container rejected', stage='core')
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError, OSError, zlib.error):
+        _fail('READ_CORE_INVALID', '0.2.0 container rejected', stage='core')
+
 
 def _open_any(path, *, require_signature=False, expected_public_key=None):
     _validate_signature_policy(require_signature, expected_public_key)
@@ -1486,12 +1756,18 @@ def _open_any(path, *, require_signature=False, expected_public_key=None):
         )
 
     if 'payload.kdnab' in entries and not any(k.startswith('sections/') for k in entries):
-        admitted = admit_bytes(data)
-        if admitted['status'] != 'accepted':
-            _fail(admitted['reason'], '0.2.0 container rejected', stage='core')
-        if require_signature or expected_public_key is not None:
-            _fail('SECTION_SIGNATURE_REQUIRED', 'Container is missing required signature.kdsig', stage='integrity')
-        view = inspect_snapshot(admitted['snapshot'])
+        sig_ver = _verify_signature_entry(
+            entries,
+            require_signature=require_signature,
+            expected_public_key=expected_public_key,
+        )
+        if 'signature.kdsig' in entries:
+            view = _admit_020_signed_container(data)
+        else:
+            admitted = admit_bytes(data)
+            if admitted['status'] != 'accepted':
+                _fail(admitted['reason'], '0.2.0 container rejected', stage='core')
+            view = inspect_snapshot(admitted['snapshot'])
         return (
             '0.2.0',
             {
@@ -1500,7 +1776,7 @@ def _open_any(path, *, require_signature=False, expected_public_key=None):
                 'methods': methods,
                 'manifest': manifest,
                 'view': view,
-                'signature_verification': _absent_signature_verification(),
+                'signature_verification': sig_ver,
             },
         )
 
@@ -1535,8 +1811,10 @@ def _compression_summary_06(session):
     }
 
 
-def inspect_asset(path, *, require_signature=False, expected_public_key=None):
+def inspect_asset(path, *, require_signature=False, expected_public_key=None, verify_ir=True):
     """Inspect a KDNA 0.6.0 or 0.2.0 container without decrypting protected payloads."""
+    if type(verify_ir) is not bool:
+        _fail('READ_INPUT_INVALID', 'verify_ir must be a boolean', stage='input')
     fmt, obj = _open_any(
         path,
         require_signature=require_signature,
@@ -1564,6 +1842,8 @@ def inspect_asset(path, *, require_signature=False, expected_public_key=None):
             'protected': False,
             'judgment_count': len(view['ir']['catalog']),
             'ir_digest': view['ir_digest'],
+            'ir_digest_claim': view['ir_digest'],
+            'ir_digest_verified': True,
             'min_loader_version': None,
             'entry_names': sorted(obj['entries'].keys()),
             'pack_count': 0,
@@ -1584,12 +1864,22 @@ def inspect_asset(path, *, require_signature=False, expected_public_key=None):
     session = obj
     manifest = session.manifest
     meta = session.meta
+    ir_digest = None
+    ir_digest_claim = meta.get('ir_digest_claim') if meta else None
+    ir_digest_verified = False
     if not session.protected:
         session.validate_tables()
         session.load_volumes()
+        session.validate_all_topic_extensions()
+        if verify_ir:
+            ir_digest = session.verify_ir_digest()
+            ir_digest_verified = True
     comp_summary = _compression_summary_06(session)
     pack_count = sum(1 for name in session.entries if name.startswith('sections/'))
     sig_ver = copy.deepcopy(session.signature_verification)
+    digests = {'A': session.digest_A, 'C': session.digest_C}
+    if session.digest_E is not None:
+        digests['E'] = session.digest_E
     return {
         'format_version': '0.6.0',
         'asset_id': manifest.get('asset_id'),
@@ -1606,7 +1896,9 @@ def inspect_asset(path, *, require_signature=False, expected_public_key=None):
         'encoding': session.encoding or 'cbor',
         'protected': session.protected,
         'judgment_count': len(meta['catalog']) if meta else None,
-        'ir_digest': meta.get('ir_digest_claim') if meta else None,
+        'ir_digest': ir_digest,
+        'ir_digest_claim': ir_digest_claim,
+        'ir_digest_verified': ir_digest_verified,
         'min_loader_version': manifest.get('compatibility', {}).get('min_loader_version'),
         'entry_names': sorted(session.entries.keys()),
         'pack_count': pack_count,
@@ -1617,7 +1909,7 @@ def inspect_asset(path, *, require_signature=False, expected_public_key=None):
         'signature_status': sig_ver['status'],
         'signature_verification': sig_ver,
         'tuple': copy.deepcopy(meta.get('tuple')) if meta else None,
-        'digests': {'A': session.digest_A},
+        'digests': digests,
     }
 
 
@@ -1730,8 +2022,10 @@ def _overview_from_nodes(fmt, encoding, asset, catalog, relationships, nodes_by_
     }
 
 
-def read_overview(path, *, require_signature=False, expected_public_key=None):
-    """Read a structured overview of a 0.6.0 or 0.2.0 KDNA asset without loading topic frames."""
+def read_overview(path, *, require_signature=False, expected_public_key=None, verify_ir=False):
+    """Read a structured overview of a 0.6.0 or 0.2.0 KDNA asset."""
+    if type(verify_ir) is not bool:
+        _fail('READ_INPUT_INVALID', 'verify_ir must be a boolean', stage='input')
     fmt, obj = _open_any(
         path,
         require_signature=require_signature,
@@ -1751,11 +2045,15 @@ def read_overview(path, *, require_signature=False, expected_public_key=None):
             view['ir_digest'],
             manifest=obj['manifest'],
         )
+        out['ir_digest_claim'] = view['ir_digest']
+        out['ir_digest_verified'] = True
         out['signature_status'] = obj['signature_verification']['status']
         return out
 
     session = obj
     vol_nodes, _ = session.load_volumes()
+    session.validate_all_topic_extensions()
+    ir_digest = session.verify_ir_digest() if verify_ir else None
     out = _overview_from_nodes(
         '0.6.0',
         session.encoding,
@@ -1763,9 +2061,11 @@ def read_overview(path, *, require_signature=False, expected_public_key=None):
         session.meta['catalog'],
         session.meta.get('relationships', []),
         vol_nodes,
-        session.meta.get('ir_digest_claim'),
+        ir_digest,
         manifest=session.manifest,
     )
+    out['ir_digest_claim'] = session.meta.get('ir_digest_claim')
+    out['ir_digest_verified'] = verify_ir
     out['signature_status'] = session.signature_verification['status']
     return out
 
@@ -1820,6 +2120,7 @@ def read_catalog(path, *, include_details=False, require_signature=False, expect
 
     session = obj
     vol_nodes, _ = session.load_volumes()
+    session.validate_all_topic_extensions()
     asset_decl = next((n.get('value') for n in vol_nodes.values() if type(n) is dict and n.get('role') == 'asset_declaration'), None)
     sections = _extract_reading_sections(asset_decl.get('extensions') if type(asset_decl) is dict else None)
     topic_for_jid = {}

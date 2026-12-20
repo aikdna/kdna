@@ -1315,7 +1315,7 @@
         "bytes": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8388608
+          "maximum": 16777216
         },
         "digest": {
           "$ref": "#/$defs/Digest"
@@ -9776,7 +9776,7 @@
         "bytes": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8388608
+          "maximum": 16777216
         },
         "expected_digest": {
           "$ref": "#/$defs/Digest"
@@ -10233,7 +10233,7 @@
         "bytes": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8388608
+          "maximum": 16777216
         },
         "raw_digest": {
           "$ref": "#/$defs/Digest"

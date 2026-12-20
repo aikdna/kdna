@@ -14,6 +14,7 @@ const {
 
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
+const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
 const KIND_TO_ROLE = Object.freeze({
   asset: 'asset_declaration',
@@ -1289,4 +1290,5 @@ module.exports = {
   COMPACT_READ_CONTRACT,
   projectAssetOverview,
   OVERVIEW_READ_CONTRACT,
+  REALITY_FIRST_PREAMBLE,
 };

@@ -11,6 +11,7 @@ from .core import (
     component_semantics_contract,
 )
 from ._sections import (
+    REALITY_FIRST_PREAMBLE,
     KdnaError,
     inspect_asset,
     read_overview,
@@ -25,6 +26,7 @@ __all__ = [
     'version_tuple',
     'plan_capability',
     'component_semantics_contract',
+    'REALITY_FIRST_PREAMBLE',
     'KdnaError',
     'inspect_asset',
     'read_overview',

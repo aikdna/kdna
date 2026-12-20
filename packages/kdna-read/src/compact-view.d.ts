@@ -205,5 +205,6 @@ export interface AssetOverviewView {
   readonly deferred_counts?: { readonly total: number; readonly examples: number; readonly revisions: number; };
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
 }
+export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
 export declare function projectAssetOverview<T>(input: T, options?: AssetOverviewOptions): T extends ModelViewBody ? AssetOverviewView : AssetOverviewView | T;

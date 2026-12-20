@@ -4,7 +4,7 @@ const F=require('../../../conformance/public-contract/test/r2-fixtures.cjs');
 const runtime=process.env.KDNA_PUBLIC_RUNTIME??path.resolve(__dirname,'../../..'),{req,coreDir}=F.runtime(runtime);
 const {admitBrowser}=req('@aikdna/kdna-core/browser'),{inspectSnapshot}=req('@aikdna/kdna-core/read-boundary');
 const {readBrowser}=req('@aikdna/kdna-read/browser'),embedding=req('@aikdna/kdna-read/embedding');
-const {compactReadResult, COMPACT_READ_CONTRACT, projectAssetOverview, OVERVIEW_READ_CONTRACT}=req('@aikdna/kdna-read/compact-view');
+const {compactReadResult, COMPACT_READ_CONTRACT, projectAssetOverview, OVERVIEW_READ_CONTRACT, REALITY_FIRST_PREAMBLE}=req('@aikdna/kdna-read/compact-view');
 const modelView=require('../src/model-view.js');
 const {projectModelView,MODEL_VIEW_CONTRACT,PIPELINE_ENVELOPE_KEYS,RETAINED_ENVELOPE_KEYS,CONTENT_KEYS,BODY_KEYS,AUDIT_KEYS}=modelView;
 const tuple=require(path.join(coreDir,'src/public-contract/generated-contract.json')).versionTuple;
@@ -1247,4 +1247,12 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
   for (const invalid of [0, -1, 1.5, '1']) {
     assert.throws(() => compactReadResult(modelBody, { maxInlineBrakeHops: invalid }), TypeError);
   }
+});
+
+test('compact-view exports verbatim REALITY_FIRST_PREAMBLE identically in CJS and ESM', async () => {
+  const EXPECTED =
+    'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+  assert.equal(REALITY_FIRST_PREAMBLE, EXPECTED);
+  const esmMod = await import('../src/compact-view.mjs');
+  assert.equal(esmMod.REALITY_FIRST_PREAMBLE, EXPECTED);
 });

@@ -525,7 +525,7 @@
         "bytes": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8388608
+          "maximum": 16777216
         }
       },
       "required": [

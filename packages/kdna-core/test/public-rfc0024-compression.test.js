@@ -736,14 +736,14 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     }
   }
 
-  // cmp-neg-07: aggregate decompressed bomb (legal content frames <= 8 MiB and <= 100:1, sum > LIMITS.total 12 MiB)
+  // cmp-neg-07: aggregate decompressed bomb (legal content frames <= 16 MiB and <= 100:1, sum > LIMITS.total 24 MiB)
   {
     const { Encoder } = require('cbor-x/index-no-eval');
     const cborEnc = new Encoder({ useRecords: false, mapsAsObjects: true, structuredClone: false, alwaysUseFloat: true });
     let seed = 0x12345678;
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
     const rows = [];
-    for (let seg = 0; seg < 100; seg++) {
+    for (let seg = 0; seg < 140; seg++) {
       let s = '';
       for (let i = 0; i < 1000; i++) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -753,7 +753,7 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     }
     const validLargeCbor = Buffer.from(cborEnc.encode(rows));
     const validLargeComp = zlib.deflateRawSync(validLargeCbor);
-    assert.ok(validLargeCbor.length > 6 * 1024 * 1024 && validLargeCbor.length <= LIMITS.entry);
+    assert.ok(validLargeCbor.length > 8 * 1024 * 1024 && validLargeCbor.length <= LIMITS.entry);
     assert.ok(validLargeCbor.length / validLargeComp.length <= LIMITS.ratio);
     const largeDigest = 'sha256:' + crypto.createHash('sha256').update(validLargeCbor).digest('hex');
 
@@ -768,8 +768,9 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     const sectionRows = decodePayload(t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw);
     const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
     const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
-    const mutatedIds = new Set([r0.section_id, r1.section_id]);
-    for (const r of [r0, r1]) {
+    const r2 = sectionRows.find((r) => r.section_id === 'topic:j:2');
+    const mutatedIds = new Set([r0.section_id, r1.section_id, r2.section_id]);
+    for (const r of [r0, r1, r2]) {
       r.compression = 'deflate-raw';
       r.stored_length_bytes = validLargeComp.length;
       r.decoded_length_bytes = validLargeCbor.length;
@@ -1098,4 +1099,99 @@ test('P0-2: checksums & signatures repacking preserves Tier-0 DEFLATE on tier0/t
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('unified 16 MiB / 24 MiB ceiling: >12 MiB decoded Tier-1 container and >6 MiB encrypted payload succeed', async () => {
+  const { decodeEnvelope } = require('../src/public-contract/protection-envelope-codec.js');
+  assert.equal(LIMITS.entry, 16 * 1024 * 1024);
+  assert.equal(LIMITS.total, 24 * 1024 * 1024);
+
+  // 1. Positive >12 MiB decoded 0.6.0 Tier-1 container (~14.5 MiB decoded frames <= 24 MiB total)
+  const bigInput = makeWhitepaper40Input({ judgmentCount: 26 });
+  const bigStatement = Array.from(
+    { length: 7500 },
+    (_, k) => `Segment-${k}: deterministic prose payload for unified 16 MiB ceiling check. `,
+  ).join('');
+  for (let i = 0; i < bigInput.payload.judgments.length; i++) {
+    bigInput.payload.judgments[i].core_expression.statement = `Judgment ${i}: ${bigStatement}`;
+  }
+  const bigTier1 = createSectionAssetBytes(bigInput, { compression: 'rfc0024-tier1' });
+  const bigZip = inspectZipHeaders(bigTier1.bytes);
+  const bigManifest = JSON.parse(bigZip.entries.find((e) => e.name === 'kdna.json').decoded.toString('utf8'));
+  const t0 = bigManifest.payload.tables.find((r) => r.section_id === 'table:sections:0');
+  const t0Pack = bigZip.entries.find((e) => e.name === t0.member).decoded;
+  const t0Raw = t0Pack.subarray(t0.offset_bytes, t0.offset_bytes + t0.stored_length_bytes);
+  const secRows = decodePayload(t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw);
+  const totalDecoded =
+    bigZip.entries.filter((e) => !e.name.startsWith('sections/')).reduce((s, e) => s + e.size, 0) +
+    secRows.reduce((s, r) => s + r.decoded_length_bytes, 0) +
+    bigManifest.payload.tables.reduce((s, r) => s + r.decoded_length_bytes, 0);
+  assert.ok(totalDecoded > 12 * 1024 * 1024 && totalDecoded <= 24 * 1024 * 1024, `expected 12..24 MiB decoded, got ${totalDecoded}`);
+
+  const admit24NodeBytes = await admitSectionBytesNode(
+    new Uint8Array(bigTier1.bytes),
+    admitSectionRequest({
+      request_id: 'cmp:ceil-node-bytes',
+      tuple: structuredClone(nativeTuple),
+      budget_bytes: 24 * 1024 * 1024,
+      mode: 'whole_asset',
+      selection: null,
+      handle: null,
+    }),
+    createNativeSectionByteReadAuthority(() => true),
+  );
+  assert.equal(admit24NodeBytes.status, 'accepted', JSON.stringify(admit24NodeBytes));
+  assert.equal(inspectWholeSectionSnapshot(admit24NodeBytes.snapshot).verification.ir_digest.digest, bigTier1.ir_digest);
+
+  const admit24Browser = await bytesBrowser.admitSectionBytesBrowser(
+    new Uint8Array(bigTier1.bytes),
+    bytesBrowser.admitBrowserSectionRequestJson(
+      JSON.stringify({
+        request_id: 'cmp:ceil-browser',
+        tuple: structuredClone(nativeTuple),
+        budget_bytes: 24 * 1024 * 1024,
+        mode: 'whole_asset',
+        selection: null,
+        handle: null,
+      }),
+    ),
+    bytesBrowser.createNativeBrowserSectionReadAuthority(() => true),
+  );
+  assert.equal(admit24Browser.status, 'accepted', JSON.stringify(admit24Browser));
+
+  // 2. Positive >6 MiB encrypted logical payload (~7.5 MiB plaintext -> ~10 MiB Base64 payload.kdnab > old 8 MiB cap)
+  const encInput = makeWhitepaper40Input({ judgmentCount: 16 });
+  const encChunk = Array.from(
+    { length: 6500 },
+    (_, k) => `Enc-${k}: deterministic encrypted prose block for >6 MiB AEAD ceiling verification. `,
+  ).join('');
+  for (let i = 0; i < encInput.payload.judgments.length; i++) {
+    encInput.payload.judgments[i].core_expression.statement = `Encrypted judgment ${i}: ${encChunk}`;
+  }
+  const encSource = createSectionAssetBytes(encInput, { compression: 'rfc0024-tier1' });
+  const hostCrypto = makeNodeHostCrypto();
+  const pw = 'unified-16mib-ceiling-passphrase';
+  const protectedOut = await protectSectionBytesWithHostCrypto(
+    encSource.bytes,
+    {
+      slots: [{ slot: 'owner', kdf_profile: 'scrypt-sha256', password: pw }],
+      checksums: true,
+      compression: 'rfc0024-tier0',
+    },
+    hostCrypto,
+  );
+  const protZip = inspectZipHeaders(protectedOut.bytes);
+  const payloadEntry = protZip.entries.find((e) => e.name === 'payload.kdnab');
+  assert.ok(payloadEntry && payloadEntry.size > 8 * 1024 * 1024 && payloadEntry.size <= 24 * 1024 * 1024, `expected 8..24 MiB payload.kdnab, got ${payloadEntry?.size}`);
+  const reopened = await openProtectedSectionBytesWithHostCrypto(
+    protectedOut.bytes,
+    { password: pw, slotIndex: 0, signaturePolicy: { requireSignature: false, expectedPublicKeyHex: null } },
+    hostCrypto,
+  );
+  assert.ok(reopened.plaintext_payload.bytes.length > 6 * 1024 * 1024);
+  assert.equal(reopened.ir_digest, protectedOut.ir_digest);
+  assert.equal(reopened.payload.judgments.length, 16);
+
+  // 3. Negative bound preserved: envelope CBOR > 24 MiB rejects fail-closed
+  assert.throws(() => decodeEnvelope(new Uint8Array(24 * 1024 * 1024 + 1)), (err) => err?.code === 'PROTECTION_ENVELOPE_INVALID');
 });

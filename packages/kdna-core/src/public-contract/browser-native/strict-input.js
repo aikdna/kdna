@@ -27,7 +27,7 @@ const MAX_DEPTH = 64;
 
 
 
-const MAX_PAYLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 // Fixed graph-byte limit; the production bound is independent of environment variables.
 
 

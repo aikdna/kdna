@@ -768,7 +768,7 @@ test('V-CMP-13: inflate bomb exceeding declared decoded_length_bytes or LIMITS.e
   }
 });
 
-test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) rejects with READ_CORE_INVALID', async () => {
+test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (24 MiB) rejects with READ_CORE_INVALID', async () => {
   const { Encoder } = require('cbor-x/index-no-eval');
   const { decodePayload } = require('../packages/kdna-core/src/public-contract/cbor.js');
   const cborEnc = new Encoder({
@@ -780,7 +780,7 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) reje
   let seed = 0x12345678;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
   const rows = [];
-  for (let seg = 0; seg < 100; seg++) {
+  for (let seg = 0; seg < 140; seg++) {
     let s = '';
     for (let i = 0; i < 1000; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -790,7 +790,7 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) reje
   }
   const largeCbor = Buffer.from(cborEnc.encode(rows));
   const largeDeflated = zlib.deflateRawSync(largeCbor);
-  assert.ok(largeCbor.length > 6 * 1024 * 1024 && largeCbor.length <= LIMITS.entry);
+  assert.ok(largeCbor.length > 8 * 1024 * 1024 && largeCbor.length <= LIMITS.entry);
   assert.ok(largeCbor.length / largeDeflated.length <= LIMITS.ratio);
   const largeDigest = 'sha256:' + crypto.createHash('sha256').update(largeCbor).digest('hex');
 
@@ -814,8 +814,9 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (12 MiB) reje
   );
   const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
   const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
-  const mutatedIds = new Set([r0.section_id, r1.section_id]);
-  for (const r of [r0, r1]) {
+  const r2 = sectionRows.find((r) => r.section_id === 'topic:j:2');
+  const mutatedIds = new Set([r0.section_id, r1.section_id, r2.section_id]);
+  for (const r of [r0, r1, r2]) {
     r.compression = 'deflate-raw';
     r.stored_length_bytes = largeDeflated.length;
     r.decoded_length_bytes = largeCbor.length;

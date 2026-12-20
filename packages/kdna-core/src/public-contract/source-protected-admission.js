@@ -46,8 +46,8 @@ async function admitSource(bytes, manifestBytes, inputOptions, inputProvider, ca
       verified = verifyGrant(copied.credential.grantBytes, copied.credential, manifest, envelope, digests.A);
       plaintext = grantPlaintext(verified, manifest, envelope);
     }
-    C.need(plaintext.length <= 8 * 1024 * 1024, 'READ_CORE_INVALID');
-    C.need(Object.values(entries).reduce((n, b) => n + b.length, 0) + plaintext.length <= 20 * 1024 * 1024, 'READ_CORE_INVALID');
+    C.need(plaintext.length <= 16 * 1024 * 1024, 'READ_CORE_INVALID');
+    C.need(Object.values(entries).reduce((n, b) => n + b.length, 0) + plaintext.length <= 40 * 1024 * 1024, 'READ_CORE_INVALID');
     current('admission');
     const payload = decodeValidatedPayload(manifest, plaintext);
     const ir = { ...buildIR(manifest, payload, entries), tuple: structuredClone(S.tuple) };

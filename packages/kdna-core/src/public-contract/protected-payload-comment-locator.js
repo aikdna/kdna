@@ -43,7 +43,8 @@ async function locateCommentFooter(length, range) {
         need(entryName(name) && !names.has(name) && !(flags & ~0x800) && !row.readUInt16LE(34) && (!type || type === 0o100000));
         names.add(name);
         need(['mimetype', 'kdna.json', 'payload.kdnab', 'checksums.json', 'signature.kdsig'].includes(name) || name.startsWith('attachments/'));
-        need(size <= LIMITS.entry && !(compressed === 0 && size !== 0) && (!compressed || size / compressed <= LIMITS.ratio) && (total += size) <= LIMITS.total);
+        const entryLimit = name === 'payload.kdnab' ? LIMITS.total : LIMITS.entry;
+        need(size <= entryLimit && !(compressed === 0 && size !== 0) && (!compressed || size / compressed <= LIMITS.ratio) && (total += size) <= LIMITS.total);
         const physical = locals.get(local);
         need(physical && !seen.has(local) && physical.end <= cdStart);
         seen.add(local);
