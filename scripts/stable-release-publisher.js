@@ -3,7 +3,7 @@
 const { createPublisher } = require('./release-channel-publisher.js');
 const publisher = createPublisher({
   channel: 'stable',
-  versions: { '@aikdna/kdna-core': '0.37.17', '@aikdna/kdna-read': '0.13.11' },
+  versions: { '@aikdna/kdna-core': '0.37.18', '@aikdna/kdna-read': '0.13.12' },
 });
 if (require.main === module)
   publisher.main().catch(() => {

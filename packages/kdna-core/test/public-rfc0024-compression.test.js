@@ -407,7 +407,7 @@ test('cmp-case-03, cmp-case-05, cmp-case-06, cmp-case-08: 40-judgment whitepaper
     // Verify manifest metadata & min_loader_version (strictly > published 0.37.16)
     assert.equal(tier1Browser.manifest.format_version, '0.6.0');
     assert.equal(tier1Browser.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
-    assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+    assert.equal(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION);
     assert.ok(
       compareLoaderVersions(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION) >= 0,
       'Tier-1 min_loader_version must be >= RFC0024_TIER1_MIN_LOADER_VERSION (0.37.17)',
@@ -942,7 +942,7 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
   }
 });
 
-test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 / 0.38.0 / 99.0.0', async () => {
+test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.19 / 0.38.0 / 99.0.0', async () => {
   assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
   assert.equal(KDNA_LOADER_VERSION, coreVersion);
   assert.ok(
@@ -953,7 +953,7 @@ test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 
 
   const input = makeWhitepaper40Input({ judgmentCount: 4 });
   const tier1Browser = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
-  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+  assert.equal(tier1Browser.manifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION);
 
   const createReq = admitNativeCreationRequest({
     request_id: 'req:p01-tier1-node',
@@ -971,7 +971,7 @@ test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 
   assert.equal(tier1Node.status, 'produced');
   const nodeZip = inspectZipHeaders(tier1Node.bytes);
   const nodeManifest = JSON.parse(nodeZip.entries.find((e) => e.name === 'kdna.json').decoded.toString('utf8'));
-  assert.equal(nodeManifest.compatibility.min_loader_version, SUPPORTED_LOADER_VERSION);
+  assert.equal(nodeManifest.compatibility.min_loader_version, RFC0024_TIER1_MIN_LOADER_VERSION);
 
   // Admits min_loader_version === 0.37.17 cleanly across Node, Node-bytes, and Browser
   for (const r of [
@@ -982,9 +982,9 @@ test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.18 
     assert.equal(r.status, 'accepted');
   }
 
-  // Rejects 0.37.18, 0.38.0, 99.0.0 with LOADER_VERSION_UNSUPPORTED
+  // Rejects 0.37.19, 0.38.0, 99.0.0 with LOADER_VERSION_UNSUPPORTED
   const tier1Zip = inspectZipHeaders(tier1Browser.bytes);
-  for (const futureVersion of ['0.37.18', '0.38.0', '99.0.0']) {
+  for (const futureVersion of ['0.37.19', '0.38.0', '99.0.0']) {
     const specs = tier1Zip.entries.map((e) => ({
       name: e.name,
       method: e.method,

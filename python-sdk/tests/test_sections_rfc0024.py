@@ -1240,12 +1240,12 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         self.assertEqual(js_versions['supported'], SUPPORTED_LOADER_VERSION_STR)
         self.assertEqual(js_supported_tuple, SUPPORTED_LOADER_VERSION)
 
-        # Python accepts 0.37.17 Tier-1 containers and rejects 0.37.18 / 0.38.0 / 99.0.0
+        # Python accepts 0.37.17 Tier-1 containers and rejects 0.37.19 / 0.38.0 / 99.0.0
         tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)
         ok_path = self._write_asset('p01-ok.kdna', tier1_bytes)
         info = inspect_asset(ok_path)
         self.assertEqual(info['min_loader_version'], '0.37.17')
-        for future_ver in ('0.37.18', '0.38.0', '99.0.0'):
+        for future_ver in ('0.37.19', '0.38.0', '99.0.0'):
             specs = _unpack_zip_specs(tier1_bytes)
             k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
             m = json.loads(specs[k_idx][3].decode('utf-8'))
@@ -1817,7 +1817,7 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         )
         report = json.loads(proc.stdout)
         self.assertEqual(report['name'], 'aikdna')
-        self.assertEqual(report['version'], '0.9.1')
+        self.assertEqual(report['version'], '0.9.2')
         self.assertEqual(len(report['artifacts']), 2)
 
 

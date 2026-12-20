@@ -17,7 +17,8 @@
       "artifact_sha256": "f6e93b3ce71e5ded6a829ecb4badf2f29e7bc0e4bd724cc2dc60b884c3219c32",
       "release_id": 480198659,
       "release_published_at": "2026-12-13T07:51:53Z",
-      "publish_run": 49084011195
+      "publish_run": 49084011195,
+      "candidate_version": "0.37.18"
     },
     {
       "unit": "read",
@@ -30,7 +31,8 @@
       "artifact_sha256": "5ee855ddc5874a857091d2f0751b5f63326a0259135bace5f066b575a752ea9c",
       "release_id": 480202613,
       "release_published_at": "2026-12-13T07:58:38Z",
-      "publish_run": 49084576497
+      "publish_run": 49084576497,
+      "candidate_version": "0.13.12"
     },
     {
       "unit": "cli",
@@ -107,6 +109,7 @@
       "release_id": 483212371,
       "release_published_at": "2026-12-15T12:44:21Z",
       "status": "published",
+      "candidate_version": "0.9.2",
       "note": "Published to PyPI (aikdna==0.9.1) on 2026-12-15 via GitHub Actions trusted publishing."
     }
   ],

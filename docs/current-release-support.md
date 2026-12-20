@@ -16,6 +16,14 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `@aikdna/kdna-mcp-server` | `0.9.3` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 | `aikdna` (PyPI) | `0.9.1` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
 
+**Unpublished source candidates.** This branch also produces
+`@aikdna/kdna-core@0.37.18`, `@aikdna/kdna-read@0.13.12`, and `aikdna@0.9.2`.
+They are recorded only as `candidate_version` in
+[`release-coordinates.json`](./release-coordinates.json); they are not
+published on npm `latest` or PyPI and must not be described as installable
+until a Founder-authorized release establishes the registry and artifact
+evidence.
+
 **Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.3.11` (Build 38)** (DMG `9cc0e732…` · ZIP `b30b7e53…`), **KDNA Work `v0.2.1`** (`Public preview`, `Apache-2.0`, DMG `35f1b435…`), and ***AIKDNA Whitepaper* `2.2.1`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `3173893d…` · EN `9c9ea5fd…`).
 
 ## Preserved Legacy Packages (Container `0.5.0` & Compatibility)
