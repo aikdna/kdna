@@ -4,6 +4,30 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.38.0
+
+- Publishes the single-source authoring quality contract (`schema/quality-contract.json`
+  and `specs/authoring-quality-contract.md`) establishing separate `FORMAT_VALID`,
+  `CRAFT_CHECKED`, and `HUMAN_APPROVED` gates with calibrated focus-length rules
+  that exclude punctuation and whitespace.
+- Upgrades legacy `0.1.0` templates and authoring prompt to Container `0.6.0` /
+  `kdna.draft/1` and removes the stale bundled `skills/kdna-loader` copy.
+  Container `0.6.0` binary format, A/C/E/`ir_digest`, and RFC-0018 encryption
+  remain unchanged and backward-compatible. Pairs with exact Read `0.14.0`.
+
+## Read 0.14.0
+
+- Adds deterministic, backward-compatible Step 1 `catalog` routing cues (`when`
+  projected from `scope.statement` using `Intl.Segmenter` Chinese word-boundary
+  truncation, plus `section`, sparse brake flags `has_conflict` / `has_qualify` /
+  `has_exception`, `has_boundary`, and `catalog_routing_summary`) so human
+  `focus` questions stay concise without losing blind-selection routing signal.
+- Slims `compactReadResult` single-judgment closure payloads (~36–41% smaller on
+  real assets) by deferring verbose auxiliary metadata and duplicate peer fields
+  while preserving the full RFC-0005 Tier-0 safety floor (selected bodies,
+  mandatory `conflict`/`qualify`/`support` brake edges, boundaries, exceptions,
+  and misuse warnings). Pairs with exact Core `0.38.0`.
+
 ## Core 0.37.18
 
 - Unifies the Container `0.6.0` decoded entry ceiling to `16 MiB` (total

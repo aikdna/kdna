@@ -19,7 +19,7 @@ A `.kdna` work can hold six focused judgments on a single craft or forty-five co
 
 Every judgment in a `.kdna` work works best when it answers four concrete questions:
 
-1. **Concrete question (`focus`)**: What real dilemma or decision does this judgment answer?
+1. **Concrete question (`focus`)**: One genuine, natural question (`10–28` weighted units for Chinese, primary hard cap `38` with `64`-char total abuse ceiling; `6–16` words for English; punctuation and whitespace excluded; full thresholds in [`schema/quality-contract.json`](../schema/quality-contract.json)). Put triggering scenarios in `applies_when` (projected into Step 1 `compact.catalog[].when`), never by stuffing keywords into `focus`.
 2. **Clear stance & trade-off (`core_expression` + `reasons`)**: When two good goals collide (fast vs. careful, concise vs. exhaustive, bold vs. restrained), what do you protect first, what do you willingly give up, and why?
 3. **Working method & examples (`method` + `materials`)**: How do you actually evaluate a real draft, design, or situation? Include concrete positive/negative examples or source grounding.
 4. **Stop line & anti-misuse (`boundaries`, `exceptions`, `misuse`)**: Where does this judgment apply, what specific exceptions suspend it, and how do people (or AI models) commonly misapply it?
@@ -91,4 +91,4 @@ npx -y @aikdna/kdna-cli@0.47.11 diff my-work-1.0.0.kdna my-work-1.1.0.kdna --for
 - [ ] Asset-level `scope`, `boundaries`, and judgment-level `misuse` / `exceptions` clearly state where the work stops.
 - [ ] Related judgments are linked honestly (`support`, `qualify`, `conflict`, `complement`) so selective reading keeps essential premises together.
 - [ ] Authorship, version, and license metadata accurately reflect who created and approved the work.
-- [ ] `npx -y @aikdna/kdna-cli@0.47.11 validate <file.kdna>` reports `accepted`, and opening the file in **KDNA Reader** reads cleanly to a human eye.
+- [ ] `npx -y @aikdna/kdna-cli@0.47.11 validate <file.kdna>` reports `accepted` (`FORMAT_VALID`), `kdna lint` passes craft checks (`CRAFT_CHECKED`), explicit human review is recorded outside Runtime entries when claiming `HUMAN_APPROVED` (see [`specs/authoring-quality-contract.md`](../specs/authoring-quality-contract.md)), and opening the file in **KDNA Reader** reads cleanly to a human eye.

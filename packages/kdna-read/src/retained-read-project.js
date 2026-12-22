@@ -1,7 +1,7 @@
 'use strict';
 const {selectedContext}=require('./selected-context.generated.js');
 const {assetCapability,folded}=require('./project.js');
-const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
+const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation,extractCatalogRoutingHints,setCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
 function project(record) {
   const {view,request,plan}=record, ir=view.ir;
   if (request.mode==='catalog') {
@@ -14,6 +14,8 @@ function project(record) {
     const orientation=extractAssetOrientationFields({assetDecl:declarations?.[0]??null,asset_index,shared_declarations,revisions});
     if(Object.keys(orientation).length)setCatalogOrientation(content,freeze(orientation));
     if(ir){
+      const routingHints=extractCatalogRoutingHints({ir,assetDecl:declarations?.[0]??null,catalog});
+      if(Object.keys(routingHints).length)setCatalogRoutingHints(content,freeze(routingHints));
       const overviewMeta=extractAssetOverviewMetadata({ir,asset_index});
       if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(content,freeze(overviewMeta));
     }

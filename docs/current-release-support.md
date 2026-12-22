@@ -17,7 +17,7 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `aikdna` (PyPI) | `0.9.1` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
 
 **Unpublished source candidates.** This branch also produces
-`@aikdna/kdna-core@0.37.18`, `@aikdna/kdna-read@0.13.12`, and `aikdna@0.9.2`.
+`@aikdna/kdna-core@0.38.0` and `@aikdna/kdna-read@0.14.0` (Python SDK `aikdna@0.9.2` is unchanged on this line).
 They are recorded only as `candidate_version` in
 [`release-coordinates.json`](./release-coordinates.json); they are not
 published on npm `latest` or PyPI and must not be described as installable

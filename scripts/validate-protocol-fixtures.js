@@ -41,8 +41,8 @@ const AUTHORIZATION_FIXTURES = [
 const RUNTIME_MANIFEST_FIXTURES = [
   ...AUTHORIZATION_FIXTURES,
   'examples/minimal/kdna.json',
-  'templates/minimal-domain/kdna.json',
-  'templates/standard-domain/kdna.json',
+  'fixtures/container/legacy-minimal-domain/kdna.json',
+  'fixtures/container/legacy-standard-domain/kdna.json',
   'fixtures/expected/manifest_protected.json',
   'fixtures/container/invalid-bad-checksum/kdna.json',
 ];

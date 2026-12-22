@@ -942,7 +942,7 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
   }
 });
 
-test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.19 / 0.38.0 / 99.0.0', async () => {
+test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.38.1 / 0.39.0 / 99.0.0', async () => {
   assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
   assert.equal(KDNA_LOADER_VERSION, coreVersion);
   assert.ok(
@@ -982,9 +982,9 @@ test('P0-1: Tier-1 min_loader_version stamps 0.37.17 and loader rejects 0.37.19 
     assert.equal(r.status, 'accepted');
   }
 
-  // Rejects 0.37.19, 0.38.0, 99.0.0 with LOADER_VERSION_UNSUPPORTED
+  // Rejects 0.38.1, 0.39.0, 99.0.0 with LOADER_VERSION_UNSUPPORTED
   const tier1Zip = inspectZipHeaders(tier1Browser.bytes);
-  for (const futureVersion of ['0.37.19', '0.38.0', '99.0.0']) {
+  for (const futureVersion of ['0.38.1', '0.39.0', '99.0.0']) {
     const specs = tier1Zip.entries.map((e) => ({
       name: e.name,
       method: e.method,

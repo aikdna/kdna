@@ -1,0 +1,46 @@
+{
+  "format": "kdna.draft/1",
+  "asset": {
+    "id": "example-minimal-domain",
+    "type": "domain",
+    "title": "Deep Work Scheduling Tradeoffs",
+    "summary": "Two concise example judgments showing Container 0.6.0 authoring shape with natural single-question focus entries.",
+    "language": "en",
+    "version": "0.1.0"
+  },
+  "scope": "Personal scheduling tradeoffs between protected creative blocks and short-notice external requests.",
+  "actors": [
+    {
+      "id": "author",
+      "name": "Example Author",
+      "kind": "person"
+    }
+  ],
+  "highest_question": "When short-notice requests interrupt planned work, what gives way first?",
+  "boundaries": "Synthetic starter template; excludes family emergencies and binding legal obligations.",
+  "judgments": [
+    {
+      "id": "decision:protect-focus-block",
+      "focus": "When do short-notice invitations give way to planned work?",
+      "statement": "Decline or reschedule invitations that break this week's protected work block unless they move past the current milestone.",
+      "applies_when": "Evaluating speaking, advisory, or podcast invitations due within two weeks during an active sprint.",
+      "boundaries": "Yields when the request directly tests the active milestone with real users and takes under half a day.",
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Break the protected block for a timely invitation or hold the block and defer the request.",
+          "factors": "Short-term visibility versus compounding progress on the active milestone.",
+          "priority_rule": "Compounding milestone progress outweighs scattered short-term visibility.",
+          "accepted_cost": "Accept missing some timely events and declining politely."
+        }
+      }
+    },
+    {
+      "id": "decision:defer-not-ghost",
+      "focus": "How should I decline an invitation without burning goodwill?",
+      "statement": "Reply promptly with a clear no and, only when you genuinely mean it, offer one concrete future window instead of vague deferral.",
+      "applies_when": "Sending a refusal to a colleague or organizer after deciding not to join.",
+      "boundaries": "Do not promise future dates you do not expect to keep."
+    }
+  ]
+}

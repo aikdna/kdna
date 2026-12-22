@@ -2,6 +2,31 @@ import type { ModelViewBody, ModelViewCatalogSection, ModelViewDeferredSummary }
 
 export declare const COMPACT_READ_CONTRACT: 'kdna.read.compact/1.2.0';
 export declare const OVERVIEW_READ_CONTRACT: 'kdna.read.overview/1.0.0';
+export declare const CATALOG_WHEN_MAX_UNITS: 12;
+export interface CatalogRoutingHint {
+  readonly when?: string;
+  readonly section?: string;
+  readonly has_conflict?: true;
+  readonly has_qualify?: true;
+  readonly has_boundary?: true;
+  readonly has_exception?: true;
+}
+export interface CatalogRoutingSummary {
+  readonly cue_source: 'scope';
+  readonly all_have_boundary?: true;
+  readonly counts: {
+    readonly judgments: number;
+    readonly conflict: number;
+    readonly qualify: number;
+    readonly boundary: number;
+    readonly exception: number;
+  };
+}
+export interface CompactCatalogEntry extends CatalogRoutingHint {
+  readonly judgment_id: string;
+  readonly focus: string | null;
+  readonly lifecycle?: unknown;
+}
 export type CompactBudgetStrategy = 'reject' | 'degrade';
 export interface CompactTargetSelector {
   readonly kind: string;
@@ -75,6 +100,8 @@ export interface CompactReadOptions {
   readonly maxBytes?: number;
   readonly budgetStrategy?: CompactBudgetStrategy;
   readonly includeHandles?: boolean;
+  readonly includeCatalogHints?: boolean;
+  readonly includeCatalogSection?: boolean;
   readonly maxInlineBrakeHops?: number;
   readonly target?: CompactTargetSelector;
   readonly envelope?: unknown;
@@ -92,7 +119,8 @@ export interface CompactReadView {
   readonly attested?: ModelViewBody['fingerprint']['attested'];
   readonly expanded_target?: CompactTargetSelector;
   readonly expanded_item?: Readonly<Record<string, unknown>>;
-  readonly catalog?: ReadonlyArray<{ readonly judgment_id: string; readonly focus: string | null; readonly lifecycle?: unknown; }>;
+  readonly catalog?: ReadonlyArray<CompactCatalogEntry>;
+  readonly catalog_routing_summary?: CatalogRoutingSummary;
   readonly highest_question?: string;
   readonly value_order?: ReadonlyArray<string>;
   readonly sections?: ReadonlyArray<CompactSectionHeader | (Omit<ModelViewCatalogSection, 'range'> & { readonly range: string | null })>;
@@ -208,3 +236,12 @@ export interface AssetOverviewView {
 export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
 export declare function projectAssetOverview<T>(input: T, options?: AssetOverviewOptions): T extends ModelViewBody ? AssetOverviewView : AssetOverviewView | T;
+export declare function extractCatalogRoutingHints(input?: {
+  readonly ir?: Readonly<Record<string, unknown>>;
+  readonly assetDecl?: Readonly<Record<string, unknown>>;
+  readonly relationships?: ReadonlyArray<unknown>;
+  readonly sections?: ReadonlyArray<unknown>;
+  readonly catalog?: ReadonlyArray<unknown>;
+  readonly maxWhenUnits?: number;
+}): Readonly<Record<string, CatalogRoutingHint>>;
+export declare function getCatalogRoutingHints(target: unknown): Readonly<Record<string, CatalogRoutingHint>> | null;

@@ -19,7 +19,7 @@
 
 写判断时，尽量把下面四件事说透：
 
-1. **它回答什么具体难题（`focus`）**：别写空泛大词，直接写出人在真实处境里会碰到的两难问题。
+1. **它回答什么具体难题（`focus`）**：写成一个自然、真实的单问句（中文 `10–28` 权重单元，主控硬顶 `38` 权重单元、`64` 字符仅作含 ASCII 技术词与标点的总长防滥用上限；英文 `6–16` 词；标点与空白不计入权重；完整阈值见 [`schema/quality-contract.json`](../schema/quality-contract.json)）。触发场景写在 `applies_when` 里（自动投影为 Step 1 `compact.catalog[].when`），绝不要往 `focus` 里硬塞关键词。
 2. **明确立场与取舍理由（`core_expression` + `reasons`）**：当两个好目标冲突时（比如“快”与“稳”、“简洁”与“周全”、“克制”与“情绪饱满”），先保哪一个、主动放弃什么、为什么这样选。
 3. **怎么判断与真实例子（`method` + `materials`）**：给出可落地的审视步骤、判断依据，或正反对照例子。
 4. **停手边界、例外与常见误用（`boundaries`、`exceptions`、`misuse`）**：说清什么情况下成立、遇到什么例外必须切换做法、最容易被怎么曲解滥用。
@@ -91,4 +91,4 @@ npx -y @aikdna/kdna-cli@0.47.11 diff my-work-1.0.0.kdna my-work-1.1.0.kdna --for
 - [ ] 作品整体范围、停手边界、例外情况与常见误用都交代清楚。
 - [ ] 彼此有前提支撑、限定制约或张力冲突的判断已经连好关系，确保按需读取时不断章取义。
 - [ ] 作者署名、版本号、来源出处与许可协议如实标注。
-- [ ] `npx -y @aikdna/kdna-cli@0.47.11 validate <file.kdna>` 通过，且在 **KDNA Reader** 里用人眼通读自然顺畅。
+- [ ] `npx -y @aikdna/kdna-cli@0.47.11 validate <file.kdna>` 通过（`FORMAT_VALID`），`kdna lint` 表达与语义检查通过（`CRAFT_CHECKED`），如声明 `HUMAN_APPROVED` 已在 Runtime 外记录显式逐条人工确认（见 [`specs/authoring-quality-contract.md`](../specs/authoring-quality-contract.md)），且在 **KDNA Reader** 里用人眼通读自然顺畅。

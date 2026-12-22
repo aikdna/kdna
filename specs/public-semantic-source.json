@@ -89,8 +89,8 @@
     },
     {
       "path": "specs/public-contract-decisions.json",
-      "bytes": 50855,
-      "sha256": "e0f917d9988d407f84e220fc55e6d09dd8c3816c1e1dcb1d1b815f6562646c78"
+      "bytes": 50851,
+      "sha256": "a9214bae56936c89110f37d19e6d5c85dee367f161d17f2b9c1c1f94a97c42c0"
     },
     {
       "path": "specs/public-source-map.json",
@@ -99,13 +99,13 @@
     },
     {
       "path": "specs/public-version-policy.md",
-      "bytes": 13174,
-      "sha256": "d0785543941f28f663168320e8f2fe676b66994651a5f838e9f18ef268350b6a"
+      "bytes": 13172,
+      "sha256": "9cc07a3479bd35aa6d21d18f9158d89cefe30c0f5b597e40f9f420ed8fe682df"
     },
     {
       "path": "specs/read-contract.md",
-      "bytes": 11842,
-      "sha256": "c4fc0231d41b4fcda397931ae98e1a58dfa11f53ebd3cbcab9dbde1e6b2b7d5f"
+      "bytes": 11840,
+      "sha256": "c28134a062a2b050381517348f80e6cae6f043072648c2a48e96a960708320aa"
     },
     {
       "path": "specs/execution-contract-0.3.md",
@@ -31449,8 +31449,8 @@
   },
   "engineering": {
     "package_versions": {
-      "core": "0.37.18",
-      "read": "0.13.12"
+      "core": "0.38.0",
+      "read": "0.14.0"
     },
     "adapter_bindings": {
       "ReadCallResult": "readNode/readBrowser",
@@ -32865,7 +32865,7 @@
   "transport_admission": {
     "authority": "READ-TRANSPORT-ADMISSION",
     "contract": "kdna.read-transport-admission/0.2.1",
-    "package_version": "0.13.12",
+    "package_version": "0.14.0",
     "public_subpath": "@aikdna/kdna-read/transport",
     "function": "admitReadTransportResponse",
     "schema_path": "specs/read-transport-admission-0.2.1.schema.json",
@@ -35920,8 +35920,8 @@
     ],
     "specification": {
       "path": "specs/protection-admission.md",
-      "bytes": 38235,
-      "sha256": "59b00b25b2c222a60f3dd7c1d7ede98e0a596cc1493ffc74bd17dcd6dead05a6"
+      "bytes": 38233,
+      "sha256": "3c5aa19ea8606d5392f0fcb20aeb73983f96f5c3cb063e24955f04aa47416986"
     },
     "non_schema_rules": [
       {
@@ -36273,8 +36273,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.18",
-        "@aikdna/kdna-read": "0.13.12"
+        "@aikdna/kdna-core": "0.38.0",
+        "@aikdna/kdna-read": "0.14.0"
       }
     },
     "r2_interpretation": "Unknown critical semantics reject in all modes; no ProtectedAdmissionCatalogOnly result/observation arm.",
@@ -36748,8 +36748,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.18",
-        "@aikdna/kdna-read": "0.13.12"
+        "@aikdna/kdna-core": "0.38.0",
+        "@aikdna/kdna-read": "0.14.0"
       }
     }
   },
@@ -37570,8 +37570,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.37.18",
-        "@aikdna/kdna-read": "0.13.12"
+        "@aikdna/kdna-core": "0.38.0",
+        "@aikdna/kdna-read": "0.14.0"
       }
     }
   },
@@ -42101,8 +42101,8 @@
       },
       "package_versions": [
         {
-          "core": "0.37.18",
-          "read": "0.13.12"
+          "core": "0.38.0",
+          "read": "0.14.0"
         }
       ],
       "preservation": "The released Core 0.37.0 / Read 0.11.1 pair and its three binding-7 schemas remain unchanged historical coordinates. This candidate adds retained browser protected projection and independent lifecycle; registry, consumer acceptance and publication are separate evidence."
@@ -43304,8 +43304,8 @@
           "truth": "Integrity fields record original browser admission checksums/signature and A/C/E; retained projection does not claim AEAD/password authentication, new digest/domain/signature validation or physical IO. Read contract is independently kdna.protected-browser-read/0.1.0-candidate with ordinary projected content fields plus explicit browser verification."
         },
         "package_versions": {
-          "core": "0.37.18",
-          "read": "0.13.12"
+          "core": "0.38.0",
+          "read": "0.14.0"
         },
         "candidateVersionTuple06": {
           "container": "0.6.0",

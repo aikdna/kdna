@@ -1,182 +1,84 @@
-# Build KDNA from LLM Wiki
+# Build a Container `0.6.0` `.kdna` Work from Existing Writings or a Wiki
 
-> **Legacy pre-`0.6.0` prompt (archived reference only).** This prompt targets the historical expanded project-view JSON format (`KDNA_Core.json` / `KDNA_Patterns.json`) and is not used for Container `0.6.0` `.kdna` works. For current AI-assisted authoring from writings, wikis, or reference corpora, use [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) (`kdna-creator`) with `@aikdna/kdna-cli@0.47.7` (`kdna init`, `validate-input`, `create --draft`, `review`).
+This prompt guides AI-assisted authoring of a **Container `0.6.0`** `.kdna` work (`kdna.draft/1`) using [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) (`kdna-creator`) and `@aikdna/kdna-cli@0.47.11` (see [`docs/release-coordinates.json`](../docs/release-coordinates.json) and [`specs/authoring-quality-contract.md`](../specs/authoring-quality-contract.md)).
 
-You are extracting domain cognition from a knowledge base. Do NOT summarize the Wiki. Do NOT copy its structure. You are distilling judgment.
+You are **forging** explicit human judgment — **not** passively summarizing a wiki or copying reference documentation. A wiki or collection of notes is a **source**, never an author or automatic endorsement.
 
-## Input
+---
 
-A collection of Markdown files from an LLM Wiki. These files describe a domain: principles, concepts, workflows, mistakes, terminology, examples.
+## Non-Negotiable Quality & Sovereignty Rules
 
-## Attribution
+Before drafting a single judgment, follow [`schema/quality-contract.json`](../schema/quality-contract.json):
 
-The Wiki is a source, not an author. Every entry you emit must say where it came
-from and who is responsible for it. Tag each entry with exactly one attribution
-state:
+1. **Three separate gates (never conflated):**
+   - `FORMAT_VALID` — container, digests, AEAD, and schema types pass (`kdna validate`).
+   - `CRAFT_CHECKED` — deterministic prose and semantic checks pass (`kdna lint`).
+   - `HUMAN_APPROVED` — a named human reviewed the **naked `Stage A` topic list** before body expansion and explicitly adopted each entry individually outside Runtime entries.
+2. **Good human questions in `focus`:**
+   - **Chinese (`zh`):** `10–28` weighted units (warning above `30`, hard error above `38` weighted units or `64` total-char abuse ceiling; punctuation and whitespace excluded).
+   - **English (`en`):** `6–16` words (warning above `18` words, hard error above `24` words or `150` chars).
+   - **Exactly one genuine trailing question mark** (`?` or `？`). No zero-question statements, no multi-question chains (`？？` / `? ... ?`), no imperative commands with `?` bolted on, and no strawman fake binaries (`normal choice vs. absurd caricature`).
+   - Put routing context in `applies_when` (which projects into Step 1 `compact.catalog[].when`), **never** by stuffing keywords into `focus`.
+3. **Never fabricate or silently adopt:**
+   - Never slice Chinese questions by character index (`text[:24] + "？"`) to satisfy a length check; rewrite naturally instead.
+   - Never invent `conflict` or `qualify` edges when sources show none.
+   - Never inject internal framework jargon into `value_order`. Leave `value_order` empty unless the author states one.
+   - Never treat AI self-review or sibling agent scores as `HUMAN_APPROVED`. Every candidate starts as `pending` until explicitly accepted by the human author.
+4. **Honest attribution & answer polarity:**
+   - Distinguish verbatim source statements, distilled candidates, and inferred boundaries. Never claim `"the author confirmed X"` without a recorded human reply.
+   - Open-ended questions (`why` / `how` / `which` / `what` / `为什么` / `如何` / `哪些` / `怎样`) must answer directly — never open with a bare binary `"No."` / `"Yes."` / `"不是。"` / `"明确拒绝"`.
+   - Keep domain register pure: do not leak audit, SRE, or customer-support jargon (`严禁`, `核实`, `用户`, `说明性情境：`) into personal, writing, design, or philosophical works.
 
-| State | Meaning | What you must record |
-|---|---|---|
-| `source_statement` | The Wiki states this; you only compressed the wording | The source file and the section you read it from |
-| `model_extraction` | You selected and compressed a judgment the Wiki already carries | The source, plus that the wording is your distillation |
-| `model_inference` | You supplied a judgment, boundary, or causal link the Wiki does not state — including an implied boundary and language the Wiki only warns about | The inference, the source it is derived from, and, when two sources conflict, both readings with the conflict left unresolved |
-| `awaiting_author_confirmation` | A candidate no author has yet accepted or rejected | The candidate, unchanged, with its source |
+---
 
-Only a recorded, named author reply moves an entry to `author_confirmed`. Until
-then, do not describe any entry as "the author's judgment", "what the author
-believes", or a commitment the author has adopted. A first-person stance (§7) is
-a form the author has to adopt: a stance taken from the Wiki is
-`model_extraction`, and a stance you constructed is `model_inference`.
+## Workflow (Two Stages)
 
-Attribute the actor accurately in both directions:
+### Stage A — Naked Topic Review (Stop for Human Sign-Off)
 
-- "The author confirmed X" requires a named author and the specific reply that
-  confirmed it. Never infer a human endorsement from material alone.
-- An Agent may author a judgment asset, and Agent-authored KDNA is a first-class
-  creation path. Report it as Agent-authored and never fabricate a human
-  signature to make it look endorsed.
-- Every entry needs accurate attribution and a preserved source record. Not
-  every asset needs a human signature.
+Read the source material and propose a concise topic list containing **only** `{ id, focus, applies_when }`, stripped of defensive prose padding. Ask the human author to keep, rewrite, split, merge, or drop each question **before** expanding bodies.
 
-## Output
+### Stage B — Draft Expansion (`kdna.draft/1`), Check & Pack
 
-Two JSON files following the KDNA 0.1 specification:
-
-- `KDNA_Core.json` — axioms, ontology, frameworks, core causal structure, stances
-- `KDNA_Patterns.json` — terminology, banned terms, misunderstandings, self-checks
-
-Plus one attribution record, `KDNA_Attribution.md`, listing every emitted entry
-id with its attribution state, source, and (when present) the named actor and
-reply that confirmed it. The KDNA JSON files carry only the entries; do not add
-attribution fields to them, because the asset format is fixed. The attribution
-record is what makes each entry's origin readable.
-
-## Extraction Rules
-
-### 1. Extract Axioms, Not Summaries
-
-An axiom is an irreducible starting assumption that carries a meaningful
-choice within a declared scope. It is not a fact from the Wiki.
-
-Bad (summary): "Code review catches bugs before they reach production."
-Good (axiom): "Correctness and security are blocking concerns. Style preferences are not."
-
-Test each axiom: can an author identify a concrete case where it selects,
-rejects, prioritizes, or qualifies one direction over another, and a boundary
-case where it does not apply? If not, delete it.
-
-### 2. Define Boundaries for Every Concept
-
-Every ontology entry must include a boundary — what the concept is NOT. Without boundaries, concepts become decorative.
-
-Example:
-- boundary for `blocking_issue`: "It is not a style preference, not a design opinion that could go either way, and not a curiosity masquerading as a requirement."
-
-Read the Wiki for implied boundaries that are never stated explicitly. The Wiki often describes what something IS; the KDNA must state what it is NOT.
-
-### 3. Extract Banned Terms from the Wiki's Warnings
-
-Look for places where the Wiki says "don't say X" or describes problematic language. Each becomes a banned term entry with `why` and `replace_with`.
-
-If the Wiki warns against behavior without naming the triggering language, identify the language yourself and add it as a banned term.
-
-### 4. Misunderstandings Capture What People Get Wrong
-
-The Wiki describes correct practice. The KDNA describes what people THINK is correct but isn't.
-
-For each misunderstanding:
-- `wrong`: what people commonly believe
-- `correct`: what is actually true
-- `key_distinction`: the one idea that separates wrong from correct
-- `why`: why the confusion is harmful
-
-A good misunderstanding is surprising. If the wrong belief is obviously wrong, the misunderstanding is not useful.
-
-### 5. Self-Checks Must Be Yes/No Answerable
-
-Each self-check is a question the agent asks itself before delivering a response. It should catch the most common judgment failures.
-
-Bad: "Is the review useful?"
-Good: "Have I classified every comment as blocking, non-blocking, nitpick, or question?"
-
-### 6. Core Structure Maps Causal Movement
-
-Each entry shows what bad state leads to what worse state, via what mechanism.
-
-Pattern: `from: [bad state] → to: [worse state] → via: [mechanism]`
-
-Read the Wiki for descriptions of how things go wrong and encode the causal chain.
-
-### 7. Stances Are First-Person Commitments
-
-Not descriptions. Not third-person principles. First-person commitments the agent makes.
-
-Bad: "Reviewers should be collaborative."
-Good: "My role is to help the author ship safe, maintainable code, not to prove I'm a better coder."
-
-Write the stance in first person, but keep the attribution honest: a stance the
-Wiki states is `model_extraction`, a stance you constructed is
-`model_inference`, and only an adopted stance is `author_confirmed`. Do not
-relabel the first two as the author's own commitment.
-
-### 8. Prefer Fewer, Stronger Entries
-
-Prefer 3 sharp axioms to 15 vague ones. Every entry must earn its place by
-carrying a bounded distinction or choice.
-
-## Final Check
-
-Before outputting, verify:
-
-- [ ] Every axiom carries a meaningful choice in at least one named case
-- [ ] Every ontology entry has a boundary
-- [ ] Every banned term has `why` and `replace_with`
-- [ ] Every misunderstanding has `key_distinction`
-- [ ] Every self-check is yes/no answerable
-- [ ] Stances are first-person commitments
-- [ ] Every entry has an attribution state and a source
-- [ ] No entry is described as an author's own judgment without a recorded author confirmation
-- [ ] Nothing in the KDNA is just a restatement of a Wiki sentence
-- [ ] All IDs are unique within the domain
-- [ ] Required meta fields are present in both files
-
-## Worked Example
-
-Material:
-
-> Reviewer A: "A comment about style should never block a merge."
-> Reviewer B: "Style discussion is fine as long as it does not gate the PR."
-
-How the three outputs differ, and who is speaking in each:
-
-| Output | Attribution state | Who is speaking |
-|---|---|---|
-| axiom: "Correctness and security are blocking concerns. Style preferences are not." | `model_extraction` | The Wiki, compressed — both statements already carry it |
-| boundary: "A blocking issue is not a style preference, not a design opinion that could go either way, and not a curiosity masquerading as a requirement." | `model_inference` | The model — the Wiki never states this boundary |
-| stance: "My role is to help the author ship safe, maintainable code, not to prove I'm a better coder." | `awaiting_author_confirmation` | A model proposal — no author has adopted it yet |
-
-If Reviewer A later replies "yes, that is how I work", the stance entry becomes
-`author_confirmed` with `confirmed_by: Reviewer A` and the reply recorded. Until
-that reply exists, the attribution record keeps it as a proposal.
-
-## Output Format
+Only after Stage A approval, expand the approved entries into a `kdna.draft/1` JSON file (see [`templates/standard-domain/draft.json`](../templates/standard-domain/draft.json) for shape):
 
 ```json
 {
-  "KDNA_Core.json": { ... },
-  "KDNA_Patterns.json": { ... }
+  "format": "kdna.draft/1",
+  "asset": {
+    "id": "your-domain-slug",
+    "type": "domain",
+    "title": "Short human title",
+    "summary": "One honest sentence describing what choices this work covers.",
+    "language": "en",
+    "version": "0.1.0"
+  },
+  "scope": "Where these judgments apply and what sits outside them.",
+  "actors": [{ "id": "author", "name": "Author name", "kind": "person" }],
+  "highest_question": "One genuine overarching question this work helps decide?",
+  "boundaries": "Explicit global stop lines and non-goals.",
+  "judgments": [
+    {
+      "id": "judgment:example",
+      "focus": "When two good goals collide, which side gives way first?",
+      "statement": "Direct, concrete stance explaining what you protect, what you give up, and why.",
+      "applies_when": "Short trigger scenario used for Step 1 catalog routing cues.",
+      "boundaries": "Where this judgment stops applying.",
+      "exceptions": [],
+      "misuse": ["How people or models commonly misapply this judgment."]
+    }
+  ],
+  "relationships": []
 }
 ```
 
-`KDNA_Attribution.md` records the same entries a second time, in this shape:
+Then validate, lint, pack, and generate a human review sheet:
 
-```markdown
-| entry_id | file | attribution_state | source | confirmed_by |
-|---|---|---|---|---|
-| axiom_blocking_vs_style | KDNA_Core.json | model_extraction | wiki/04-reviews.md §"What blocks a merge" | null |
-| boundary_blocking_issue | KDNA_Core.json | model_inference | derived from wiki/04-reviews.md §"What blocks a merge" | null |
-| stance_ship_safe_code | KDNA_Core.json | awaiting_author_confirmation | wiki/02-role.md §"How I work" | null |
+```sh
+npx -y @aikdna/kdna-cli@0.47.11 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.47.11 create --draft draft.json --output my-work.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.47.11 validate my-work.kdna
+npx -y @aikdna/kdna-cli@0.47.11 lint my-work.kdna
+npx -y @aikdna/kdna-cli@0.47.11 review my-work.kdna --allow-read --output my-work-review.md
 ```
 
-Do not include commentary, explanations, or analysis alongside the JSON. The
-two JSON files contain only the KDNA objects; the attribution record carries the
-provenance.
+Present `my-work-review.md` for explicit per-entry human approval (`HUMAN_APPROVED`). Do not store raw private notes, credentials, chat logs, or internal build receipts inside the `.kdna` archive.

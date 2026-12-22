@@ -1256,3 +1256,243 @@ test('compact-view exports verbatim REALITY_FIRST_PREAMBLE identically in CJS an
   const esmMod = await import('../src/compact-view.mjs');
   assert.equal(esmMod.REALITY_FIRST_PREAMBLE, EXPECTED);
 });
+
+test('catalog routing hints enrich compact.catalog without mutating wire catalog shape', async () => {
+  const crypto = require('node:crypto');
+  const migration = req('@aikdna/kdna-core/source-migration-node');
+  const bn = req('@aikdna/kdna-core/sections-bytes-node');
+  const rnCore = req('@aikdna/kdna-core/retained-sections-node');
+  const rnRead = req('@aikdna/kdna-read/retained-sections-node');
+  const { CATALOG_WHEN_MAX_UNITS, extractCatalogRoutingHints, getCatalogRoutingHints } = req('@aikdna/kdna-read/compact-view');
+  const nativeTuple = require(path.join(coreDir, 'src/public-contract/sections/contract.json')).module.versionTuple;
+
+  const { asset, bytes } = prepared('complex', a => {
+    const [j0, j1, j2] = a.payload.judgments;
+    j0.focus = 'AIKDNA 究竟是什么，为解决什么问题而存在？';
+    j0.scope = { statement: '面向“AI 将比人类更会判断、因此人类判断资产终将被淘汰”的核心质疑，辨析方向主权。' };
+    j0.boundaries = {
+      state: 'provided',
+      value: [{ id: 'b-j0-1', effect: 'limit', statement: 'Do not apply outside scope.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'judgments', judgment_refs: [j0.id] }, exception_refs: ['ex-j0-1'] }],
+    };
+    j0.exceptions = {
+      state: 'provided',
+      value: [{ id: 'ex-j0-1', statement: 'Narrow emergency override.', boundary_ref: 'b-j0-1', applies_to: { kind: 'judgments', judgment_refs: [j0.id] }, when: { kind: 'condition', id: 'cond-j0-ex' }, effect: { kind: 'replace_limit', replacement: { id: 'b-j0-rep', effect: 'limit', statement: 'Reversible containment only.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'judgments', judgment_refs: [j0.id] }, exception_refs: [] } } }],
+    };
+    a.payload.conditions.push({ id: 'cond-j0-ex', owner_ref: { kind: 'judgment', id: j0.id }, expression: { kind: 'interpreted', statement: 'Emergency condition holds.' } });
+    j1.scope = { statement: 'Short trigger cue.' };
+    j1.boundaries = { state: 'none', value: null };
+    j2.scope = { statement: 'When reviewing conflicting goals under strict latency limits and tight budgets.' };
+    a.payload.relationships.push(
+      { id: 'rel-c-01', kind: { term: 'conflict' }, direction: 'undirected', participants: [{ judgment_ref: j0.id, role: { term: 'side_a' } }, { judgment_ref: j1.id, role: { term: 'side_b' } }], operator: { term: 'conflicts_with' }, effect: { term: 'preserves_disagreement' }, statement: 'Direct tension.' },
+      { id: 'rel-q-12', kind: { term: 'qualify' }, direction: 'directed', participants: [{ judgment_ref: j2.id, role: { term: 'qualifier' } }, { judgment_ref: j1.id, role: { term: 'qualified' } }], operator: { term: 'qualifies' }, effect: { term: 'limits_interpretation' }, statement: 'j2 qualifies j1.' },
+    );
+  });
+
+  const expectedA = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  const migReq = migration.admitSourceMigrationRequest({
+    request_id: 'mig:cat-hints', tuple: structuredClone(nativeTuple), operation: 'migrate_public_source',
+    source_expected_A: expectedA, timeout_ms: 60000, signature_policy: { requireSignature: false, expectedPublicKeyHex: null },
+  });
+  const migrated = await migration.migratePublicSourceNode(bytes, migReq.request, migration.createNativeSourceMigrationAuthority(() => true));
+  const bytes06 = new Uint8Array(migrated.bytes);
+  const wholeCand = { request_id: 'admit:ch', tuple: nativeTuple, budget_bytes: 8000000, mode: 'whole_asset', selection: null, handle: null };
+  const nodeAdm = await bn.admitSectionBytesNode(bytes06, req('@aikdna/kdna-core/sections-node').admitSectionRequest(wholeCand), bn.createNativeSectionByteReadAuthority(() => true));
+  const catCand = { request_id: 'cat:ch', tuple: nativeTuple, budget_bytes: 8000000, mode: 'catalog', selection: null, handle: null };
+  const catPrep = await rnCore.prepareRetainedSectionRead(nodeAdm.snapshot, rnCore.admitRetainedSectionRequest(catCand).request, rnCore.createRetainedSectionReadAuthority(() => true));
+  const catHost = rnRead.createTrustedHostReadProvider({
+    observe: ({ request: reqObj, preparation }) => ({
+      host_id: 'host:ch', host_epoch: 'epoch:1', decision_id: 'dec:ch',
+      operation_id: preparation.intent.operation_id, request_id: reqObj.request_id,
+      request_digest: preparation.request_digest, origin: preparation.origin,
+      intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+      scope: [...new Set([...preparation.intent.projection_node_ids, ...preparation.intent.descriptor_node_ids])].sort(),
+      issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:ch',
+    }),
+    deliver: () => true,
+  });
+  const catRaw = await rnRead.readRetainedSection(catPrep.prepared, catHost);
+  assert.equal(catRaw.envelope.status, 'catalog_only');
+  // Raw wire catalog entries remain strictly backward compatible (no extra keys).
+  assert.deepEqual(Object.keys(catRaw.envelope.content.catalog[0]).sort(), ['focus', 'judgment_id', 'node_ref', 'parent_ref']);
+
+  const body = projectModelView(catRaw, { mode: 'catalog' });
+  assert.deepEqual(Object.keys(body.content.catalog[0]).sort(), ['focus', 'judgment_id', 'node_ref', 'parent_ref']);
+  assert.ok(getCatalogRoutingHints(body), 'routing hints travel via WeakMap side-channel');
+
+  const compact = compactReadResult(body);
+  const [e0, e1, e2] = compact.catalog;
+  assert.equal(e0.has_conflict, true);
+  assert.equal(e0.has_boundary, true, 'partial boundary assets emit per-entry has_boundary');
+  assert.equal(e0.has_exception, true);
+  assert.ok(e0.when && e0.when.endsWith('…'));
+  // Balanced quotes when truncating inside quoted Chinese scope text.
+  const openCount = [...e0.when].filter(c => c === '“').length;
+  const closeCount = [...e0.when].filter(c => c === '”').length;
+  assert.equal(openCount, closeCount, `truncated when cue must balance quotes: ${e0.when}`);
+  assert.equal(e1.when, 'Short trigger cue.');
+  assert.equal(e1.has_conflict, true);
+  assert.equal(e1.has_qualify, true);
+  assert.equal(e1.has_boundary, undefined);
+  assert.ok(e2.when && e2.when.endsWith('…'));
+  assert.equal(compact.catalog_routing_summary?.all_have_boundary, undefined);
+  assert.equal(compact.catalog_routing_summary?.counts.conflict, 2);
+  assert.equal(compact.catalog_routing_summary?.counts.qualify, 1);
+  assert.equal(compact.catalog_routing_summary?.counts.exception, 1);
+
+  // Opt-out produces legacy bare catalog entries.
+  const bare = compactReadResult(body, { includeCatalogHints: false });
+  assert.deepEqual(Object.keys(bare.catalog[0]).sort(), ['focus', 'judgment_id']);
+  assert.equal(bare.catalog_routing_summary, undefined);
+
+  // ESM export parity check.
+  const esmMod = await import('../src/compact-view.mjs');
+  assert.equal(esmMod.CATALOG_WHEN_MAX_UNITS, CATALOG_WHEN_MAX_UNITS);
+  assert.equal(typeof esmMod.extractCatalogRoutingHints, 'function');
+  assert.equal(typeof esmMod.getCatalogRoutingHints, 'function');
+  assert.deepEqual(extractCatalogRoutingHints({ ir: null }), {});
+});
+
+test('extractCatalogWhenCue preserves Chinese word boundaries and strips dangling function words', () => {
+  const { extractCatalogWhenCue } = require('../src/util.js');
+  const elite = extractCatalogWhenCue('回应“只有顶尖专家或学者才配拥有判断文件”的精英化误区。');
+  assert.ok(elite && elite.endsWith('…'));
+  assert.ok(!elite.includes('专家或学'), `must not chop 学者 mid-word: ${elite}`);
+  assert.ok(!elite.endsWith('或”…') && !elite.endsWith('或…'), `must strip dangling 或: ${elite}`);
+  assert.equal([...elite].filter(c => c === '“').length, [...elite].filter(c => c === '”').length, `quotes balanced: ${elite}`);
+
+  const clutter = extractCatalogWhenCue('高压交谈现场需要收束杂乱思绪、事前准备时使用。');
+  assert.ok(clutter && clutter.endsWith('…'));
+  assert.ok(!clutter.includes('收束杂'), `must not chop 杂乱 mid-word: ${clutter}`);
+
+  const aiEra = extractCatalogWhenCue('追问 AI 时代为何仍需亲身修炼沟通。');
+  assert.ok(aiEra && aiEra.endsWith('…'));
+  assert.ok(!aiEra.includes('仍需亲'), `must not chop 亲身 mid-word: ${aiEra}`);
+
+  const landing = extractCatalogWhenCue('事后复盘一次重要谈话是否真正落地。');
+  assert.ok(landing && landing.endsWith('…'));
+  assert.ok(!landing.includes('谈话是'), `must not chop 是否 mid-word: ${landing}`);
+
+  const abund = extractCatalogWhenCue('阐明在执行力无限充裕的世界里如何决策。');
+  assert.ok(abund && !abund.endsWith('的…'), `must strip dangling 的: ${abund}`);
+
+  const hardTalk = extractCatalogWhenCue('事后复盘一次艰难谈话的结果与取舍。');
+  assert.ok(hardTalk && !hardTalk.endsWith('的…'), `must strip dangling 的: ${hardTalk}`);
+
+  const justIs = extractCatalogWhenCue('正面回答“.kdna 不就是”个文件吗。');
+  assert.ok(justIs && !justIs.includes('不就”'), `must not slice 是 out of 就是: ${justIs}`);
+  assert.equal([...justIs].filter(c => c === '“').length, [...justIs].filter(c => c === '”').length, `quotes balanced: ${justIs}`);
+
+  const ver = extractCatalogWhenCue('系统阐明容器 0.6.0 与未来演进边界。');
+  assert.ok(ver && !/0\.6…$/.test(ver), `must not truncate version token to 0.6…: ${ver}`);
+});
+
+test('compact exact_selection defers non-qualifier materials, long sources, worldview, and revisions while preserving Tier-0 brakes and distinct attribution', async () => {
+  const { result } = await readMembers({ edit: asset => {
+    const actorMain = asset.payload.actors[0].id;
+    const actorOther = 'actor:independent-reviewer';
+    asset.manifest.creator = { id: actorMain, name: 'Primary Author', kind: 'person' };
+    asset.manifest.summary = 'Concise asset summary.';
+    asset.payload.kernel.purpose = { kind: 'authored', statement: 'Long purpose essay. '.repeat(25).trim() };
+    asset.payload.scope = { statement: 'Long asset scope essay. '.repeat(25).trim() };
+    asset.payload.actors.push({ id: actorOther, kind: 'person', name: 'Independent Reviewer' });
+    asset.payload.shared_declarations.push(
+      { id: 'sd-wv', kind: 'worldview', name: 'Worldview', subject: { actor_ids: [actorMain], statement: 'Shared subject statement.' }, applies_to: { kind: 'asset' }, value: ['Worldview prose. '.repeat(40).trim()] },
+      { id: 'sd-vo', kind: 'value_order', name: 'Values', subject: { actor_ids: [actorMain], statement: 'Shared subject statement.' }, applies_to: { kind: 'asset' }, value: ['Safety before speed'] },
+    );
+    const longIdentity = 'Extended interview provenance archive note. '.repeat(12).trim();
+    asset.payload.sources.push(
+      { id: 'src-long', name: 'Long Interview', version: '2026-12-01', identity: longIdentity },
+      { id: 'src-short', name: 'Short Note', identity: 'Short interview note.' },
+    );
+    asset.payload.materials.push(
+      { id: 'mat-bg', kind: 'foundation', name: 'Background Foundation', applies_to: { kind: 'asset' }, statement: 'Background material prose. '.repeat(30).trim(), source_refs: ['src-long'] },
+      { id: 'mat-qual', kind: 'definition', term: 'Qualifier Term', name: 'Qualifier Def', applies_to: { kind: 'asset' }, statement: 'Load-bearing qualifier definition.', source_refs: ['src-short'] },
+    );
+    const qa = asset.payload.judgments.find(j => j.id === 'qA');
+    const qc = asset.payload.judgments.find(j => j.id === 'qC');
+    qa.subject = { actor_ids: [actorMain], statement: 'Shared subject statement.' };
+    qa.core_expression.qualification_refs = [{ kind: 'material', id: 'mat-qual' }];
+    qa.material_refs = ['mat-bg', 'mat-qual'];
+    asset.payload.source_uses.push(
+      { id: 'su-qa-long', role: 'support', source_ref: 'src-long', target_kind: 'judgment', target_ref: 'qA' },
+      { id: 'su-qa-short', role: 'support', source_ref: 'src-short', target_kind: 'judgment', target_ref: 'qA' },
+    );
+    qa.boundaries = {
+      state: 'provided',
+      value: [
+        { id: 'b-same-creator', effect: 'limit', statement: 'Keep main creator limit.', declared_by: actorMain, applies_to: { kind: 'judgments', judgment_refs: ['qA'] }, exception_refs: [] },
+        { id: 'b-other-creator', effect: 'limit', statement: 'Keep independent reviewer limit.', declared_by: actorOther, applies_to: { kind: 'judgments', judgment_refs: ['qA'] }, exception_refs: [] },
+      ],
+    };
+    qc.boundaries = {
+      state: 'provided',
+      value: [{ id: 'b-qc', effect: 'limit', statement: 'Peer brake boundary stays verbatim.', declared_by: actorMain, applies_to: { kind: 'judgments', judgment_refs: ['qC'] }, exception_refs: ['ex-qc'] }],
+    };
+    asset.payload.conditions.push({ id: 'cond-qc', owner_ref: { kind: 'judgment', id: 'qC' }, expression: { kind: 'interpreted', statement: 'Urgent conflict.' } });
+    qc.exceptions = {
+      state: 'provided',
+      value: [{ id: 'ex-qc', statement: 'Peer exception stays verbatim.', boundary_ref: 'b-qc', applies_to: { kind: 'judgments', judgment_refs: ['qC'] }, when: { kind: 'condition', id: 'cond-qc' }, effect: { kind: 'replace_limit', replacement: { id: 'b-qc-rep', effect: 'limit', statement: 'Peer replacement stays verbatim.', declared_by: actorMain, applies_to: { kind: 'judgments', judgment_refs: ['qC'] }, exception_refs: [] } } }],
+    };
+    qc.misuse = { state: 'provided', value: [{ id: 'm-qc', statement: 'Peer misuse stays verbatim.' }] };
+    asset.payload.relationships.push({
+      id: 'rel-conflict-qa-qc', kind: { term: 'conflict' }, direction: 'undirected',
+      participants: [{ judgment_ref: 'qA', role: { term: 'side_a' } }, { judgment_ref: 'qC', role: { term: 'side_b' } }],
+      operator: { term: 'conflicts_with' }, effect: { term: 'preserves_disagreement' }, statement: 'qA conflicts with qC.',
+    });
+  }});
+
+  const body = projectModelView(result, { mode: 'exact_selection' });
+  const compact = compactReadResult(body, { envelope: result.envelope });
+
+  // Asset trims long purpose/scope essays while retaining summary and identity.
+  assert.equal(compact.asset.summary, 'Concise asset summary.');
+  assert.equal(compact.asset.purpose, undefined);
+  assert.equal(compact.asset.scope, undefined);
+
+  // Materials: qualifier material stays verbatim inline; background foundation defers cleanly.
+  const matBg = compact.materials.find(m => m.id === 'mat-bg');
+  const matQual = compact.materials.find(m => m.id === 'mat-qual');
+  assert.equal(matBg?.deferred, true);
+  assert.equal(matBg?.statement, undefined);
+  assert.equal(matQual?.statement, 'Load-bearing qualifier definition.');
+  assert.equal(matQual?.deferred, undefined);
+
+  // Sources: long identity defers cleanly; short identity stays verbatim.
+  const srcLong = compact.sources.find(s => s.id === 'src-long');
+  const srcShort = compact.sources.find(s => s.id === 'src-short');
+  assert.equal(srcLong?.deferred, true);
+  assert.equal(srcLong?.identity, undefined);
+  assert.equal(srcShort?.identity, 'Short interview note.');
+
+  // Worldview defers cleanly; value_order stays verbatim while deduplicating identical subject.
+  const sdWv = compact.declarations.shared_declarations.find(sd => sd.id === 'sd-wv');
+  const sdVo = compact.declarations.shared_declarations.find(sd => sd.id === 'sd-vo');
+  assert.equal(sdWv?.deferred, true);
+  assert.equal(sdWv?.value, undefined);
+  assert.deepEqual(sdVo?.value, ['Safety before speed']);
+  assert.equal(sdVo?.subject, undefined);
+
+  // Boilerplate dedup never drops distinct attribution or any Tier-0 safety text.
+  const bSame = compact.judgments[0].body.boundaries.value.find(b => b.id === 'b-same-creator');
+  const bOther = compact.judgments[0].body.boundaries.value.find(b => b.id === 'b-other-creator');
+  assert.equal(bSame.applies_to, undefined);
+  assert.equal(bSame.declared_by, undefined);
+  assert.equal(bSame.exception_refs, undefined);
+  assert.equal(bOther.declared_by, 'actor:independent-reviewer', 'non-creator declared_by must be preserved');
+  assert.equal(bOther.statement, 'Keep independent reviewer limit.');
+
+  const peer = compact.related_judgments.find(r => r.id === 'qC');
+  assert.ok(peer, 'conflict peer stays inline');
+  assert.equal(peer.body.boundaries.value[0].statement, 'Peer brake boundary stays verbatim.');
+  assert.equal(peer.body.boundaries.value[0].applies_to, undefined);
+  assert.equal(peer.body.exceptions.value[0].statement, 'Peer exception stays verbatim.');
+  assert.equal(peer.body.exceptions.value[0].effect.replacement.statement, 'Peer replacement stays verbatim.');
+  assert.equal(peer.body.misuse.value[0].statement, 'Peer misuse stays verbatim.');
+  assert.ok(compact.relationships.some(r => r.id === 'rel-conflict-qa-qc' && r.statement === 'qA conflicts with qC.'));
+
+  // Deferred summary omits revision rows in exact_selection while preserving counts_by_kind and revisions_omitted.
+  if (compact.deferred_summary?.counts_by_kind?.revision) {
+    assert.ok(compact.deferred_summary.items.every(i => i.kind !== 'revision'));
+    assert.equal(compact.deferred_summary.revisions_omitted, compact.deferred_summary.counts_by_kind.revision);
+  }
+});

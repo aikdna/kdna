@@ -112,7 +112,14 @@ through validate, inspect, LoadPlan, compact load, and full load. Re-import and
 semantic round-trip comparison belong to the Creation Engine acceptance
 workflow, not to Core format validity.
 
-## 6. Conformance fixtures
+## 6. Authoring Quality and Tiered Gates
+
+For Container `0.6.0` authoring quality, single-source `focus` limits, deterministic `CRAFT_CHECKED` rules, hard toolchain prohibitions (no mechanical Chinese truncation, no fabricated edges, no injected `value_order` jargon, no silent auto-adoption), and `HUMAN_APPROVED` review separation, see:
+
+- [`specs/authoring-quality-contract.md`](./authoring-quality-contract.md)
+- [`schema/quality-contract.json`](../schema/quality-contract.json)
+
+## 7. Conformance fixtures
 
 The executable Core tests dynamically package two public fixture descriptions:
 

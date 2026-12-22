@@ -1,7 +1,7 @@
 'use strict';
 const { selectedContext, hasUnresolvedReadDependencies } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
-const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation, extractAssetOverviewMetadata, setAssetOverviewMetadata } = require('./util.js');
+const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation, extractCatalogRoutingHints, setCatalogRoutingHints, extractAssetOverviewMetadata, setAssetOverviewMetadata } = require('./util.js');
 function selectionBase(request, view) {
     if (request.selection === null)
         return new Set(view.ir.asset_closure);
@@ -33,6 +33,8 @@ function project(request, view) {
         const content = { catalog, asset_index, ...(catalog_overview ? { catalog_overview } : {}) };
         const orientation = extractAssetOrientationFields({ assetDecl: declarations?.[0] ?? null, asset_index, shared_declarations, revisions });
         if (Object.keys(orientation).length) setCatalogOrientation(content, freeze(orientation));
+        const routingHints = extractCatalogRoutingHints({ ir, assetDecl: declarations?.[0] ?? null, catalog });
+        if (Object.keys(routingHints).length) setCatalogRoutingHints(content, freeze(routingHints));
         const overviewMeta = extractAssetOverviewMetadata({ ir, asset_index });
         if (Object.keys(overviewMeta).length) setAssetOverviewMetadata(content, freeze(overviewMeta));
         return {
