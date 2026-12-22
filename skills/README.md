@@ -1,27 +1,12 @@
-# Bundled Agent Adapter — historical compatibility copy
+# Official Agent Skills
 
-> **Status:** Unassessed compatibility copy for the published CLI **0.36.1**
-> loading contract. It is not the current grammar.3 Loader.
+This protocol repository no longer maintains a local `skills/kdna-loader` copy.
 
-This directory preserves the adapter copy used by published setup code. Its
-`plan-load` and `load --profile=compact --as=json` examples belong to CLI 0.36.1
-and matching published-line assets. Current CLI candidates correctly reject
-these old command forms. Do not install this copy as a current or broad-trigger
-discovery Skill.
+Use the canonical Agent Skills and local stdio MCP server in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills):
 
-For current explicit-file consumption, use the canonical
-[kdna-skills entry](https://github.com/aikdna/kdna-skills#readme) and
-[Loader Skill](https://github.com/aikdna/kdna-skills/blob/main/kdna-loader/SKILL.md).
-Obtain the exact Loader/MCP combination and complete installation inputs stated
-there; copying a Skill alone does not install a runtime or grant permission.
-The [source/version guide](../docs/current-release-support.md) separates local
-unpublished candidates, remote source and published history.
+- **Installation & upgrades:** [`aikdna/kdna-skills#readme`](https://github.com/aikdna/kdna-skills#readme)
+- **Explicit-file Loader Skill (`kdna-loader`):** [`kdna-loader/SKILL.md`](https://github.com/aikdna/kdna-skills/blob/main/kdna-loader/SKILL.md)
+- **Authoring Skill (`kdna-creator`):** [`kdna-creator/SKILL.md`](https://github.com/aikdna/kdna-skills/blob/main/kdna-creator/SKILL.md)
+- **Published coordinates:** [`docs/release-coordinates.json`](../docs/release-coordinates.json)
 
-The canonical adapter accepts one explicitly selected file. It does not scan a
-global store, select a judgment autonomously or hide active use. Native Host
-delivery, semantic adoption and real human acceptance remain `not_run` until
-separately observed for the exact Host/version.
-
-Future packaging must verify byte equality with the accepted `kdna-skills`
-source and pass the Host adapter contract before a replacement copy can be
-described as supported. This historical copy is not that replacement.
+The canonical Loader accepts one explicitly selected `.kdna` file, browses `catalog` first (with lightweight `when` trigger cues and sparse brake flags in compact projection), and expands matched judgments via `exact_selection` with mandatory closure intact. It does not scan global stores, auto-select assets, or use retired `plan-load` / `load` commands.

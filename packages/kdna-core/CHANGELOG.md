@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.38.0 (2026-12-22)
+
+- Publishes the single-source authoring quality contract (`schema/quality-contract.json`,
+  `specs/authoring-quality-contract.md`) distinguishing `FORMAT_VALID`,
+  `CRAFT_CHECKED`, and `HUMAN_APPROVED` gates.
+- Upgrades legacy `0.1.0` domain/cluster templates and authoring prompt to
+  Container `0.6.0` / `kdna.draft/1`, removes stale `skills/kdna-loader`, and
+  aligns protocol docs and fixtures. Container `0.6.0` binary format, A/C/E/
+  `ir_digest`, and RFC-0018 encryption remain backward-compatible. Pairs with
+  exact `@aikdna/kdna-read@0.14.0`.
+
 ## 0.37.18 (2026-12-20)
 
 - Unifies Container `0.6.0` decoded entry ceiling to `16 MiB` (total `24 MiB`)

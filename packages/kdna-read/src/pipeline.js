@@ -4,7 +4,7 @@ const {requests,hosts}=require('./brands.js');
 const {inspect,handleFields,bodyFor,folded,anchorFor,projectionFailure}=require('./project.js');
 const {handleRegistered,observe,scopeBody}=require('./host-gate.js');
 const {states,rejectedEnvelope,finish}=require('./budget.js');
-const {tuple,clone,freeze,jcs,correlation,result,transport,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
+const {tuple,clone,freeze,jcs,correlation,result,transport,extractCatalogRoutingHints,setCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
 const {deliverResult}=require('./delivery.js');
 const {sameInstallation}=require('./installation.js');
 const pendingHandles=new WeakMap(),preparedOmissions=new WeakMap();
@@ -78,6 +78,10 @@ async function prepareRead(admit,input,candidate,controlProvider,host,protection
     authorizedOmissions=protection?clone(body.omissions):null;
     body=folded(body);
     if(view.ir&&(request.mode==='catalog'||request.mode==='whole_asset'||request.mode==='exact_selection')){
+      if(request.mode==='catalog'){
+        const routingHints=extractCatalogRoutingHints({ir:view.ir,catalog:body.content.catalog});
+        if(Object.keys(routingHints).length)setCatalogRoutingHints(body.content,freeze(routingHints));
+      }
       const overviewMeta=extractAssetOverviewMetadata({ir:view.ir,asset_index:view.ir.asset_index});
       if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(body.content,freeze(overviewMeta));
     }

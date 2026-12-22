@@ -329,9 +329,12 @@ test('Runtime manifest authority rejects intrinsic asset assessments', async (t)
   for (const field of INTRINSIC_ASSESSMENT_FIELDS) {
     await t.test(field, () => {
       const root = copyProtocolFixtures(t);
-      mutateJson(path.join(root, 'templates/minimal-domain/kdna.json'), (manifest) => {
-        manifest[field] = field === 'risk_level' ? 'R0' : true;
-      });
+      mutateJson(
+        path.join(root, 'fixtures/container/legacy-minimal-domain/kdna.json'),
+        (manifest) => {
+          manifest[field] = field === 'risk_level' ? 'R0' : true;
+        },
+      );
       const failures = validateProtocolFixtures({ root, logger: quietLogger });
       assert.ok(
         failures.some((failure) => failure.includes(`${field}: intrinsic asset assessments`)),

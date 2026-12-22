@@ -21,6 +21,7 @@ All new `.kdna` works use **Container `0.6.0`** (public `sections/pack-N.kdnab` 
 | Core protocol overview | [`SPEC.md`](../SPEC.md) |
 | Native `0.6.0` section container & retained-section read contracts | [`sections/contract.json`](../packages/kdna-core/src/public-contract/sections/contract.json), [`retained/contract.json`](../packages/kdna-core/src/public-contract/retained/contract.json) |
 | Native `0.6.0` creation & `0.5.0` → `0.6.0` migration contracts | [`creation06/contract.json`](../packages/kdna-core/src/public-contract/creation06/contract.json), [`migration06/contract.json`](../packages/kdna-core/src/public-contract/migration06/contract.json), [`RFC-0023`](../rfcs/RFC-0023-source-and-state-0.6.md) |
+| Authoring quality & three-tier gate contract (`kdna.quality-contract/1`) | [`authoring-quality-contract.md`](./authoring-quality-contract.md), [`quality-contract.json`](../schema/quality-contract.json) |
 | Local offline password protection (`RFC-0018`) | [`RFC-0018`](../rfcs/RFC-0018-envelope-aead.md), [`envelope-aead.schema.json`](./envelope-aead.schema.json) |
 | Optional offline Ed25519 signature track (`RFC-0021`) | [`RFC-0021`](../rfcs/RFC-0021-signature-track.md) |
 | Byte-pinned R2 base (`0.5.0` / `kdna.read/0.6.4`) schema map | [`SPEC-INDEX.md`](../SPEC-INDEX.md) |

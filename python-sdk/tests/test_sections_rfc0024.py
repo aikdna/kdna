@@ -1237,8 +1237,9 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         js_tier1_tuple = tuple(int(p) for p in js_versions['tier1Min'].split('.'))
         js_supported_tuple = tuple(int(p) for p in js_versions['supported'].split('.'))
         self.assertLessEqual(js_tier1_tuple, SUPPORTED_LOADER_VERSION)
-        self.assertEqual(js_versions['supported'], SUPPORTED_LOADER_VERSION_STR)
-        self.assertEqual(js_supported_tuple, SUPPORTED_LOADER_VERSION)
+        # Python SDK stays pinned to its published loader line (0.37.18 on aikdna==0.9.2)
+        # when JS Core advances without Container 0.6.0 / RFC-0024 changes.
+        self.assertLessEqual(SUPPORTED_LOADER_VERSION, js_supported_tuple)
 
         # Python accepts 0.37.17 Tier-1 containers and rejects 0.37.19 / 0.38.0 / 99.0.0
         tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)

@@ -1,0 +1,123 @@
+{
+  "schema": "kdna.quality-contract/1",
+  "version": "1.0.0",
+  "description": "Single source of truth for KDNA authoring quality limits, three-tier verification gates, and hard prohibitions shared by CLI, Skills, Studio, and registries.",
+  "tiers": {
+    "FORMAT_VALID": {
+      "label_en": "Format Valid",
+      "label_zh": "结构合法",
+      "owner": "core",
+      "implies": [],
+      "description": "Container 0.6.0 structure, schema types, AEAD envelope, digests (A/C/E/ir_digest), reference integrity, and mandatory closure soundness passed.",
+      "badge_policy": "Must be labeled explicitly as Format Valid / Structure Verified. Never display as a generic quality or human-endorsement green shield."
+    },
+    "CRAFT_CHECKED": {
+      "label_en": "Craft Checked",
+      "label_zh": "表达与语义已检",
+      "owner": "toolchain",
+      "requires": ["FORMAT_VALID"],
+      "implies": [],
+      "description": "Deterministic, reproducible prose and semantic checks passed without LLM self-grading.",
+      "badge_policy": "Requires zero blocking craft errors across every judgment entry and zero toolchain policy violations."
+    },
+    "HUMAN_APPROVED": {
+      "label_en": "Human Approved",
+      "label_zh": "人类已审定",
+      "owner": "human",
+      "requires": ["FORMAT_VALID", "CRAFT_CHECKED"],
+      "implies": [],
+      "description": "A named human reviewed the naked Stage A topic list before expansion and explicitly adopted each entry individually outside Runtime entries.",
+      "badge_policy": "Cannot be synthesized from LLM-as-a-judge scores, sibling agent reviews, or auto-adoption toggles. Recorded strictly outside Runtime entries."
+    }
+  },
+  "focus_limits": {
+    "weighting": {
+      "non_ascii_letter_or_cjk": 1,
+      "ascii_word": 1,
+      "exclude_punctuation": true,
+      "exclude_whitespace": true,
+      "description": "Count only non-ASCII letter/CJK characters (1 weighted unit each) and contiguous ASCII word tokens (1 weighted unit each); exclude Chinese/English punctuation and whitespace characters."
+    },
+    "zh": {
+      "min_units": 6,
+      "preferred_min_units": 10,
+      "preferred_max_units": 28,
+      "warning_above_units": 30,
+      "error_above_units": 38,
+      "max_chars": 64
+    },
+    "en": {
+      "min_words": 3,
+      "preferred_min_words": 6,
+      "preferred_max_words": 16,
+      "warning_above_words": 18,
+      "error_above_words": 24,
+      "preferred_max_chars": 115,
+      "error_above_chars": 150
+    },
+    "vague_stubs": ["原则", "规则", "标准", "要求", "注意事项", "principle", "rule", "standard", "guideline", "note"]
+  },
+  "catalog_routing": {
+    "when_max_weighted_units": 12,
+    "catalog_array_target_budget_bytes": 8192,
+    "cue_source": "scope.statement",
+    "focus_role": "human_question",
+    "notes": "Trigger cues (`when`) and sparse brake flags (`has_conflict`, `has_qualify`, `has_boundary`, `has_exception`) decouple Agent routing from human `focus` wording."
+  },
+  "craft_rules": [
+    {
+      "id": "single_question_only",
+      "severity": "error",
+      "summary": "Each focus must be a single genuine question with exactly one trailing question mark (? or ？). Zero question marks and multi-question chains (two or more ?/？) are rejected."
+    },
+    {
+      "id": "no_imperative_question",
+      "severity": "error",
+      "summary": "Reject imperative commands or rule sentences with a question mark bolted onto the end (for example 'Never skip tests?' or '须……？' / '严禁……？' without genuine inquiry framing)."
+    },
+    {
+      "id": "focus_length_ceiling",
+      "severity": "error",
+      "summary": "Warn above focus_limits.zh.warning_above_units (30) / en.warning_above_words (18) and block above focus_limits.zh.error_above_units (38) / zh.max_chars (64) / en.error_above_words (24) or en.error_above_chars (150). Never silently truncate to pass."
+    },
+    {
+      "id": "no_strawman_binary",
+      "severity": "error",
+      "summary": "Reject loaded fake-binary questions pairing a reasonable practice against an obviously absurd option ('还是……' / 'or ...' strawman contrast)."
+    },
+    {
+      "id": "no_repeated_substring_or_typo",
+      "severity": "error",
+      "summary": "Reject ungrammatical adjacent duplicated characters (e.g. '时时，'), repeated multi-character phrases, and duplicated punctuation."
+    },
+    {
+      "id": "qa_polarity_consistency",
+      "severity": "error",
+      "summary": "Reject answering an open-ended question (如何/为什么/哪些/怎样/how/why/which/what) with a bare binary lead ('不是。'/'是的。'/'明确拒绝'/'No.'/'Yes.')."
+    },
+    {
+      "id": "register_purity",
+      "severity": "warning",
+      "summary": "Flag domain-mismatched engineering, legal, or customer-support jargon (e.g. '严禁', '核实', '用户' in interpersonal/aesthetic works, or boilerplate '说明性情境：')."
+    },
+    {
+      "id": "no_near_duplicate_focus",
+      "severity": "warning",
+      "summary": "Flag exact and near-duplicate focus strings after punctuation and whitespace normalization."
+    }
+  ],
+  "toolchain_prohibitions": {
+    "no_mechanical_char_truncation": true,
+    "no_fabricated_edges_on_offline_or_empty": true,
+    "no_injected_system_value_order": true,
+    "auto_ready_clear_default": false,
+    "sibling_ai_review_replaces_human": false,
+    "bare_format_valid_as_quality_badge": false
+  },
+  "review_protocol": {
+    "stage_a_naked_topic_review_required": true,
+    "stage_a_visible_fields": ["judgment_id", "focus", "when"],
+    "per_entry_human_adoption_required": true,
+    "runtime_human_confirmation_synthesis_allowed": false
+  }
+}

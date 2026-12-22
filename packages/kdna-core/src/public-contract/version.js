@@ -1,7 +1,7 @@
 'use strict';
 
 const CORE_PACKAGE_NAME = '@aikdna/kdna-core';
-const CORE_VERSION = '0.37.18';
+const CORE_VERSION = '0.38.0';
 
 module.exports = Object.freeze({
   name: CORE_PACKAGE_NAME,

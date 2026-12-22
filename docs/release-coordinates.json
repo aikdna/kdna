@@ -18,7 +18,7 @@
       "release_id": 480198659,
       "release_published_at": "2026-12-13T07:51:53Z",
       "publish_run": 49084011195,
-      "candidate_version": "0.37.18"
+      "candidate_version": "0.38.0"
     },
     {
       "unit": "read",
@@ -32,7 +32,7 @@
       "release_id": 480202613,
       "release_published_at": "2026-12-13T07:58:38Z",
       "publish_run": 49084576497,
-      "candidate_version": "0.13.12"
+      "candidate_version": "0.14.0"
     },
     {
       "unit": "cli",

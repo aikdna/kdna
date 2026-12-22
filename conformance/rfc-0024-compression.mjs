@@ -945,19 +945,19 @@ test('V-CMP-16: decoded byte length mismatch and SHA-256 digest mismatch reject 
 
 test('V-CMP-17: Tier 1 asset below supported loader version rejects with LOADER_VERSION_UNSUPPORTED / READ_UNSUPPORTED_VERSION', async () => {
   assert.equal(RFC0024_TIER1_MIN_LOADER_VERSION, '0.37.17');
-  assert.equal(SUPPORTED_LOADER_VERSION, '0.37.18');
+  assert.equal(SUPPORTED_LOADER_VERSION, '0.38.0');
   assert.equal(
     assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.17' } })
       .loader_compatible,
     true,
   );
   assert.equal(
-    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.18' } })
+    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.38.0' } })
       .loader_compatible,
     true,
   );
   assert.equal(
-    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.37.19' } })
+    assessLoaderCompatibility({ compatibility: { min_loader_version: '0.38.1' } })
       .loader_compatible,
     false,
   );

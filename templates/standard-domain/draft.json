@@ -1,0 +1,84 @@
+{
+  "format": "kdna.draft/1",
+  "asset": {
+    "id": "example-standard-domain",
+    "type": "domain",
+    "title": "Pragmatic Writing Review Standards",
+    "summary": "A three-judgment starter template demonstrating sections, boundaries, exceptions, and explicit conflict/qualify brakes in Container 0.6.0.",
+    "language": "en",
+    "version": "0.1.0"
+  },
+  "scope": "Editorial review of short essays and technical explainers before publication.",
+  "actors": [
+    {
+      "id": "author",
+      "name": "Example Author",
+      "kind": "person"
+    }
+  ],
+  "highest_question": "How do we sharpen clarity without flattening the author's voice?",
+  "boundaries": "Synthetic starter template; excludes legal compliance review and verbatim archival quotes.",
+  "sections": [
+    {
+      "id": "section:clarity",
+      "number": "1",
+      "title": "Clarity and Restraint",
+      "judgments": ["writing:cut-throat-clearing", "writing:preserve-voice-cadence"]
+    },
+    {
+      "id": "section:truth",
+      "number": "2",
+      "title": "Grounding and Limits",
+      "judgments": ["writing:ground-claims-in-evidence"]
+    }
+  ],
+  "judgments": [
+    {
+      "id": "writing:cut-throat-clearing",
+      "focus": "When should an opening paragraph lose its warm-up lines?",
+      "statement": "Delete introductory lines that merely announce the topic and start directly with the concrete contradiction or scene that made the piece worth writing.",
+      "applies_when": "Editing the first two paragraphs of an essay or product note before publication.",
+      "boundaries": "Keep a brief framing sentence when readers lack shared context for the conflict.",
+      "misuse": ["Cutting genuine scene-setting so the opening reads like an abrupt memo."],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Keep a gentle warm-up or open directly on the real tension.",
+          "factors": "Reader orientation versus immediate momentum and honesty.",
+          "priority_rule": "Lead with the live tension unless missing context makes it unintelligible.",
+          "accepted_cost": "Accept a brisk opening that skips polite preamble."
+        }
+      }
+    },
+    {
+      "id": "writing:preserve-voice-cadence",
+      "focus": "Which author habits stay even when tightening a draft?",
+      "statement": "Preserve rhythmic repetition, plain spoken turns, and deliberate asymmetry that carry the author's voice while removing filler transitions.",
+      "applies_when": "Revising a human-written draft for brevity or readability.",
+      "boundaries": "Does not excuse factual errors or genuinely ambiguous sentences."
+    },
+    {
+      "id": "writing:ground-claims-in-evidence",
+      "focus": "What do you do when a draft lacks real evidence?",
+      "statement": "Mark the gap honestly and ask the author for a concrete case or source instead of inventing anecdotes or softening vague claims with qualifiers.",
+      "applies_when": "Reviewing drafts containing broad assertions without cited examples or observations.",
+      "boundaries": "Opinion and aesthetic preference statements do not need statistical citations."
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel:cut-vs-voice",
+      "kind": "conflict",
+      "from": "writing:cut-throat-clearing",
+      "to": "writing:preserve-voice-cadence",
+      "statement": "Aggressive trimming sharpens openings yet can erase deliberate rhythm and spoken voice if left unchecked."
+    },
+    {
+      "id": "rel:evidence-qualifies-voice",
+      "kind": "qualify",
+      "from": "writing:ground-claims-in-evidence",
+      "to": "writing:preserve-voice-cadence",
+      "statement": "Preserving personal voice never authorizes inventing facts or leaving ungrounded claims unchecked."
+    }
+  ]
+}

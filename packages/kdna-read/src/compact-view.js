@@ -2,18 +2,23 @@
 
 const { MODEL_VIEW_CONTRACT } = require('./model-view.js');
 const {
+  CATALOG_WHEN_MAX_UNITS,
   extractReadingSections,
   extractTrustSummary,
   extractAssetOrientationFields,
   extractAssetOverviewMetadata,
+  extractCatalogRoutingHints,
   getCatalogOrientation,
+  getCatalogRoutingHints,
   getAssetOverviewMetadata,
+  jcs,
   normalizeDeferredDisplayName,
   uint,
 } = require('./util.js');
 
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
+const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
 const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
 const KIND_TO_ROLE = Object.freeze({
@@ -614,11 +619,190 @@ function resolveJudgmentHandleMap(content, rawEnv) {
   return map;
 }
 
+function resolveTargetHandleMap(content, rawEnv) {
+  const map = new Map();
+  const add = (kind, id, handleId) => {
+    if (!isNonEmptyText(kind) || !isNonEmptyText(id) || !isNonEmptyText(handleId)) return;
+    const key = `${kind}:${id}`;
+    if (!map.has(key)) map.set(key, handleId);
+  };
+  const indexPool = [
+    ...(Array.isArray(rawEnv?.content?.asset_index) ? rawEnv.content.asset_index : []),
+    ...(Array.isArray(content?.asset_index) ? content.asset_index : []),
+  ];
+  for (const row of indexPool) add(row?.target?.kind, row?.target?.id, row?.handle_id);
+  const handlePool = [
+    ...(Array.isArray(rawEnv?.content?.expansion_handles) ? rawEnv.content.expansion_handles : []),
+    ...(Array.isArray(content?.expansion_handles) ? content.expansion_handles : []),
+  ];
+  for (const h of handlePool) add(h?.target?.kind, h?.target?.id, h?.handle_id);
+  for (const item of content?.deferred_summary?.items ?? []) add(item?.kind, item?.id, item?.handle_id);
+  return map;
+}
+
+function isRedundantAppliesTo(appliesTo, { ownerJudgmentId, isAssetLevel }) {
+  if (!isObject(appliesTo)) return false;
+  if (isAssetLevel) return appliesTo.kind === 'asset' && Object.keys(appliesTo).length === 1;
+  return (
+    isNonEmptyText(ownerJudgmentId) &&
+    appliesTo.kind === 'judgments' &&
+    Array.isArray(appliesTo.judgment_refs) &&
+    appliesTo.judgment_refs.length === 1 &&
+    appliesTo.judgment_refs[0] === ownerJudgmentId
+  );
+}
+
+function slimBoundaryEntry(entry, ctx) {
+  if (!isObject(entry)) return entry;
+  const out = deepCopy(entry);
+  if (isRedundantAppliesTo(out.applies_to, ctx)) delete out.applies_to;
+  if (isNonEmptyText(ctx.assetCreatorId) && out.declared_by === ctx.assetCreatorId) delete out.declared_by;
+  if (Array.isArray(out.exception_refs) && out.exception_refs.length === 0) delete out.exception_refs;
+  return out;
+}
+
+function slimExceptionEntry(entry, ctx) {
+  if (!isObject(entry)) return entry;
+  const out = deepCopy(entry);
+  if (isRedundantAppliesTo(out.applies_to, ctx)) delete out.applies_to;
+  if (out.effect?.kind === 'replace_limit' && isObject(out.effect.replacement)) {
+    out.effect.replacement = slimBoundaryEntry(out.effect.replacement, ctx);
+  }
+  return out;
+}
+
+function slimJudgmentSafetyBoilerplate(judgment, { assetCreatorId, isPeer = false } = {}) {
+  if (!isObject(judgment?.body)) return judgment;
+  const ctx = { ownerJudgmentId: judgment.id, isAssetLevel: false, assetCreatorId };
+  const body = deepCopy(judgment.body);
+  if (Array.isArray(body.boundaries?.value)) {
+    body.boundaries.value = body.boundaries.value.map(b => slimBoundaryEntry(b, ctx));
+  }
+  if (Array.isArray(body.exceptions?.value)) {
+    body.exceptions.value = body.exceptions.value.map(e => slimExceptionEntry(e, ctx));
+  }
+  if (isPeer && isObject(body.core_expression)) {
+    if (body.core_expression.kind === 'authored') delete body.core_expression.kind;
+    if (Array.isArray(body.core_expression.qualification_refs) && body.core_expression.qualification_refs.length === 0) {
+      delete body.core_expression.qualification_refs;
+    }
+  }
+  return { ...judgment, body };
+}
+
+function collectQualifierMaterialIds(judgments) {
+  const ids = new Set();
+  for (const j of judgments ?? []) {
+    for (const q of j?.body?.core_expression?.qualification_refs ?? []) {
+      if (q?.kind === 'material' && isNonEmptyText(q.id)) ids.add(q.id);
+    }
+  }
+  return ids;
+}
+
+function toDeferredStub(targetKind, item, { handleMap, includeHandles, kindField } = {}) {
+  const stub = { id: item.id };
+  const emittedKind = kindField !== undefined ? kindField : item.kind;
+  if (isNonEmptyText(emittedKind)) stub.kind = emittedKind;
+  if (isNonEmptyText(item.name)) stub.name = item.name;
+  if (isNonEmptyText(item.version)) stub.version = item.version;
+  if (isNonEmptyText(item.uri)) stub.uri = item.uri;
+  stub.deferred = true;
+  if (includeHandles && handleMap) {
+    const handleId = handleMap.get(`${targetKind}:${item.id}`);
+    if (isNonEmptyText(handleId)) stub.handle_id = handleId;
+  }
+  return stub;
+}
+
+function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints = true, hasSections = false, includeCatalogSection = false } = {}) {
+  const hasHints = includeCatalogHints && isObject(routingHints) && Object.keys(routingHints).length > 0;
+  let boundedCount = 0;
+  let conflictCount = 0;
+  let qualifyCount = 0;
+  let exceptionCount = 0;
+  if (hasHints) {
+    for (const row of rawCatalog) {
+      const h = routingHints[row?.judgment_id];
+      if (!h) continue;
+      if (h.has_boundary) boundedCount++;
+      if (h.has_conflict) conflictCount++;
+      if (h.has_qualify) qualifyCount++;
+      if (h.has_exception) exceptionCount++;
+    }
+  }
+  const allHaveBoundary = hasHints && rawCatalog.length > 0 && boundedCount === rawCatalog.length;
+  const catalog = rawCatalog.map(({ judgment_id, focus, lifecycle }) => {
+    const out = {
+      judgment_id,
+      focus: focus ?? null,
+      ...(lifecycle ? { lifecycle } : {}),
+    };
+    if (hasHints) {
+      const h = routingHints[judgment_id];
+      if (h) {
+        if (isNonEmptyText(h.when)) out.when = h.when;
+        if (isNonEmptyText(h.section) && (includeCatalogSection || !hasSections)) out.section = h.section;
+        if (h.has_conflict) out.has_conflict = true;
+        if (h.has_qualify) out.has_qualify = true;
+        if (h.has_boundary && !allHaveBoundary) out.has_boundary = true;
+        if (h.has_exception) out.has_exception = true;
+      }
+    }
+    return out;
+  });
+  const summary = hasHints
+    ? {
+        cue_source: 'scope',
+        ...(allHaveBoundary ? { all_have_boundary: true } : {}),
+        counts: {
+          judgments: rawCatalog.length,
+          conflict: conflictCount,
+          qualify: qualifyCount,
+          boundary: boundedCount,
+          exception: exceptionCount,
+        },
+      }
+    : null;
+  return { catalog, summary };
+}
+
+function resolveCatalogRoutingHints(view, envelope, overviewMeta) {
+  const fromWeak =
+    getCatalogRoutingHints(view) ??
+    getCatalogRoutingHints(view?.content) ??
+    getCatalogRoutingHints(envelope?.content);
+  if (fromWeak) return fromWeak;
+  const rawNodes = [
+    ...(Array.isArray(view?.content?.declarations) ? view.content.declarations : []),
+    ...(Array.isArray(view?.content?.closure) ? view.content.closure : []),
+  ];
+  const hasJudgmentNodes = rawNodes.some(n => n?.role === 'judgment');
+  if (hasJudgmentNodes) {
+    const extracted = extractCatalogRoutingHints({
+      ir: {
+        nodes: rawNodes,
+        relationships: Array.isArray(view?.content?.relationships) ? view.content.relationships : [],
+        catalog: Array.isArray(view?.content?.catalog) ? view.content.catalog : [],
+      },
+      sections: overviewMeta?.sections ?? view?.content?.catalog_overview?.sections,
+    });
+    if (Object.keys(extracted).length) return extracted;
+  }
+  if (view?.ir) {
+    const extracted = extractCatalogRoutingHints({ ir: view.ir, catalog: view.content?.catalog ?? view.ir.catalog });
+    if (Object.keys(extracted).length) return extracted;
+  }
+  return null;
+}
+
 function compactReadResult(view, options = {}) {
   const {
     maxBytes,
     budgetStrategy = 'reject',
     includeHandles = true,
+    includeCatalogHints = true,
+    includeCatalogSection = false,
     maxInlineBrakeHops,
     target,
     envelope,
@@ -628,6 +812,8 @@ function compactReadResult(view, options = {}) {
   if (maxBytes !== undefined && !uint(maxBytes)) throw new TypeError('maxBytes must be a non-negative safe integer');
   if (!BUDGET_STRATEGIES.includes(budgetStrategy)) throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
   if (typeof includeHandles !== 'boolean') throw new TypeError('includeHandles must be a boolean');
+  if (typeof includeCatalogHints !== 'boolean') throw new TypeError('includeCatalogHints must be a boolean');
+  if (typeof includeCatalogSection !== 'boolean') throw new TypeError('includeCatalogSection must be a boolean');
   if (maxInlineBrakeHops !== undefined && (!Number.isSafeInteger(maxInlineBrakeHops) || maxInlineBrakeHops < 1)) {
     throw new TypeError('maxInlineBrakeHops must be a positive safe integer');
   }
@@ -666,10 +852,13 @@ function compactReadResult(view, options = {}) {
     const mapped = mapJudgmentNode(node, includeHandles);
     return [mapped.id, mapped];
   }));
-  const judgments = isExactSelection ? selectedIds.map(id => judgmentsById.get(id)).filter(Boolean) : [...judgmentsById.values()];
+  let judgments = isExactSelection ? selectedIds.map(id => judgmentsById.get(id)).filter(Boolean) : [...judgmentsById.values()];
   const allRelatedJudgments = isExactSelection ? [...judgmentsById.values()].filter(row => !selectedSet.has(row.id)) : [];
   const allRelationships = Array.isArray(content.relationships) ? content.relationships : [];
   const allDependencies = values('dependency');
+  const revisions = values('revision');
+  const rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
+  const targetHandleMap = includeHandles ? resolveTargetHandleMap(content, rawEnv) : null;
 
   let relatedJudgments = allRelatedJudgments;
   const foldedTransitiveJudgments = [];
@@ -677,7 +866,6 @@ function compactReadResult(view, options = {}) {
 
   if (maxInlineBrakeHops !== undefined && isExactSelection && allRelatedJudgments.length > 0) {
     const hopsByJudgment = computeMandatoryBrakeHops(selectedIds, judgmentsById, allRelationships, allDependencies);
-    const rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
     const handleMap = includeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
     relatedJudgments = [];
     for (const peer of allRelatedJudgments) {
@@ -697,16 +885,36 @@ function compactReadResult(view, options = {}) {
     }
   }
 
+  const sideOrientation = {
+    ...(getCatalogOrientation(view) ?? getCatalogOrientation(view?.content) ?? getCatalogOrientation(envelope?.content) ?? {}),
+    ...(isObject(orientation) ? orientation : {}),
+  };
+  const oriented = extractAssetOrientationFields({
+    assetDecl: declaration,
+    shared_declarations: rows('shared_declaration'),
+    revisions: revisions.length ? revisions : (Array.isArray(sideOrientation.revisions) ? sideOrientation.revisions : undefined),
+  });
+  const assetCreatorId = oriented.creator?.id ?? overview?.creator?.id ?? sideOrientation.creator?.id;
+
   const declarations = { ...declaration?.declarations };
   if (declarations.boundaries?.state === 'provided' && declarations.boundaries.value === undefined) delete declarations.boundaries;
   const assetBoundaries = values('boundary', isAssetRestriction);
   const assetMisuse = values('misuse', isAssetRestriction);
   const assetExceptions = values('exception', isAssetRestriction);
-  if (assetBoundaries.length) declarations.boundaries = { state: 'provided', value: assetBoundaries };
+  if (assetBoundaries.length) {
+    declarations.boundaries = {
+      state: 'provided',
+      value: isExactSelection
+        ? assetBoundaries.map(b => slimBoundaryEntry(b, { isAssetLevel: true, assetCreatorId }))
+        : assetBoundaries,
+    };
+  }
   if (assetMisuse.length) declarations.misuse = { state: 'provided', value: assetMisuse };
   declarations.conditions = values('condition');
-  declarations.exceptions = assetExceptions;
-  declarations.shared_declarations = values('shared_declaration');
+  declarations.exceptions = isExactSelection
+    ? assetExceptions.map(e => slimExceptionEntry(e, { isAssetLevel: true, assetCreatorId }))
+    : assetExceptions;
+  let sharedDeclarations = values('shared_declaration');
 
   // Deduplicate local_restrictions against restrictions already embedded inside
   // judgments[].body, related_judgments[].body, and declarations.exceptions
@@ -730,9 +938,35 @@ function compactReadResult(view, options = {}) {
   let sourceUses = values('source_use');
   let sources = values('source');
   const examples = values('example');
-  const revisions = values('revision');
 
   if (isExactSelection) {
+    // Preserve Tier-0 safety wording while stripping redundant structural boilerplate
+    // (self-referencing applies_to, default declared_by matching asset creator,
+    // repeated identical subject objects, and empty optional arrays).
+    const primarySubject = judgments[0]?.body?.subject;
+    const primarySubjectJcs = isObject(primarySubject) ? jcs(primarySubject) : null;
+    judgments = judgments.map((j, idx) => {
+      const slimmed = slimJudgmentSafetyBoilerplate(j, { assetCreatorId, isPeer: false });
+      if (idx > 0 && primarySubjectJcs && isObject(slimmed.body?.subject) && jcs(slimmed.body.subject) === primarySubjectJcs) {
+        delete slimmed.body.subject;
+      }
+      return slimmed;
+    });
+    relatedJudgments = relatedJudgments.map(rj =>
+      slimJudgmentSafetyBoilerplate(rj, { assetCreatorId, isPeer: true })
+    );
+    sharedDeclarations = sharedDeclarations.map(sd => {
+      if (sd?.kind === 'worldview') {
+        return toDeferredStub('shared_declaration', { id: sd.id, name: sd.name, kind: sd.kind }, { handleMap: targetHandleMap, includeHandles });
+      }
+      if (primarySubjectJcs && isObject(sd?.subject) && jcs(sd.subject) === primarySubjectJcs) {
+        const copy = deepCopy(sd);
+        delete copy.subject;
+        return copy;
+      }
+      return sd;
+    });
+
     const selectedReasonRefIds = new Set(
       judgments.flatMap(j => [
         ...(j.body?.reason_refs ?? []),
@@ -751,6 +985,7 @@ function compactReadResult(view, options = {}) {
       return (term === 'conflict' || term === 'qualify') && participants.length > 0 && participants.every(id => keptJudgmentIds.has(id));
     });
 
+    const qualMatIds = collectQualifierMaterialIds([...judgments, ...relatedJudgments]);
     const neededMatIds = new Set(
       judgments.flatMap(j => [
         ...(j.body?.material_refs ?? []),
@@ -768,15 +1003,22 @@ function compactReadResult(view, options = {}) {
         if (isNonEmptyText(id)) neededMatIds.add(id);
       }
     }
-    materials = materials.filter(m =>
-      neededMatIds.has(m.id) ||
-      (m.applies_to?.kind === 'asset' && ['foundation', 'premise'].includes(m.kind))
-    );
+    materials = materials
+      .filter(m =>
+        qualMatIds.has(m.id) ||
+        neededMatIds.has(m.id) ||
+        (m.applies_to?.kind === 'asset' && ['foundation', 'premise'].includes(m.kind))
+      )
+      .map(m =>
+        qualMatIds.has(m.id)
+          ? m
+          : toDeferredStub('material', m, { handleMap: targetHandleMap, includeHandles })
+      );
 
     const keptReasonIds = new Set(reasons.map(r => r.id));
     const keptMatIds = new Set(materials.map(m => m.id));
     const keptCompIds = new Set(judgments.flatMap(j => (j.body?.method?.components ?? []).map(c => c?.id)).filter(isNonEmptyText));
-    const keptSdIds = new Set((declarations.shared_declarations ?? []).map(s => s?.id).filter(isNonEmptyText));
+    const keptSdIds = new Set(sharedDeclarations.map(s => s?.id).filter(isNonEmptyText));
     const keptExIds = new Set(examples.map(e => e?.id).filter(isNonEmptyText));
     const keptExResultIds = new Set(examples.flatMap(e => (e.results ?? []).map(r => r?.id)).filter(isNonEmptyText));
     sourceUses = sourceUses.filter(su => {
@@ -796,8 +1038,16 @@ function compactReadResult(view, options = {}) {
       ...materials.flatMap(m => m.source_refs ?? []).filter(isNonEmptyText),
       ...examples.flatMap(e => (e.source_refs ?? []).map(s => (typeof s === 'string' ? s : s?.id))).filter(isNonEmptyText),
     ]);
-    sources = sources.filter(s => neededSourceIds.has(s.id));
+    sources = sources
+      .filter(s => neededSourceIds.has(s.id))
+      .map(s => {
+        if (typeof s?.identity === 'string' && utf8.encode(s.identity).length > COMPACT_SOURCE_IDENTITY_MAX_BYTES) {
+          return toDeferredStub('source', s, { handleMap: targetHandleMap, includeHandles });
+        }
+        return s;
+      });
   }
+  declarations.shared_declarations = sharedDeclarations;
 
   const allSections = (overview?.sections ?? extractReadingSections(declaration?.extensions) ?? []).map((row, index) => ({
     id: row.id ?? `section:${index + 1}`,
@@ -812,15 +1062,6 @@ function compactReadResult(view, options = {}) {
         .map(({ id, number, title, range }) => ({ id, number, title, range }))
     : allSections;
 
-  const sideOrientation = {
-    ...(getCatalogOrientation(view) ?? getCatalogOrientation(view?.content) ?? getCatalogOrientation(envelope?.content) ?? {}),
-    ...(isObject(orientation) ? orientation : {}),
-  };
-  const oriented = extractAssetOrientationFields({
-    assetDecl: declaration,
-    shared_declarations: rows('shared_declaration'),
-    revisions: revisions.length ? revisions : (Array.isArray(sideOrientation.revisions) ? sideOrientation.revisions : undefined),
-  });
   const revCount = overview?.deferred_counts?.revisions
     ?? content.deferred_summary?.counts_by_kind?.revision
     ?? oriented.history?.revision_count
@@ -828,22 +1069,32 @@ function compactReadResult(view, options = {}) {
   const historyBase = oriented.history
     ?? (isObject(overview?.history) ? { ...overview.history } : undefined)
     ?? (isObject(sideOrientation.history) ? { ...sideOrientation.history } : undefined);
-  const history = historyBase
+  const fullHistory = historyBase
     ? { ...historyBase, ...(typeof revCount === 'number' && revCount > 0 ? { revision_count: revCount } : {}) }
     : (typeof revCount === 'number' && revCount > 0 ? { revision_count: revCount } : undefined);
+  const history = isExactSelection && fullHistory
+    ? prune({
+        coverage: fullHistory.coverage,
+        revision_count: fullHistory.revision_count,
+      })
+    : fullHistory;
 
   const asset = prune({
     ...fingerprint.asset,
     asset_uid: oriented.asset_uid ?? overview?.asset_uid ?? sideOrientation.asset_uid,
     title: overview?.display_name ?? overview?.title ?? declaration?.title ?? sideOrientation.title,
     summary: oriented.summary ?? overview?.summary ?? sideOrientation.summary,
-    purpose: oriented.purpose ?? overview?.purpose ?? sideOrientation.purpose,
-    scope: oriented.scope ?? overview?.scope ?? sideOrientation.scope,
+    ...(isExactSelection
+      ? {}
+      : {
+          purpose: oriented.purpose ?? overview?.purpose ?? sideOrientation.purpose,
+          scope: oriented.scope ?? overview?.scope ?? sideOrientation.scope,
+          creator: oriented.creator ?? overview?.creator ?? sideOrientation.creator,
+          license: oriented.license ?? overview?.license ?? sideOrientation.license,
+          created_at: oriented.created_at ?? overview?.created_at ?? sideOrientation.created_at,
+          updated_at: oriented.updated_at ?? overview?.updated_at ?? sideOrientation.updated_at,
+        }),
     languages: oriented.languages ?? overview?.languages ?? sideOrientation.languages,
-    creator: oriented.creator ?? overview?.creator ?? sideOrientation.creator,
-    license: oriented.license ?? overview?.license ?? sideOrientation.license,
-    created_at: oriented.created_at ?? overview?.created_at ?? sideOrientation.created_at,
-    updated_at: oriented.updated_at ?? overview?.updated_at ?? sideOrientation.updated_at,
     history,
   });
 
@@ -865,9 +1116,14 @@ function compactReadResult(view, options = {}) {
     if (overview?.highest_question) compact.highest_question = overview.highest_question;
     const valueOrder = overview?.value_order ?? oriented.value_order ?? sideOrientation.value_order;
     if (Array.isArray(valueOrder) && valueOrder.length) compact.value_order = valueOrder;
-    compact.catalog = content.catalog.map(({ judgment_id, focus, lifecycle }) => ({
-      judgment_id, focus: focus ?? null, ...(lifecycle ? { lifecycle } : {}),
-    }));
+    const routingHints = includeCatalogHints ? resolveCatalogRoutingHints(view, envelope, overview) : null;
+    const projectedCatalog = buildCatalogProjection(content.catalog, routingHints, {
+      includeCatalogHints,
+      hasSections: sections.length > 0,
+      includeCatalogSection,
+    });
+    compact.catalog = projectedCatalog.catalog;
+    if (projectedCatalog.summary) compact.catalog_routing_summary = projectedCatalog.summary;
   }
   if (sections.length) compact.sections = sections;
   if (relatedJudgments.length) compact.related_judgments = relatedJudgments;
@@ -890,16 +1146,24 @@ function compactReadResult(view, options = {}) {
   const dependencies = values('dependency');
   if (dependencies.length) compact.dependencies = dependencies;
   if (content.deferred_summary) {
+    let revisionsOmitted = 0;
+    const items = [];
+    for (const item of content.deferred_summary.items ?? []) {
+      if (isExactSelection && item?.kind === 'revision') {
+        revisionsOmitted++;
+        continue;
+      }
+      const normalizedName = normalizeDeferredDisplayName(item.kind, item.id, item.display_name);
+      const clean = { ...item };
+      if (isExactSelection && normalizedName === item.id) delete clean.display_name;
+      else clean.display_name = normalizedName;
+      if (!includeHandles) delete clean.handle_id;
+      items.push(clean);
+    }
     compact.deferred_summary = {
       ...content.deferred_summary,
-      items: (content.deferred_summary.items ?? []).map(item => {
-        const clean = {
-          ...item,
-          display_name: normalizeDeferredDisplayName(item.kind, item.id, item.display_name),
-        };
-        if (!includeHandles) delete clean.handle_id;
-        return clean;
-      }),
+      items,
+      ...(revisionsOmitted > 0 ? { revisions_omitted: revisionsOmitted } : {}),
     };
   }
   if (overview?.deferred_counts) compact.deferred_counts = overview.deferred_counts;
@@ -1019,15 +1283,21 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     }
   }
 
-  // Tier 2: reading sections, catalog lifecycle, and conflict prose (preserve conflict IDs/participants & safety brakes)
+  // Tier 2: reading sections, catalog lifecycle/when/section cues, and conflict prose (preserve conflict IDs/participants & safety brakes)
   {
     const removed = [];
     if (degraded.sections !== undefined) { delete degraded.sections; removed.push('sections'); }
     let strippedLifecycle = false;
+    let strippedWhen = false;
+    let strippedSection = false;
     for (const entry of degraded.catalog ?? []) {
       if (entry.lifecycle !== undefined) { delete entry.lifecycle; strippedLifecycle = true; }
+      if (entry.when !== undefined) { delete entry.when; strippedWhen = true; }
+      if (entry.section !== undefined) { delete entry.section; strippedSection = true; }
     }
     if (strippedLifecycle) removed.push('catalog[].lifecycle');
+    if (strippedWhen) removed.push('catalog[].when');
+    if (strippedSection) removed.push('catalog[].section');
     let strippedConflictProse = false;
     for (const rel of degraded.conflicts ?? []) {
       if (rel.statement !== undefined) { delete rel.statement; strippedConflictProse = true; }
@@ -1291,4 +1561,7 @@ module.exports = {
   projectAssetOverview,
   OVERVIEW_READ_CONTRACT,
   REALITY_FIRST_PREAMBLE,
+  CATALOG_WHEN_MAX_UNITS,
+  extractCatalogRoutingHints,
+  getCatalogRoutingHints,
 };

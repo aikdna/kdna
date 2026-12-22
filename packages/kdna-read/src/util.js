@@ -200,6 +200,207 @@ function setCatalogOrientation(target,orientation){
 function getCatalogOrientation(target){
  return target&&typeof target==='object'?catalogOrientations.get(target)??null:null;
 }
+const CATALOG_WHEN_MAX_UNITS=12;
+const CATALOG_WHEN_PUNCT_CHARS=new Set([...'；。！？;,.—–、，:']);
+const CATALOG_WHEN_OPEN_QUOTES=new Set([...'“‘「『《（(']);
+const CATALOG_WHEN_DANGLING_CHARS=new Set([...'的或与及并是在向对为']);
+const isWhitespaceChar=ch=>ch<=' '||/\s/u.test(ch);
+const isCatalogPunctOrWs=ch=>CATALOG_WHEN_PUNCT_CHARS.has(ch)||isWhitespaceChar(ch);
+const isAsciiDigit=ch=>ch>='0'&&ch<='9';
+const isAsciiAlnum=ch=>(ch>='0'&&ch<='9')||(ch>='A'&&ch<='Z')||(ch>='a'&&ch<='z');
+function trimTrailingPredicate(text,predicate){
+ let end=text.length;
+ while(end>0&&predicate(text[end-1]))end--;
+ return end===text.length?text:text.slice(0,end);
+}
+function stripTrailingCatalogPunct(text){
+ return trimTrailingPredicate(text,isCatalogPunctOrWs);
+}
+function stripTrailingCatalogFallback(text){
+ return trimTrailingPredicate(text,ch=>isCatalogPunctOrWs(ch)||CATALOG_WHEN_DANGLING_CHARS.has(ch));
+}
+function stripTrailingOpenQuotes(text){
+ return trimTrailingPredicate(text,ch=>CATALOG_WHEN_OPEN_QUOTES.has(ch));
+}
+function stripTrailingDecimalRun(text){
+ let end=text.length;
+ if(end===0||!isAsciiDigit(text[end-1]))return text;
+ while(end>0&&isAsciiDigit(text[end-1]))end--;
+ while(end>=2&&text[end-1]==='.'&&isAsciiDigit(text[end-2])){
+  end--;
+  while(end>0&&isAsciiDigit(text[end-1]))end--;
+ }
+ return end===text.length?text:text.slice(0,end);
+}
+function stripTrailingAsciiAlnum(text){
+ return trimTrailingPredicate(text,isAsciiAlnum);
+}
+function isPunctOrOpenToken(tok){
+ if(!tok)return false;
+ let hasPunct=false,hasOpen=false;
+ for(const ch of tok){
+  if(isCatalogPunctOrWs(ch))hasPunct=true;
+  else if(CATALOG_WHEN_OPEN_QUOTES.has(ch))hasOpen=true;
+  else return false;
+ }
+ return hasPunct!==hasOpen;
+}
+function isDanglingCatalogToken(tok){
+ return isPunctOrOpenToken(tok)||CATALOG_WHEN_DANGLING_CHARS.has(tok);
+}
+const catalogWhenWeight=ch=>(ch.codePointAt(0)>0x7f?1:0.5);
+const catalogWhenTotalWeight=text=>[...text].reduce((acc,ch)=>acc+catalogWhenWeight(ch),0);
+let zhWordSegmenter;
+function getZhWordSegmenter(){
+ if(zhWordSegmenter!==undefined)return zhWordSegmenter;
+ try{
+  zhWordSegmenter=typeof Intl==='object'&&Intl!==null&&typeof Intl.Segmenter==='function'
+   ?new Intl.Segmenter('zh',{granularity:'word'})
+   :null;
+ }catch{
+  zhWordSegmenter=null;
+ }
+ return zhWordSegmenter;
+}
+function trimCatalogWhenTokens(tokens){
+ let end=tokens.length;
+ let weight=tokens.reduce((acc,tok)=>acc+catalogWhenTotalWeight(tok),0);
+ while(end>0){
+  const tok=tokens[end-1];
+  const isPunctOrOpen=isPunctOrOpenToken(tok);
+  const isDangling=isDanglingCatalogToken(tok);
+  if(!isDangling)break;
+  const nextWeight=weight-catalogWhenTotalWeight(tok);
+  if(!isPunctOrOpen&&nextWeight<4)break;
+  weight=nextWeight;
+  end--;
+ }
+ return tokens.slice(0,end).join('').trim();
+}
+function stripCatalogWhenTail(text,segmenter=getZhWordSegmenter()){
+ const base=stripTrailingCatalogPunct(text).trim();
+ if(!base)return '';
+ if(segmenter)return trimCatalogWhenTokens([...segmenter.segment(base)].map(p=>p.segment));
+ let out=base;
+ while(out.length>0){
+  const next=stripTrailingCatalogFallback(out).trim();
+  if(next===out||catalogWhenTotalWeight(next)<4)break;
+  out=next;
+ }
+ return out;
+}
+function balanceTruncatedQuotes(text){
+ let out=stripTrailingOpenQuotes(text).trim();
+ for(const [open,close] of [['“','”'],['‘','’'],['「','」'],['『','』'],['《','》'],['（','）']]){
+  const o=[...out].filter(c=>c===open).length;
+  const c=[...out].filter(ch=>ch===close).length;
+  if(o>c)out+=close.repeat(o-c);
+ }
+ return out;
+}
+function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,focus=null){
+ if(!nonEmptyText(scopeStatement))return undefined;
+ const clean=scopeStatement.replace(/\s+/g,' ').trim();
+ if(!clean)return undefined;
+ if(nonEmptyText(focus)&&clean===focus.replace(/\s+/g,' ').trim())return undefined;
+ if(catalogWhenTotalWeight(clean)<=maxUnits)return clean;
+ const segmenter=getZhWordSegmenter();
+ const clauses=clean.split(/(?<=[；。！？;—–、，])|(?<=[.,])(?=\s|$)/u);
+ let out='';
+ for(const clause of clauses){
+  const candidate=stripTrailingCatalogPunct(out+clause);
+  if(catalogWhenTotalWeight(candidate)<=maxUnits)out+=clause;
+  else break;
+ }
+ out=stripCatalogWhenTail(out,segmenter);
+ if(out&&catalogWhenTotalWeight(out)>=Math.min(7,maxUnits*0.45))return balanceTruncatedQuotes(out)+'…';
+ let acc='',w=0;
+ if(segmenter){
+  const tokens=[];
+  for(const part of segmenter.segment(clean)){
+   const tok=part.segment;
+   const tw=catalogWhenTotalWeight(tok);
+   if(w+tw>maxUnits-1){
+    if(tokens.some(t=>t.trim().length>0))break;
+    for(const ch of [...tok]){
+     const cw=catalogWhenWeight(ch);
+     if(w+cw>maxUnits-1)break;
+     acc+=ch;w+=cw;
+    }
+    break;
+   }
+   tokens.push(tok);w+=tw;
+  }
+  if(tokens.length>0)acc=tokens.join('');
+  if(/^\.\d/.test(clean.slice(acc.length)))acc=stripTrailingDecimalRun(acc);
+  if(acc.length>0&&isAsciiAlnum(acc[acc.length-1])&&clean.length>acc.length&&isAsciiAlnum(clean[acc.length]))acc=stripTrailingAsciiAlnum(acc);
+  acc=stripCatalogWhenTail(acc,segmenter);
+  return acc?balanceTruncatedQuotes(acc)+'…':undefined;
+ }
+ for(const ch of [...clean]){
+  const cw=catalogWhenWeight(ch);
+  if(w+cw>maxUnits-1)break;
+  acc+=ch;w+=cw;
+ }
+ if(/^\.\d/.test(clean.slice(acc.length)))acc=stripTrailingDecimalRun(acc);
+ if(acc.length>0&&isAsciiAlnum(acc[acc.length-1])&&clean.length>acc.length&&isAsciiAlnum(clean[acc.length]))acc=stripTrailingAsciiAlnum(acc);
+ acc=stripCatalogWhenTail(acc,null);
+ return acc?balanceTruncatedQuotes(acc)+'…':undefined;
+}
+function extractCatalogRoutingHints({ir,assetDecl,relationships,sections,catalog,maxWhenUnits=CATALOG_WHEN_MAX_UNITS}={}){
+ const nodes=Array.isArray(ir?.nodes)?ir.nodes:[];
+ const catalogRows=Array.isArray(catalog)?catalog:(Array.isArray(ir?.catalog)?ir.catalog:[]);
+ const declNode=assetDecl??nodes.find(n=>n?.role==='asset_declaration')??null;
+ const declVal=declNode?.role==='asset_declaration'?declNode.value:declNode;
+ const relList=Array.isArray(relationships)?relationships:(Array.isArray(ir?.relationships)?ir.relationships:nodes.filter(n=>n?.role==='relationship').map(n=>n.value));
+ const sectionList=Array.isArray(sections)?sections:(extractReadingSections(declVal?.extensions)??[]);
+ const judgmentById=new Map();
+ for(const node of nodes){
+  if(node?.role==='judgment'&&node.value&&nonEmptyText(node.value.id))judgmentById.set(node.value.id,node.value);
+ }
+ const sectionById=new Map();
+ for(let i=0;i<sectionList.length;i++){
+  const sec=sectionList[i];
+  const label=nonEmptyText(sec?.number)?sec.number:(nonEmptyText(sec?.id)?sec.id:String(i+1));
+  for(const jid of sec?.judgment_ids??[])if(nonEmptyText(jid)&&!sectionById.has(jid))sectionById.set(jid,label);
+ }
+ const conflictIds=new Set(),qualifyIds=new Set();
+ for(const rel of relList){
+  if(!rel||typeof rel!=='object')continue;
+  const term=typeof rel.kind==='string'?rel.kind:rel.kind?.term;
+  const participants=Array.isArray(rel.participants)?rel.participants:[];
+  if(term==='conflict'){
+   for(const p of participants)if(nonEmptyText(p?.judgment_ref))conflictIds.add(p.judgment_ref);
+  }else if(term==='qualify'){
+   for(const p of participants){
+    const roleTerm=typeof p?.role==='string'?p.role:p?.role?.term;
+    if(roleTerm==='qualified'&&nonEmptyText(p?.judgment_ref))qualifyIds.add(p.judgment_ref);
+   }
+  }
+ }
+ const hints={};
+ const ids=catalogRows.length?catalogRows.map(c=>c?.judgment_id).filter(nonEmptyText):[...judgmentById.keys()];
+ for(const jid of ids){
+  const j=judgmentById.get(jid);
+  const entry={};
+  const when=extractCatalogWhenCue(j?.scope?.statement,maxWhenUnits,j?.focus??null);
+  if(when)entry.when=when;
+  if(sectionById.has(jid))entry.section=sectionById.get(jid);
+  if(conflictIds.has(jid))entry.has_conflict=true;
+  if(qualifyIds.has(jid))entry.has_qualify=true;
+  if(j?.boundaries?.state==='provided'&&Array.isArray(j.boundaries.value)&&j.boundaries.value.length>0)entry.has_boundary=true;
+  if(j?.exceptions?.state==='provided'&&Array.isArray(j.exceptions.value)&&j.exceptions.value.length>0)entry.has_exception=true;
+  if(Object.keys(entry).length)hints[jid]=entry;
+ }
+ return hints;
+}
+const catalogRoutingHints=new WeakMap();
+function setCatalogRoutingHints(target,hints){
+ if(target&&typeof target==='object'&&hints&&typeof hints==='object')catalogRoutingHints.set(target,hints);
+}
+function getCatalogRoutingHints(target){
+ return target&&typeof target==='object'?catalogRoutingHints.get(target)??null:null;
+}
 function extractOverviewStrings(value){
  if(Array.isArray(value))return value.filter(nonEmptyText);
  if(nonEmptyText(value))return [value];
@@ -410,4 +611,4 @@ function setAssetOverviewMetadata(target,meta){
 function getAssetOverviewMetadata(target){
  return target&&typeof target==='object'?assetOverviewMetadata.get(target)??null:null;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata};
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata};

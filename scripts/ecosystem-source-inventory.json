@@ -43,12 +43,12 @@
         {
           "path": "packages/kdna-core/package.json",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.18"
+          "version": "0.38.0"
         },
         {
           "path": "packages/kdna-read/package.json",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.12"
+          "version": "0.14.0"
         },
         {
           "path": "packages/kdna/package.json",
@@ -79,7 +79,7 @@
           "path": "packages/kdna-read/package.json",
           "section": "peerDependencies",
           "name": "@aikdna/kdna-core",
-          "declared": "0.37.18"
+          "declared": "0.38.0"
         },
         {
           "path": "packages/kdna/package.json",
@@ -102,7 +102,7 @@
         },
         {
           "path": "package-lock.json",
-          "sha256": "394e8adb821e6a00a142228a5adc3e860617421404c7cd6b99a9035c771850cf",
+          "sha256": "a0a218226079705ccf84f4ed4ea299eab82e4ec69a2a53e17320e1691c7ba156",
           "local_archives": []
         }
       ],
@@ -207,9 +207,9 @@
         {
           "directory": "packages/kdna-core",
           "name": "@aikdna/kdna-core",
-          "version": "0.37.18",
+          "version": "0.38.0",
           "member_count": 337,
-          "members_sha256": "c93508e219acdc2bd6830ebf536bd625970d6bd02211849168e128d4034ade40",
+          "members_sha256": "aabe582ec64b9d554f043d434598b16429a9f065aa3673ab3e5a7b48f9315e92",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -554,9 +554,9 @@
         {
           "directory": "packages/kdna-read",
           "name": "@aikdna/kdna-read",
-          "version": "0.13.12",
+          "version": "0.14.0",
           "member_count": 103,
-          "members_sha256": "d2e1946b10919c1578063529517b15707bf59dc19c1d91577a151281b02640fd",
+          "members_sha256": "1b3a428fed88c786c61a6dc9ab3a8e6674750a97c64a3429482932c30b094d45",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -669,7 +669,7 @@
           "name": "@aikdna/kdna",
           "version": "0.14.0",
           "member_count": 6,
-          "members_sha256": "bff6984cc657336eb15612518d6b7fbf76637d7f6ac10da2f90c392f6b92e9ee",
+          "members_sha256": "eb23d2fe74a6cbb1020b6bffd2c89e78f0bd251bfd7ef11d24686b4eceaada68",
           "paths": [
             "CHANGELOG.md",
             "README.md",
