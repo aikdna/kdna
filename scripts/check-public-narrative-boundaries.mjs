@@ -103,14 +103,14 @@ const REQUIRED_GUARDRAILS = new Map([
       'KDNA does not require a global asset library',
       // Keep these three coordinates in sync with the release matrix. A release
       // that moves the current line updates this page and this gate together.
-      'CLI `0.47.11`',
-      'Core `0.37.17`',
-      'Read `0.13.11`',
+      'CLI `0.48.0`',
+      'Core `0.38.0`',
+      'Read `0.14.0`',
     ],
   ],
   [
     'docs/agent-entry.md',
-    ['@aikdna/kdna-cli@0.47.11', 'zero judgment bodies inline', 'Minimal selection rule'],
+    ['@aikdna/kdna-cli@0.48.0', 'zero judgment bodies inline', 'Minimal selection rule'],
   ],
 ]);
 

@@ -2,7 +2,7 @@
 
 English | [简体中文](./start-here.zh.md) · [README](../README.md) · [KDNA Reader (macOS)](https://aikdna.com/en/downloads) · [Agent Entry](./agent-entry.md)
 
-Get hands-on with KDNA in a few minutes using **KDNA Reader** and the official CLI **`@aikdna/kdna-cli@0.47.11`** (Container `0.6.0`, Node.js `>=22`, permanently account-free).
+Get hands-on with KDNA in a few minutes using **KDNA Reader** and the official CLI **`@aikdna/kdna-cli@0.48.0`** (Container `0.6.0`, Node.js `>=22`, permanently account-free).
 
 ---
 
@@ -17,28 +17,28 @@ Start by opening our reference official bilingual work, **AIKDNA Whitepaper `2.2
 
 ---
 
-## 2. Try the CLI in 30 Seconds (`@aikdna/kdna-cli@0.47.11`)
+## 2. Try the CLI in 30 Seconds (`@aikdna/kdna-cli@0.48.0`)
 
 Everything below runs locally on **Node.js `>=22`** with zero online accounts:
 
 ```bash
 # 1. Create a starter draft, validate it, and build a Container 0.6.0 .kdna work
-npx -y @aikdna/kdna-cli@0.47.11 init --example --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.47.11 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.47.11 create --draft draft.json --output my-judgments.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.48.0 init --example --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.48.0 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.48.0 create --draft draft.json --output my-judgments.kdna --allow-create
 
 # 2. Validate and read selectively (catalog first, then exact_selection with intact premises)
-npx -y @aikdna/kdna-cli@0.47.11 validate my-judgments.kdna
-npx -y @aikdna/kdna-cli@0.47.11 read my-judgments.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.11 read my-judgments.kdna \
+npx -y @aikdna/kdna-cli@0.48.0 validate my-judgments.kdna
+npx -y @aikdna/kdna-cli@0.48.0 read my-judgments.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.48.0 read my-judgments.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --compact
 
 # 3. Export a one-page author review sheet & protect locally with a password (offline RFC-0018 AEAD; interactive --password-prompt or --password-env)
-npx -y @aikdna/kdna-cli@0.47.11 review my-judgments.kdna --allow-read --output my-judgments-review.md
-npx -y @aikdna/kdna-cli@0.47.11 protect my-judgments.kdna --output locked.kdna --password-prompt
-KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.11 read locked.kdna \
+npx -y @aikdna/kdna-cli@0.48.0 review my-judgments.kdna --allow-read --output my-judgments-review.md
+npx -y @aikdna/kdna-cli@0.48.0 protect my-judgments.kdna --output locked.kdna --password-prompt
+KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.48.0 read locked.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --password-env KDNA_PASS --format human
@@ -69,9 +69,9 @@ Key tips:
 
 | Repository / App | Purpose |
 | --- | --- |
-| [`aikdna/kdna`](https://github.com/aikdna/kdna) | Open protocol specification, schemas, conformance suites, `@aikdna/kdna-core@0.37.17`, `@aikdna/kdna-read@0.13.11`, and Python SDK (`aikdna==0.9.1`) |
-| [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | Official CLI (`@aikdna/kdna-cli@0.47.11`) for `pull`, `init`, `validate-input`, `create`, `protect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, and `convert` |
-| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.9.3`) |
+| [`aikdna/kdna`](https://github.com/aikdna/kdna) | Open protocol specification, schemas, conformance suites, `@aikdna/kdna-core@0.38.0`, `@aikdna/kdna-read@0.14.0`, and Python SDK (`aikdna==0.9.2`) |
+| [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | Official CLI (`@aikdna/kdna-cli@0.48.0`) for `pull`, `init`, `validate-input`, `create`, `protect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, and `convert` |
+| [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter (`@aikdna/kdna-mcp-server@0.10.0`) |
 | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | Open-source desktop workspace (`v0.2.1`, `Apache-2.0`, public preview) for using local `.kdna` works in AI-assisted tasks |
 | [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | Official public `.kdna` works (including bilingual *AIKDNA Whitepaper* `2.2.1`) |
 | [KDNA Reader `v0.3.11`](https://aikdna.com/en/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | Free macOS (Apple Silicon) desktop app (offline zero-login built-in *AIKDNA Whitepaper* & local `.kdna` files; optional free `AIKDNA ID` for multi-tab comparison; no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages) |
