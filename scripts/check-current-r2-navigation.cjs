@@ -772,14 +772,14 @@ function checkCurrentNavigation(root, options = {}) {
   contains('docs/start-here.md', null, null, [`@aikdna/kdna-cli@${released.cli.version}`]);
   contains('docs/start-here.zh.md', null, null, [`@aikdna/kdna-cli@${released.cli.version}`]);
   contains('docs/status.md', null, null, [
-    released.core.version,
-    released.read.version,
-    released.cli.version,
+    `| \`${released.core.name}\` | \`${released.core.version}\` |`,
+    `| \`${released.read.name}\` | \`${released.read.version}\` |`,
+    `| \`${released.cli.name}\` | \`${released.cli.version}\` |`,
   ]);
   contains('docs/status.zh.md', null, null, [
-    released.core.version,
-    released.read.version,
-    released.cli.version,
+    `| \`${released.core.name}\` | \`${released.core.version}\` |`,
+    `| \`${released.read.name}\` | \`${released.read.version}\` |`,
+    `| \`${released.cli.name}\` | \`${released.cli.version}\` |`,
   ]);
   contains('docs/current-release-support.md', null, '## Published channel history', [
     `| \`${released.core.name}\` | \`${released.core.version}\` |`,
