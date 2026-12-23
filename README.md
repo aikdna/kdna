@@ -8,9 +8,9 @@
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0F38C4.svg" alt="License: Apache-2.0" /></a>
     <a href="./SPEC.md"><img src="https://img.shields.io/badge/Container-0.6.0-111318.svg" alt="Container 0.6.0" /></a>
-    <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.47.11-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.47.11" /></a>
-    <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.9.3-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.9.3" /></a>
-    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_0.9.1-E85D26.svg" alt="PyPI aikdna 0.9.1" /></a>
+    <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.48.0-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.48.0" /></a>
+    <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.10.0-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.10.0" /></a>
+    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_0.9.2-E85D26.svg" alt="PyPI aikdna 0.9.2" /></a>
   </p>
 
   <p>
@@ -44,9 +44,9 @@ Everything below runs locally and **permanently account-free** (Node.js `>=22` f
 
 ```sh
 # Pull a verified public .kdna work, browse its catalog, then load one judgment with closure
-npx -y @aikdna/kdna-cli@0.47.11 pull aikdna/code-review-system --lang en --out code-review-system.en.kdna
-npx -y @aikdna/kdna-cli@0.47.11 read code-review-system.en.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.11 read code-review-system.en.kdna \
+npx -y @aikdna/kdna-cli@0.48.0 pull aikdna/code-review-system --lang en --out code-review-system.en.kdna
+npx -y @aikdna/kdna-cli@0.48.0 read code-review-system.en.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.48.0 read code-review-system.en.kdna \
   --mode exact_selection \
   --judgment-id judgment:hard-triage-blocking-defects-vs-nit-polish \
   --allow-read --format human
@@ -54,7 +54,7 @@ npx -y @aikdna/kdna-cli@0.47.11 read code-review-system.en.kdna \
 
 ```sh
 # Python SDK (PyPI)
-pip install aikdna==0.9.1
+pip install aikdna==0.9.2
 
 # macOS Desktop Apps (Homebrew Cask)
 brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.11 (3D helix viewer)
@@ -85,9 +85,9 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.1`** (*《AIKDNA
 
 | Component | Repository / Channel | Current Coordinate | Role |
 | :--- | :--- | :--- | :--- |
-| **Protocol, Core, Read & Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *(this repo)* | Core `0.37.17` · Read `0.13.11` · PyPI `aikdna==0.9.1` | Container `0.6.0` specs, conformance vectors, JS & Python SDKs |
-| **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.47.11` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
-| **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.9.3` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
+| **Protocol, Core, Read & Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *(this repo)* | Core `0.38.0` · Read `0.14.0` · PyPI `aikdna==0.9.2` | Container `0.6.0` specs, conformance vectors, JS & Python SDKs |
+| **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.48.0` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
+| **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.10.0` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
 | **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.1` (`Public preview` · `Apache-2.0`) | Local-first BYO-LLM / Ollama desktop workstation & `.kdna` studio |
 | **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.11` (macOS signed; Linux/macOS preview) | Free local `.kdna` reader & 3D judgment helix inspector |
 | **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.1` + 4 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
@@ -125,29 +125,29 @@ In public benchmark case **`CR-03`** ([full diff, rubric &amp; raw model outputs
 
 ```sh
 # 1. Create a starter draft, pack a 0.6.0 .kdna work, and export a one-page author review sheet
-npx -y @aikdna/kdna-cli@0.47.11 init --example --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.47.11 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.47.11 create --draft draft.json --output my-judgments.kdna --allow-create
-npx -y @aikdna/kdna-cli@0.47.11 review my-judgments.kdna --allow-read --output my-judgments-review.md
+npx -y @aikdna/kdna-cli@0.48.0 init --example --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.48.0 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.48.0 create --draft draft.json --output my-judgments.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.48.0 review my-judgments.kdna --allow-read --output my-judgments-review.md
 
 # 2. Validate and read selectively (catalog first, then exact_selection with intact premises)
-npx -y @aikdna/kdna-cli@0.47.11 validate my-judgments.kdna
-npx -y @aikdna/kdna-cli@0.47.11 read my-judgments.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.11 read my-judgments.kdna \
+npx -y @aikdna/kdna-cli@0.48.0 validate my-judgments.kdna
+npx -y @aikdna/kdna-cli@0.48.0 read my-judgments.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.48.0 read my-judgments.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --compact
 
 # 3. Protect locally with a password (offline AEAD encryption; interactive --password-prompt or --password-env)
-npx -y @aikdna/kdna-cli@0.47.11 protect my-judgments.kdna --output locked.kdna --password-prompt
-KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.47.11 read locked.kdna \
+npx -y @aikdna/kdna-cli@0.48.0 protect my-judgments.kdna --output locked.kdna --password-prompt
+KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.48.0 read locked.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --password-env KDNA_PASS --format human
 ```
 
 > **Copy &amp; paste to your Agent (Claude Code / Cursor / Codex / Antigravity; requires Node.js `>=22`):**
-> `Download kdna-whitepaper-2.2.1.en.kdna from https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna, run npx -y @aikdna/kdna-cli@0.47.11 read kdna-whitepaper-2.2.1.en.kdna --mode catalog --format human --allow-read to browse the 44-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
+> `Download kdna-whitepaper-2.2.1.en.kdna from https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna, run npx -y @aikdna/kdna-cli@0.48.0 read kdna-whitepaper-2.2.1.en.kdna --mode catalog --format human --allow-read to browse the 44-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
 
 - **Guides:** [Start Here](./docs/start-here.md) · [Why KDNA](./docs/why-kdna.md) · [Authoring Guide](./docs/authoring-guide.md) · [Agent Entry](./docs/agent-entry.md) · [Core Specification](./SPEC.md) · [Core Narrative &amp; Boundaries](./docs/core-narrative-and-boundaries.md) · [Public Roadmap](./docs/public-roadmap.md)
 
@@ -179,10 +179,10 @@ This wave keeps every already-published preview tag unchanged, and **R2** remain
 
 #### Additional Live Coordinates, Desktop Apps &amp; Whitepaper `2.2.1` SHA-256
 
-- **MCP Server (`@aikdna/kdna-mcp-server@0.9.3`):** SHA-256 `ea98598029e790b27fbb440ffeeaa941ca0d3feb1ad41b27e782618284a8cb42`
-- **Python SDK (`aikdna==0.9.1` on PyPI):**
-  - Wheel (`aikdna-0.9.1-py3-none-any.whl`): `cacc7a1f46c3bb83eb107275c6afecb15db156d8621cf15774c8b4858f37cf88`
-  - Source (`aikdna-0.9.1.tar.gz`): `2bcaeb27b98697a135cbecd96e69bb8e6c3fd23488d24ef69c970a452a6f013c`
+- **MCP Server (`@aikdna/kdna-mcp-server@0.10.0`):** SHA-256 `f6a64b872813089b530e6d81d001cc6ea7683b1758348e089fc9d51e7b45e78c`
+- **Python SDK (`aikdna==0.9.2` on PyPI):**
+  - Wheel (`aikdna-0.9.2-py3-none-any.whl`): `b4103afa4f72995eff5f000f2e98b5872c4a46030bdadbfac8c03b730fc7f9f0`
+  - Source (`aikdna-0.9.2.tar.gz`): `9e8915c6951db9852cccc9c73b91c5bf48c123742b85293967834a2b212874d1`
 - **KDNA Reader `v0.3.11` (Build 38 · macOS Apple Silicon):**
   - `KDNA-Reader-0.3.11-build38-arm64.dmg` (`6,984,302` B): `9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9`
   - `KDNA-Reader-0.3.11-build38-arm64.zip` (`6,894,761` B): `b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def`
