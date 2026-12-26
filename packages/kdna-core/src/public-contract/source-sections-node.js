@@ -4,6 +4,7 @@ const C=require('./section-common.js');
 const D=require('./digests.js');
 const {rejected}=require('./admit.js');
 const {openSourceRouteCapture}=require('./source-route-capture.js');
+const {LIMITS}=require('./section-container.js');
 const {admitPublicBytes}=require('./source-public-admission.js');
 const {packPublic}=require('./source-public-pack.js');
 const protectionProducer=require('./source-protection-producer.js');
@@ -76,6 +77,7 @@ async function execute(input,token,authority,operation,editsInput,optionsInput,o
     if(manifest.representation_profile==='kdna.protected.logical-payload/0.1.0-candidate')fail('SOURCE_CAPABILITY_UNAVAILABLE','admission');
     C.assertLoaderCompatible(manifest);
     C.validate('Manifest06Candidate',manifest);
+    if(manifest.payload.encoding==='strict-cbor-frames-compressed/1')C.need(capture.identity.input_byte_length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
     C.need(capture.rows.every(r=>r.method===0||r.method===8),'READ_CORE_CAPABILITY_UNAVAILABLE');
     const inventory=capture.rows.map(r=>({name:r.name,decoded_bytes:r.size,compressed_bytes:r.compressed,local_header_offset:r.local,data_offset:r.start,compression_method:r.method})).sort((a,b)=>C.utf8(a.name,b.name));
     const intent={operation,scope:'complete_source',input_profile:'public_sections06',capture_id:capture.identity.capture_id,request_digest:record.digest,member_inventory:inventory,authentication_scope:'full_public_sections_and_resources',source_bytes_delivery:'public_caller',signature_policy:record.data.signature_policy,edits_digest:edits===null?null:D.digestCanonical(edits),output_policy_digest:options===null?null:D.digestCanonical(options)};

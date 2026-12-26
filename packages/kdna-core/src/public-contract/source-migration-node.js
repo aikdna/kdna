@@ -120,7 +120,7 @@ function classifySource(manifest, entries) {
 function buildOutput(manifest5, payload5, entries5, sourceA, sourceC, requestDigest, captureId) {
   const manifest = { ...manifest5, format_version: '0.6.0' };
   const ir = { ...buildIR(manifest, payload5, entries5), tuple: structuredClone(tuple) };
-  const built = buildFrames(ir);
+  const built = buildFrames(ir, { compression: 'none' });
   const packNames = Object.keys(built.packs);
   manifest.payload = { layout: 'sections', encoding: 'strict-cbor-frames', encrypted: false, tables: built.tables, xref_codec: 'frame-local-ordered-scope-dictionary/1' };
   const origin = {

@@ -170,22 +170,66 @@ function normalizeMembers(rawMembers) {
 
 function normalizeCompressionOptionsBrowser(options = {}) {
   if (options === undefined || options === null) {
-    return { tier0: false, tier1: false, deflateLevel: 6, minFrameCompressBytes: 128 };
+    return { tier0: true, tier1: true, deflateLevel: 6, minFrameCompressBytes: 128 };
   }
   if (typeof options !== 'object' || Array.isArray(options)) {
     throw creationError('SOURCE_INPUT_INVALID', 'options must be an object when provided');
   }
-  const compression = options.compression ?? 'none';
-  if (!['none', 'rfc0024-tier0', 'rfc0024-tier1'].includes(compression)) {
-    throw creationError('SOURCE_INPUT_INVALID', `Unsupported compression option: ${String(compression)}`);
+  if (options.uncompressed !== undefined && typeof options.uncompressed !== 'boolean') {
+    throw creationError('SOURCE_INPUT_INVALID', 'uncompressed must be a boolean when provided');
   }
-  const frameCompression =
-    options.frameCompression ?? (compression === 'rfc0024-tier1' ? 'deflate-raw' : 'none');
-  if (!['none', 'deflate-raw'].includes(frameCompression)) {
-    throw creationError('SOURCE_INPUT_INVALID', `Unsupported frameCompression option: ${String(frameCompression)}`);
+  if (options.tier1 !== undefined && typeof options.tier1 !== 'boolean') {
+    throw creationError('SOURCE_INPUT_INVALID', 'tier1 must be a boolean when provided');
   }
+  if (options.tier0 !== undefined && typeof options.tier0 !== 'boolean') {
+    throw creationError('SOURCE_INPUT_INVALID', 'tier0 must be a boolean when provided');
+  }
+  if (options.deflateNonSection !== undefined && typeof options.deflateNonSection !== 'boolean') {
+    throw creationError('SOURCE_INPUT_INVALID', 'deflateNonSection must be a boolean when provided');
+  }
+  const uncompressed = options.uncompressed === true;
+  const hasExplicitCompression = options.compression !== undefined;
+  if (hasExplicitCompression && !['none', 'rfc0024-tier0', 'rfc0024-tier1'].includes(options.compression)) {
+    throw creationError('SOURCE_INPUT_INVALID', `Unsupported compression option: ${String(options.compression)}`);
+  }
+  const hasExplicitFrameCompression = options.frameCompression !== undefined;
+  if (hasExplicitFrameCompression && !['none', 'deflate-raw'].includes(options.frameCompression)) {
+    throw creationError('SOURCE_INPUT_INVALID', `Unsupported frameCompression option: ${String(options.frameCompression)}`);
+  }
+  if (
+    uncompressed &&
+    (options.compression === 'rfc0024-tier0' ||
+      options.compression === 'rfc0024-tier1' ||
+      options.frameCompression === 'deflate-raw' ||
+      options.tier1 === true ||
+      options.tier0 === true ||
+      options.deflateNonSection === true)
+  ) {
+    throw creationError('SOURCE_INPUT_INVALID', 'uncompressed: true conflicts with enabled compression options');
+  }
+  const compression = hasExplicitCompression
+    ? options.compression
+    : uncompressed
+      ? 'none'
+      : options.tier1 === true || options.frameCompression === 'deflate-raw'
+        ? 'rfc0024-tier1'
+        : options.tier1 === false || options.frameCompression === 'none'
+          ? options.tier0 === true || options.deflateNonSection === true
+            ? 'rfc0024-tier0'
+            : 'none'
+          : options.tier0 === true || options.deflateNonSection === true
+            ? 'rfc0024-tier0'
+            : 'rfc0024-tier1';
+  const frameCompression = hasExplicitFrameCompression
+    ? options.frameCompression
+    : compression === 'rfc0024-tier1'
+      ? 'deflate-raw'
+      : 'none';
   if (compression === 'rfc0024-tier1' && frameCompression === 'none') {
     throw creationError('SOURCE_INPUT_INVALID', 'rfc0024-tier1 cannot disable frameCompression');
+  }
+  if (frameCompression === 'none' && options.tier1 === true) {
+    throw creationError('SOURCE_INPUT_INVALID', 'frameCompression: none conflicts with tier1: true');
   }
   const deflateLevel = options.deflateLevel ?? 6;
   if (!Number.isInteger(deflateLevel) || deflateLevel < 1 || deflateLevel > 9) {
@@ -195,8 +239,11 @@ function normalizeCompressionOptionsBrowser(options = {}) {
   if (!Number.isSafeInteger(minFrameCompressBytes) || minFrameCompressBytes < 0) {
     throw creationError('SOURCE_INPUT_INVALID', 'minFrameCompressBytes must be a non-negative safe integer');
   }
-  const tier1 = compression === 'rfc0024-tier1' || frameCompression === 'deflate-raw' || options.tier1 === true;
-  const tier0 = tier1 || compression === 'rfc0024-tier0' || options.deflateNonSection === true || options.tier0 === true;
+  const tier1 =
+    !uncompressed && (compression === 'rfc0024-tier1' || frameCompression === 'deflate-raw' || options.tier1 === true);
+  const tier0 =
+    !uncompressed &&
+    (tier1 || compression === 'rfc0024-tier0' || options.deflateNonSection === true || options.tier0 === true);
   return { tier0, tier1, deflateLevel, minFrameCompressBytes };
 }
 
@@ -381,6 +428,9 @@ function verifyPublicSectionsBytes(bytes, expectChecksums) {
   const manifest = C.strict.parseJson(entries['kdna.json']);
   C.assertLoaderCompatible(manifest);
   C.validate('Manifest06Candidate', manifest);
+  if (manifest.payload.encoding === 'strict-cbor-frames-compressed/1' && bytes.length > LIMITS.compressedContainer) {
+    throw creationError('READ_CORE_INVALID', 'Compressed container exceeds 16 MiB ceiling', 'output');
+  }
   if (manifest.payload.encrypted || manifest.encryption || manifest.entitlement) {
     throw creationError('SOURCE_CAPABILITY_UNAVAILABLE', 'Expected unencrypted public 0.6.0 sections container', 'output');
   }
@@ -467,7 +517,11 @@ function buildAssetBytesBrowser(manifest, payload, attachmentMembers, entries, c
     : compressionCfg.tier0
       ? { compression: 'rfc0024-tier0', deflateLevel: compressionCfg.deflateLevel }
       : {};
-  return { bytes: encodeStoredBytes(allMembers, containerEncodeOpts), irDigestClaim };
+  const bytes = encodeStoredBytes(allMembers, containerEncodeOpts);
+  if (compressionCfg.tier1 && bytes.length > LIMITS.compressedContainer) {
+    throw creationError('READ_CORE_INVALID', 'Compressed container exceeds 16 MiB ceiling', 'output');
+  }
+  return { bytes, irDigestClaim };
 }
 
 function createSectionAssetBytes(input, options = {}) {
@@ -567,7 +621,7 @@ function createSectionChecksumsBytes(input, options = {}) {
       ? options
       : hasDeflatedSource
         ? { compression: 'rfc0024-tier0' }
-        : {},
+        : { compression: 'none' },
   );
 
   const entries = Object.create(null);
@@ -593,6 +647,9 @@ function createSectionChecksumsBytes(input, options = {}) {
       ? { compression: 'rfc0024-tier0', deflateLevel: compressionCfg.deflateLevel }
       : {},
   );
+  if (source.manifest.payload.encoding === 'strict-cbor-frames-compressed/1' && bytes.length > LIMITS.compressedContainer) {
+    throw creationError('READ_CORE_INVALID', 'Compressed container exceeds 16 MiB ceiling', 'output');
+  }
   const verified = verifyPublicSectionsBytes(bytes, true);
   if (verified.irDigest !== source.irDigest) {
     throw creationError('SOURCE_OUTPUT_INVALID', 'Checksums repack altered IR digest', 'output');

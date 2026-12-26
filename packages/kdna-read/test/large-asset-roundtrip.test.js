@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const zlib = require('node:zlib');
 
 const F = require('../../../conformance/public-contract/test/bytes-fixtures.cjs');
 const { createSectionAssetBytes } = require('../../kdna-core/src/public-contract/creation-sections-browser.js');
@@ -32,7 +33,7 @@ const {
   admitProtectedSectionNode,
   disposeProtectedSectionOperation,
 } = require('../../kdna-core/src/public-contract/protected-sections-node.js');
-const { parseSectionContainer, crc32, LIMITS: SECTION_LIMITS } = require('../../kdna-core/src/public-contract/section-container.js');
+const { parseSectionContainer, inflateRawStrict, crc32, LIMITS: SECTION_LIMITS } = require('../../kdna-core/src/public-contract/section-container.js');
 const { getProtectedSourceContract } = require('../../kdna-core/src/public-contract/protected-source-opening.js');
 const sectionContract = require('../../kdna-core/src/public-contract/sections/contract.json');
 const { readSectionNode, createTrustedHostReadProvider } = require('../src/sections-node.js');
@@ -227,7 +228,8 @@ function buildStoredZip(specs) {
 test('~10 MiB plaintext and ~10 MiB encrypted .kdna assets round-trip through Core -> Read (catalog, exact_selection, overview) with fail-closed 16/24 MiB guards', async () => {
   assert.equal(MAX_BYTES, 24 * 1024 * 1024);
   assert.equal(SECTION_LIMITS.entry, 16 * 1024 * 1024);
-  assert.equal(SECTION_LIMITS.total, 24 * 1024 * 1024);
+  assert.equal(SECTION_LIMITS.total, 64 * 1024 * 1024);
+  assert.equal(SECTION_LIMITS.compressedContainer, 16 * 1024 * 1024);
   const psContract = getProtectedSourceContract();
   assert.equal(psContract.limits.entry_bytes, 16 * 1024 * 1024);
   assert.equal(psContract.limits.total_uncompressed_bytes, 24 * 1024 * 1024);
@@ -542,17 +544,82 @@ test('~10 MiB plaintext and ~10 MiB encrypted .kdna assets round-trip through Co
       'single entry > 16 MiB must fail closed',
     );
 
-    // 3b. Logical decoded total > 24 MiB (two <= 16 MiB entries summing > 24 MiB) fails closed
-    const overTotalZip = buildStoredZip([
-      { name: 'mimetype', bytes: Buffer.from('application/vnd.kdna.asset', 'utf8') },
-      { name: 'kdna.json', bytes: Buffer.from('{}', 'utf8') },
-      { name: 'sections/pack-0.kdnab', bytes: Buffer.alloc(13 * 1024 * 1024, 0x41) },
-      { name: 'sections/pack-1.kdnab', bytes: Buffer.alloc(11 * 1024 * 1024 + 1024, 0x42) },
+    // 3b. Logical decoded total > 64 MiB (five <= 16 MiB deflated entries <= 100:1 summing 68.75 MiB > 64 MiB) fails closed
+    let seed = 0x51a7c0de;
+    const chunks = [];
+    for (let g = 0; g < 20; g++) {
+      const seg = Buffer.alloc(16 * 1024);
+      for (let i = 0; i < seg.length; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        seg[i] = (seed >>> 24) & 0xff;
+      }
+      for (let r = 0; r < 44; r++) chunks.push(seg);
+    }
+    const entryPlain = Buffer.concat(chunks); // 13.75 MiB (~38x ratio <= 100x)
+    const entryComp = zlib.deflateRawSync(entryPlain, { level: 6 });
+    assert.ok(entryPlain.length <= SECTION_LIMITS.entry && entryPlain.length * 5 > SECTION_LIMITS.total);
+    assert.ok(entryPlain.length / entryComp.length <= SECTION_LIMITS.ratio);
+    const buildDeflatedZip = (specs) => {
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const spec of specs) {
+        const nameBytes = Buffer.from(spec.name, 'utf8');
+        const raw = Buffer.from(spec.raw ?? spec.bytes);
+        const uncomp = Buffer.from(spec.bytes);
+        const method = spec.method ?? 0;
+        const crc = crc32(uncomp);
+        const local = Buffer.alloc(30 + nameBytes.length);
+        local.writeUInt32LE(0x04034b50, 0);
+        local.writeUInt16LE(20, 4);
+        local.writeUInt16LE(0x0800, 6);
+        local.writeUInt16LE(method, 8);
+        local.writeUInt32LE(crc, 14);
+        local.writeUInt32LE(raw.length, 18);
+        local.writeUInt32LE(uncomp.length, 22);
+        local.writeUInt16LE(nameBytes.length, 26);
+        nameBytes.copy(local, 30);
+        locals.push(local, raw);
+
+        const central = Buffer.alloc(46 + nameBytes.length);
+        central.writeUInt32LE(0x02014b50, 0);
+        central.writeUInt16LE(0x0314, 4);
+        central.writeUInt16LE(20, 6);
+        central.writeUInt16LE(0x0800, 8);
+        central.writeUInt16LE(method, 10);
+        central.writeUInt32LE(crc, 16);
+        central.writeUInt32LE(raw.length, 20);
+        central.writeUInt32LE(uncomp.length, 24);
+        central.writeUInt16LE(nameBytes.length, 28);
+        central.writeUInt32LE((0o100644 << 16) >>> 0, 38);
+        central.writeUInt32LE(offset, 42);
+        nameBytes.copy(central, 46);
+        centrals.push(central);
+        offset += local.length + raw.length;
+      }
+      const cd = Buffer.concat(centrals);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(specs.length, 8);
+      eocd.writeUInt16LE(specs.length, 10);
+      eocd.writeUInt32LE(cd.length, 12);
+      eocd.writeUInt32LE(offset, 16);
+      return new Uint8Array(Buffer.concat([...locals, cd, eocd]));
+    };
+    const overTotalZip = buildDeflatedZip([
+      { name: 'mimetype', bytes: Buffer.from('application/vnd.kdna.asset', 'utf8'), method: 0 },
+      { name: 'kdna.json', bytes: Buffer.from('{}', 'utf8'), method: 0 },
+      ...Array.from({ length: 5 }, (_, idx) => ({
+        name: `attachments/blob-${idx}.bin`,
+        bytes: entryPlain,
+        raw: entryComp,
+        method: 8,
+      })),
     ]);
     assert.throws(
-      () => parseSectionContainer(overTotalZip),
+      () => parseSectionContainer(overTotalZip, inflateRawStrict),
       (err) => err?.reason === 'READ_CORE_INVALID',
-      'total decoded > 24 MiB must fail closed',
+      'total decoded > 64 MiB must fail closed',
     );
 
     // 3c. util.clone accepts ~10 MiB object and fails closed above 24 MiB

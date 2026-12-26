@@ -4,19 +4,38 @@ const C=require('./section-common.js'), Codec=require('./section-scope-codec.js'
 const {LIMITS}=require('./section-container.js');
 const encoder=new (require('cbor-x/index-no-eval').Encoder)({useRecords:false,mapsAsObjects:true,structuredClone:false,alwaysUseFloat:true});
 function normalizeCompressionOptions(options={}){
-  if(options===undefined||options===null)return {tier0:false,tier1:false,deflateLevel:6,minFrameCompressBytes:128};
+  if(options===undefined||options===null)return {tier0:true,tier1:true,deflateLevel:6,minFrameCompressBytes:128};
   if(typeof options!=='object'||Array.isArray(options))C.strict.reject('READ_INPUT_INVALID');
-  const compression=options.compression??'none';
-  if(!['none','rfc0024-tier0','rfc0024-tier1'].includes(compression))C.strict.reject('READ_INPUT_INVALID');
-  const frameCompression=options.frameCompression??(compression==='rfc0024-tier1'?'deflate-raw':'none');
-  if(!['none','deflate-raw'].includes(frameCompression))C.strict.reject('READ_INPUT_INVALID');
+  if(options.uncompressed!==undefined&&typeof options.uncompressed!=='boolean')C.strict.reject('READ_INPUT_INVALID');
+  if(options.tier1!==undefined&&typeof options.tier1!=='boolean')C.strict.reject('READ_INPUT_INVALID');
+  if(options.tier0!==undefined&&typeof options.tier0!=='boolean')C.strict.reject('READ_INPUT_INVALID');
+  if(options.deflateNonSection!==undefined&&typeof options.deflateNonSection!=='boolean')C.strict.reject('READ_INPUT_INVALID');
+  const uncompressed=options.uncompressed===true;
+  const hasExplicitCompression=options.compression!==undefined;
+  if(hasExplicitCompression&&!['none','rfc0024-tier0','rfc0024-tier1'].includes(options.compression))C.strict.reject('READ_INPUT_INVALID');
+  const hasExplicitFrameCompression=options.frameCompression!==undefined;
+  if(hasExplicitFrameCompression&&!['none','deflate-raw'].includes(options.frameCompression))C.strict.reject('READ_INPUT_INVALID');
+  if(uncompressed&&(options.compression==='rfc0024-tier0'||options.compression==='rfc0024-tier1'||options.frameCompression==='deflate-raw'||options.tier1===true||options.tier0===true||options.deflateNonSection===true))C.strict.reject('READ_INPUT_INVALID');
+  const compression=hasExplicitCompression
+    ?options.compression
+    :uncompressed
+      ?'none'
+      :options.tier1===true||options.frameCompression==='deflate-raw'
+        ?'rfc0024-tier1'
+        :options.tier1===false||options.frameCompression==='none'
+          ?(options.tier0===true||options.deflateNonSection===true?'rfc0024-tier0':'none')
+          :options.tier0===true||options.deflateNonSection===true
+            ?'rfc0024-tier0'
+            :'rfc0024-tier1';
+  const frameCompression=hasExplicitFrameCompression?options.frameCompression:(compression==='rfc0024-tier1'?'deflate-raw':'none');
   if(compression==='rfc0024-tier1'&&frameCompression==='none')C.strict.reject('READ_INPUT_INVALID');
+  if(frameCompression==='none'&&options.tier1===true)C.strict.reject('READ_INPUT_INVALID');
   const deflateLevel=options.deflateLevel??6;
   if(!Number.isInteger(deflateLevel)||deflateLevel<1||deflateLevel>9)C.strict.reject('READ_INPUT_INVALID');
   const minFrameCompressBytes=options.minFrameCompressBytes??128;
   if(!Number.isSafeInteger(minFrameCompressBytes)||minFrameCompressBytes<0)C.strict.reject('READ_INPUT_INVALID');
-  const tier1=compression==='rfc0024-tier1'||frameCompression==='deflate-raw'||options.tier1===true;
-  const tier0=tier1||compression==='rfc0024-tier0'||options.deflateNonSection===true||options.tier0===true;
+  const tier1=!uncompressed&&(compression==='rfc0024-tier1'||frameCompression==='deflate-raw'||options.tier1===true);
+  const tier0=!uncompressed&&(tier1||compression==='rfc0024-tier0'||options.deflateNonSection===true||options.tier0===true);
   return {tier0,tier1,deflateLevel,minFrameCompressBytes};
 }
 function buildFrames(ir,options={}) {

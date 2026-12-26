@@ -111,9 +111,10 @@ function plainProfile(type,content,j,c){
  return null;
 }
 function resolveComponents(payload,visit=visitExtensions){
+ const MAX_COMPONENTS_PER_PAYLOAD=Math.max(4096,limits.components_per_payload);
  const byJudgment=new Map(payload.judgments.map(j=>[j.id,j]));
  const selected=new Map(),presences=new Map(),allValues=[];let aggregate=null,totalBytes=0;
- if(payload.judgments.reduce((n,j)=>n+(j.method?.components.length??0),0)>limits.components_per_payload)failure('limit');
+ if(payload.judgments.reduce((n,j)=>n+(j.method?.components.length??0),0)>MAX_COMPONENTS_PER_PAYLOAD)failure('limit');
  for(const j of payload.judgments)if(j.method)presences.set(j.id,{components_state:'declared',bindings_state:'declared'});
  const seenPresence=new Set();
  visit(payload,(extension,path)=>{

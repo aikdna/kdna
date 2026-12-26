@@ -65,6 +65,8 @@ def _bracket_balance(text):
 def _parse_project_metadata_fallback(text):
     section = None
     project = {}
+    optional_deps = {}
+    pending_target = None
     pending_key = None
     pending_val = []
     for raw_line in text.splitlines():
@@ -75,20 +77,25 @@ def _parse_project_metadata_fallback(text):
             pending_val.append(line)
             joined = ' '.join(pending_val)
             if _bracket_balance(joined) <= 0:
-                project[pending_key] = ast.literal_eval(joined)
+                pending_target[pending_key] = ast.literal_eval(joined)
+                pending_target = None
                 pending_key = None
                 pending_val = []
             continue
         if line.startswith('[') and line.endswith(']'):
             section = line[1:-1].strip()
             continue
-        if section == 'project' and '=' in line:
+        if section in ('project', 'project.optional-dependencies') and '=' in line:
             key, val = (part.strip() for part in line.split('=', 1))
+            target = project if section == 'project' else optional_deps
             if _bracket_balance(val) > 0:
+                pending_target = target
                 pending_key = key
                 pending_val = [val]
             else:
-                project[key] = ast.literal_eval(val)
+                target[key] = ast.literal_eval(val)
+    if optional_deps:
+        project['optional-dependencies'] = optional_deps
     return project
 
 
@@ -109,8 +116,13 @@ DIST = f'{NAME}-{VERSION}.dist-info'
 # directory under `kdna/` (such as experimental prototype trees) fails closed.
 RUNTIME_FILE_ALLOWLIST = (
     'kdna/__init__.py',
+    'kdna/_asset.py',
     'kdna/_cbor.py',
+    'kdna/_compact.py',
+    'kdna/_crypto.py',
+    'kdna/_pull.py',
     'kdna/_sections.py',
+    'kdna/cli.py',
     'kdna/core/__init__.py',
     'kdna/core/_components.py',
     'kdna/core/_container.py',
@@ -144,6 +156,7 @@ RUNTIME_FILE_ALLOWLIST = (
     'kdna/core/_values.py',
     'kdna/public-contract-binding.json',
     'kdna/read.py',
+    'kdna/tools.py',
 )
 _RUNTIME_FILE_ALLOWLIST_SET = frozenset(RUNTIME_FILE_ALLOWLIST)
 RUNTIME_DIR_ALLOWLIST = frozenset({'kdna', 'kdna/core', 'kdna/core/_schemas'})
@@ -163,7 +176,9 @@ SDIST_TEST_FILES = (
     'tests/scenarios.py',
     'tests/test_build_backend_allowlist.py',
     'tests/test_components.py',
+    'tests/test_consumer_sdk_10.py',
     'tests/test_container_deflate.py',
+    'tests/test_crypto_aead_010.py',
     'tests/test_material_reference.py',
     'tests/test_public_contract.py',
     'tests/test_sections_relationship_guard.py',
@@ -185,10 +200,27 @@ def get_requires_for_build_sdist(config_settings=None):
 
 
 def _metadata():
-    text = (f'Metadata-Version: 2.4\nName: {PROJECT["name"]}\nVersion: {VERSION}\n'
-            f'Summary: {PROJECT["description"]}\nRequires-Python: {PROJECT["requires-python"]}\n'
-            'License-Expression: Apache-2.0\nLicense-File: LICENSE\nLicense-File: NOTICE\n'
-            'Description-Content-Type: text/markdown\n\n' + (ROOT / 'README.md').read_text(encoding='utf-8'))
+    if PROJECT.get('dependencies', []) != []:
+        raise ValueError('Core SDK dependencies must remain empty (stdlib only)')
+    headers = [
+        'Metadata-Version: 2.4',
+        f'Name: {PROJECT["name"]}',
+        f'Version: {VERSION}',
+        f'Summary: {PROJECT["description"]}',
+        f'Requires-Python: {PROJECT["requires-python"]}',
+    ]
+    optional_deps = PROJECT.get('optional-dependencies', {})
+    for extra_name, reqs in optional_deps.items():
+        headers.append(f'Provides-Extra: {extra_name}')
+        for req in reqs:
+            headers.append(f'Requires-Dist: {req}; extra == "{extra_name}"')
+    headers.extend([
+        'License-Expression: Apache-2.0',
+        'License-File: LICENSE',
+        'License-File: NOTICE',
+        'Description-Content-Type: text/markdown',
+    ])
+    text = '\n'.join(headers) + '\n\n' + (ROOT / 'README.md').read_text(encoding='utf-8')
     return {f'{DIST}/METADATA': text.encode('utf-8'),
             f'{DIST}/WHEEL': b'Wheel-Version: 1.0\nGenerator: kdna-stdlib-pep517/1\nRoot-Is-Purelib: true\nTag: py3-none-any\n',
             f'{DIST}/licenses/LICENSE': (ROOT / 'LICENSE').read_bytes(),

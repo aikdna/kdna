@@ -13,7 +13,7 @@ import re
 import stat
 import zlib
 
-from ._cbor import decode_cbor
+from ._cbor import MAX_COLLECTION_ITEMS, decode_cbor
 from .core import admit_bytes, inspect_snapshot
 from .core._container import parse_container as _parse_020_container, decode_payload as _decode_020_payload
 from .core._digests import (
@@ -35,12 +35,15 @@ REALITY_FIRST_PREAMBLE = (
 )
 
 SECTION_LIMITS = {
-    'container': 25 * 1024 * 1024,  # 25 MiB
+    'container': 25 * 1024 * 1024,            # 25 MiB
+    'compressed_container': 16 * 1024 * 1024, # 16 MiB
     'entries': 128,
-    'entry': 16 * 1024 * 1024,      # 16 MiB
-    'total': 24 * 1024 * 1024,      # 24 MiB
+    'entry': 16 * 1024 * 1024,                # 16 MiB
+    'total': 64 * 1024 * 1024,                # 64 MiB
     'ratio': 100,
 }
+
+PAYLOAD_ENVELOPE_MAX_BYTES = 24 * 1024 * 1024  # 24 MiB AEAD envelope cap (RFC-0018)
 
 SUPPORTED_LOADER_VERSION = (0, 38, 1)
 SUPPORTED_LOADER_VERSION_STR = '0.38.1'
@@ -339,7 +342,7 @@ def _parse_zip_06(data):
         if name.startswith('sections/') and method != 0:
             _fail('READ_CORE_INVALID', f'Section pack {name} must use STORED method=0', stage='input')
 
-        entry_limit = SECTION_LIMITS['total'] if name == 'payload.kdnab' else SECTION_LIMITS['entry']
+        entry_limit = PAYLOAD_ENVELOPE_MAX_BYTES if name == 'payload.kdnab' else SECTION_LIMITS['entry']
         total += size
         if (
             size > entry_limit
@@ -1053,6 +1056,8 @@ class _SectionContainer06:
         self.encoding = payload_desc.get('encoding')
         self.layout = payload_desc.get('layout')
         self.compressed = self.encoding == 'strict-cbor-frames-compressed/1'
+        if self.compressed and len(data) > SECTION_LIMITS['compressed_container']:
+            _fail('READ_CORE_INVALID', 'Compressed container exceeds 16 MiB limit', stage='input')
         self.meta = None
         self.tables_validated = False
         self.table_rows = {}
@@ -1070,7 +1075,7 @@ class _SectionContainer06:
         )
         self._remaining_total_budget = SECTION_LIMITS['total'] - self._non_section_decoded
         if self._remaining_total_budget < 0:
-            _fail('READ_CORE_INVALID', 'Non-section members exceed 24 MiB total limit', stage='metadata')
+            _fail('READ_CORE_INVALID', 'Non-section members exceed 64 MiB total limit', stage='metadata')
 
         if not self.protected:
             if 'payload.kdnab' in entries:
@@ -1304,7 +1309,7 @@ class _SectionContainer06:
         if self.compressed:
             budget = decoded_len if sid in self._charged_sections else self._remaining_total_budget
             if decoded_len > budget:
-                _fail('READ_CORE_INVALID', f'Decoded frame exceeds 24 MiB total budget: {sid}', stage='content')
+                _fail('READ_CORE_INVALID', f'Decoded frame exceeds 64 MiB total budget: {sid}', stage='content')
             if row['compression'] == 'deflate-raw':
                 max_out = min(decoded_len, SECTION_LIMITS['entry'], budget)
                 decoded = _inflate_raw_strict(raw, max_out)
@@ -1529,7 +1534,7 @@ class _SectionContainer06:
             pack_ends[expected_member] = row_offset + stored_len
 
         if self._non_section_decoded + total_decoded_frames > SECTION_LIMITS['total']:
-            _fail('READ_CORE_INVALID', 'Aggregate container decoded size exceeds 24 MiB limit', stage='content')
+            _fail('READ_CORE_INVALID', 'Aggregate container decoded size exceeds 64 MiB limit', stage='content')
 
         actual_packs = {name for name in self.entries if name.startswith('sections/')}
         if set(pack_ends.keys()) != actual_packs:
@@ -1729,12 +1734,17 @@ def _admit_020_signed_container(data):
         _fail('READ_CORE_INVALID', '0.2.0 container rejected', stage='core')
 
 
-def _open_any(path, *, require_signature=False, expected_public_key=None):
+def _open_bytes(data, *, require_signature=False, expected_public_key=None):
     _validate_signature_policy(require_signature, expected_public_key)
-    data = _read_container_file(path)
-    entries, methods = _parse_zip_06(data)
+    if type(data) not in (bytes, bytearray, memoryview):
+        _fail('READ_INPUT_INVALID', 'Container input must be bytes, bytearray, or memoryview', stage='input')
+    byte_len = data.nbytes if type(data) is memoryview else len(data)
+    if byte_len > SECTION_LIMITS['container']:
+        _fail('READ_CORE_INVALID', 'Container exceeds 25 MiB limit', stage='input')
+    raw = bytes(data)
+    entries, methods = _parse_zip_06(raw)
     try:
-        manifest = parse_json(entries['kdna.json'])
+        manifest = parse_json(entries['kdna.json'], max_array_items=MAX_COLLECTION_ITEMS)
     except Rejection as exc:
         _fail(exc.reason, 'Invalid kdna.json', stage='metadata')
     if type(manifest) is not dict:
@@ -1746,7 +1756,7 @@ def _open_any(path, *, require_signature=False, expected_public_key=None):
         return (
             '0.6.0',
             _SectionContainer06(
-                data,
+                raw,
                 entries,
                 methods,
                 manifest,
@@ -1762,16 +1772,16 @@ def _open_any(path, *, require_signature=False, expected_public_key=None):
             expected_public_key=expected_public_key,
         )
         if 'signature.kdsig' in entries:
-            view = _admit_020_signed_container(data)
+            view = _admit_020_signed_container(raw)
         else:
-            admitted = admit_bytes(data)
+            admitted = admit_bytes(raw)
             if admitted['status'] != 'accepted':
                 _fail(admitted['reason'], '0.2.0 container rejected', stage='core')
             view = inspect_snapshot(admitted['snapshot'])
         return (
             '0.2.0',
             {
-                'data': data,
+                'data': raw,
                 'entries': entries,
                 'methods': methods,
                 'manifest': manifest,
@@ -1781,6 +1791,16 @@ def _open_any(path, *, require_signature=False, expected_public_key=None):
         )
 
     _fail('READ_CORE_INVALID', f'Unsupported container format_version: {fmt}', stage='metadata')
+
+
+def _open_any(path, *, require_signature=False, expected_public_key=None):
+    _validate_signature_policy(require_signature, expected_public_key)
+    data = _read_container_file(path)
+    return _open_bytes(
+        data,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
 
 
 def _compression_summary_06(session):
@@ -2220,96 +2240,84 @@ def _compute_mandatory_edges(relationships, dependencies):
     return adj
 
 
-def read_selection(path, judgment_ids, *, require_signature=False, expected_public_key=None):
-    """Selectively read requested judgments plus deterministic mandatory support/qualify/conflict closure brakes."""
-    if type(judgment_ids) in (str, bytes, bytearray, dict) or not hasattr(judgment_ids, '__iter__'):
-        _fail('READ_INPUT_INVALID', 'judgment_ids must be a non-empty sequence of strings', stage='input')
-    raw_ids = list(judgment_ids)
-    if not raw_ids or any(not _is_nonempty_str(jid) for jid in raw_ids):
-        _fail('READ_INPUT_INVALID', 'judgment_ids must contain non-empty judgment ID strings', stage='input')
+def _select_from_020(obj, raw_ids):
     requested_set = set(raw_ids)
+    view = obj['view']
+    ir = view['ir']
+    catalog_order = [c['judgment_id'] for c in ir['catalog']]
+    catalog_set = set(catalog_order)
+    missing = [jid for jid in raw_ids if jid not in catalog_set]
+    if missing:
+        _fail('READ_SELECTION_NOT_FOUND', f'Judgment ID not found: {missing[0]}', stage='selection')
+    selected_jids = [jid for jid in catalog_order if jid in requested_set]
+    nodes_by_id = {n['id']: n for n in ir['nodes']}
+    dependencies = [n['value'] for n in ir['nodes'] if n['role'] == 'dependency']
+    relationships = ir.get('relationships', [])
+    adj = _compute_mandatory_edges(relationships, dependencies)
+    closures_by_jid = {c['selection']['judgment_id']: c['node_ids'] for c in ir.get('mandatory_closures', [])}
+    judgments_by_id = {n['value']['id']: n['value'] for n in ir['nodes'] if n['role'] == 'judgment'}
 
-    fmt, obj = _open_any(
-        path,
-        require_signature=require_signature,
-        expected_public_key=expected_public_key,
-    )
-    if fmt == '0.2.0':
-        view = obj['view']
-        ir = view['ir']
-        catalog_order = [c['judgment_id'] for c in ir['catalog']]
-        catalog_set = set(catalog_order)
-        missing = [jid for jid in raw_ids if jid not in catalog_set]
-        if missing:
-            _fail('READ_SELECTION_NOT_FOUND', f'Judgment ID not found: {missing[0]}', stage='selection')
-        selected_jids = [jid for jid in catalog_order if jid in requested_set]
-        nodes_by_id = {n['id']: n for n in ir['nodes']}
-        dependencies = [n['value'] for n in ir['nodes'] if n['role'] == 'dependency']
-        relationships = ir.get('relationships', [])
-        adj = _compute_mandatory_edges(relationships, dependencies)
-        closures_by_jid = {c['selection']['judgment_id']: c['node_ids'] for c in ir.get('mandatory_closures', [])}
-        judgments_by_id = {n['value']['id']: n['value'] for n in ir['nodes'] if n['role'] == 'judgment'}
+    closure_jids = set(selected_jids)
+    queue = list(selected_jids)
+    closure_node_ids = set()
+    while queue:
+        jid = queue.pop(0)
+        closure_node_ids.update(closures_by_jid.get(jid, ()))
+        for nxt in adj.get(jid, ()):
+            if nxt in catalog_set and nxt not in closure_jids:
+                closure_jids.add(nxt)
+                queue.append(nxt)
+        for nid in closures_by_jid.get(jid, ()):
+            node = nodes_by_id.get(nid)
+            if node and node.get('role') == 'judgment':
+                other_jid = node['value']['id']
+                if other_jid not in closure_jids:
+                    closure_jids.add(other_jid)
+                    queue.append(other_jid)
 
-        closure_jids = set(selected_jids)
-        queue = list(selected_jids)
-        closure_node_ids = set()
-        while queue:
-            jid = queue.pop(0)
-            closure_node_ids.update(closures_by_jid.get(jid, ()))
-            for nxt in adj.get(jid, ()):
-                if nxt in catalog_set and nxt not in closure_jids:
-                    closure_jids.add(nxt)
-                    queue.append(nxt)
-            for nid in closures_by_jid.get(jid, ()):
-                node = nodes_by_id.get(nid)
-                if node and node.get('role') == 'judgment':
-                    other_jid = node['value']['id']
-                    if other_jid not in closure_jids:
-                        closure_jids.add(other_jid)
-                        queue.append(other_jid)
+    ordered_closure_jids = [jid for jid in catalog_order if jid in closure_jids]
+    brake_jids = [jid for jid in ordered_closure_jids if jid not in requested_set]
+    closure_nodes = [copy.deepcopy(n) for n in ir['nodes'] if n['id'] in closure_node_ids]
+    rel_ids_in_closure = {n['value']['id'] for n in closure_nodes if n['role'] == 'relationship'}
+    closure_rels = [copy.deepcopy(r) for r in relationships if r['id'] in rel_ids_in_closure]
+    closure_refs = [
+        copy.deepcopy(r)
+        for r in ir.get('references', [])
+        if r['source_node'] in closure_node_ids and r['target_node'] in closure_node_ids
+    ]
+    return {
+        'format_version': '0.2.0',
+        'encoding': 'cbor',
+        'asset': copy.deepcopy(view['asset']),
+        'selected_judgment_ids': selected_jids,
+        'brake_judgment_ids': brake_jids,
+        'closure_judgment_ids': ordered_closure_jids,
+        'selected_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in selected_jids],
+        'brake_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in brake_jids],
+        'closure_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in ordered_closure_jids],
+        'closure': closure_nodes,
+        'relationships': closure_rels,
+        'relation_edges': _build_relation_edges(closure_rels),
+        'references': closure_refs,
+        'catalog': [copy.deepcopy(c) for c in ir['catalog'] if c['judgment_id'] in closure_jids],
+        'loaded_sections': ['payload.kdnab'],
+        'signature_status': obj['signature_verification']['status'],
+        'omissions': [
+            {
+                'state': 'explicitly_omitted',
+                'target': c['node_ref'],
+                'judgment_id': c['judgment_id'],
+                'field': 'judgment',
+                'reason': 'outside_selection',
+            }
+            for c in ir['catalog']
+            if c['judgment_id'] not in closure_jids
+        ],
+    }
 
-        ordered_closure_jids = [jid for jid in catalog_order if jid in closure_jids]
-        brake_jids = [jid for jid in ordered_closure_jids if jid not in requested_set]
-        closure_nodes = [copy.deepcopy(n) for n in ir['nodes'] if n['id'] in closure_node_ids]
-        rel_ids_in_closure = {n['value']['id'] for n in closure_nodes if n['role'] == 'relationship'}
-        closure_rels = [copy.deepcopy(r) for r in relationships if r['id'] in rel_ids_in_closure]
-        closure_refs = [
-            copy.deepcopy(r)
-            for r in ir.get('references', [])
-            if r['source_node'] in closure_node_ids and r['target_node'] in closure_node_ids
-        ]
-        return {
-            'format_version': '0.2.0',
-            'encoding': 'cbor',
-            'asset': copy.deepcopy(view['asset']),
-            'selected_judgment_ids': selected_jids,
-            'brake_judgment_ids': brake_jids,
-            'closure_judgment_ids': ordered_closure_jids,
-            'selected_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in selected_jids],
-            'brake_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in brake_jids],
-            'closure_judgments': [copy.deepcopy(judgments_by_id[jid]) for jid in ordered_closure_jids],
-            'closure': closure_nodes,
-            'relationships': closure_rels,
-            'relation_edges': _build_relation_edges(closure_rels),
-            'references': closure_refs,
-            'catalog': [copy.deepcopy(c) for c in ir['catalog'] if c['judgment_id'] in closure_jids],
-            'loaded_sections': ['payload.kdnab'],
-            'signature_status': obj['signature_verification']['status'],
-            'omissions': [
-                {
-                    'state': 'explicitly_omitted',
-                    'target': c['node_ref'],
-                    'judgment_id': c['judgment_id'],
-                    'field': 'judgment',
-                    'reason': 'outside_selection',
-                }
-                for c in ir['catalog']
-                if c['judgment_id'] not in closure_jids
-            ],
-        }
 
-    # Native Container 0.6.0 selective read (volumes + targeted topics ONLY)
-    session = obj
+def _select_from_session_06(session, raw_ids):
+    requested_set = set(raw_ids)
     vol_nodes, loaded_sections = session.load_volumes()
     meta = session.meta
     catalog = meta['catalog']
@@ -2488,3 +2496,21 @@ def read_selection(path, judgment_ids, *, require_signature=False, expected_publ
             if c['judgment_id'] not in closure_jids
         ],
     }
+
+
+def read_selection(path, judgment_ids, *, require_signature=False, expected_public_key=None):
+    """Selectively read requested judgments plus deterministic mandatory support/qualify/conflict closure brakes."""
+    if type(judgment_ids) in (str, bytes, bytearray, dict) or not hasattr(judgment_ids, '__iter__'):
+        _fail('READ_INPUT_INVALID', 'judgment_ids must be a non-empty sequence of strings', stage='input')
+    raw_ids = list(judgment_ids)
+    if not raw_ids or any(not _is_nonempty_str(jid) for jid in raw_ids):
+        _fail('READ_INPUT_INVALID', 'judgment_ids must contain non-empty judgment ID strings', stage='input')
+
+    fmt, obj = _open_any(
+        path,
+        require_signature=require_signature,
+        expected_public_key=expected_public_key,
+    )
+    if fmt == '0.2.0':
+        return _select_from_020(obj, raw_ids)
+    return _select_from_session_06(obj, raw_ids)

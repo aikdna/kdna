@@ -36,6 +36,7 @@ const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 
 const MAX_GRAPH_BYTES = 256 * 1024 * 1024;
 const MAX_STRING_BYTES = 1024 * 1024;
+const MAX_ARRAY_LENGTH = 100000;
 
 function reject(reason = 'READ_INPUT_INVALID', diagnostic = null) {
   if (typeof process === 'object' && process !== null && process.env?.CX_TRACE_REJECT) console.error('DEBUG_REJECT ' + reason + ' :: ' + new Error().stack.split('\n').slice(1, 7).join(' | '));
@@ -190,7 +191,7 @@ function parseJson(input) {
       position++; whitespace(); const array = [];
       if (text[position] === ']') { position++; return array; }
       for (;;) {
-        if (array.length >= 10000) reject();
+        if (array.length >= MAX_ARRAY_LENGTH) reject();
         array.push(value(depth + 1)); whitespace(); const end = text[position++];
         if (end === ']') return array;
         if (end !== ',') reject();
@@ -222,7 +223,7 @@ function copyJson(input) {
     if (Object.getOwnPropertySymbols(value).length) reject();
     seen.add(value); const result = Array.isArray(value) ? [] : {};
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     charge(2);
     const keys = Object.keys(value);
     if (isArr) {
@@ -294,7 +295,7 @@ function assertStrictJson(input) {
     }
     active.add(value);
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     const beforeBytes = bytes;
     bytes += 2;
     const keys = Object.keys(value);
@@ -460,7 +461,7 @@ function freezeVerified(input) {
     }
     active.add(value);
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     const beforeBytes = bytes;
     bytes += 2;
     const keys = Object.keys(value);
@@ -505,4 +506,83 @@ function freezeVerified(input) {
   return input;
 }
 
-module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, isVerifiedFrozen, verifiedFrozenHeight, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES };
+// Fast-path freeze/verify strictly for freshly JSON.parse()'d internal graphs
+// that have never been exposed to untrusted JS code (so getters/proxies/symbols/
+// sparse arrays cannot exist). Preserves identical depth, array-length, string,
+// finiteness, graph-byte, Object.freeze, and verifiedFrozen metadata invariants.
+function freezeVerifiedParsedJson(input) {
+  const active = new Set(); const heights = new Map(); let bytes = 0;
+  function chargeVerifiedSubtree(node) {
+    if (heights.has(node)) return;
+    const vf = verifiedFrozen.get(node);
+    heights.set(node, vf.height);
+    bytes += vf.ownBytes;
+    if (bytes > MAX_GRAPH_BYTES) reject();
+    if (vf.childObjects !== null) {
+      for (let i = 0; i < vf.childObjects.length; i++) chargeVerifiedSubtree(vf.childObjects[i]);
+    }
+  }
+  function walk(value, depth) {
+    if (depth > MAX_DEPTH) reject();
+    if (value === null || typeof value === 'boolean') { bytes += scalarBytes(value); if (bytes > MAX_GRAPH_BYTES) reject(); return 0; }
+    if (typeof value === 'number') { if (!Number.isFinite(value)) reject(); bytes += scalarBytes(value); if (bytes > MAX_GRAPH_BYTES) reject(); return 0; }
+    if (typeof value === 'string') { if (!scalarString(value)) reject(); bytes += scalarBytes(value); if (bytes > MAX_GRAPH_BYTES) reject(); return 0; }
+    if (typeof value !== 'object' || active.has(value)) reject();
+    const vf = verifiedFrozen.get(value);
+    if (vf !== undefined) {
+      if (depth + vf.height > MAX_DEPTH) reject();
+      chargeVerifiedSubtree(value);
+      return vf.height;
+    }
+    const isArr = Array.isArray(value);
+    if (!isArr) {
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) reject();
+    }
+    if (heights.has(value)) {
+      const height = heights.get(value);
+      if (depth + height > MAX_DEPTH) reject();
+      return height;
+    }
+    active.add(value);
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
+    const beforeBytes = bytes;
+    bytes += 2;
+    let height = 0, childBytes = 0;
+    let childObjects = null;
+    if (isArr) {
+      const len = value.length;
+      for (let i = 0; i < len; i++) {
+        if (i) { bytes += 1; if (bytes > MAX_GRAPH_BYTES) reject(); }
+        const dv = value[i];
+        const b0 = bytes;
+        const h = 1 + walk(dv, depth + 1);
+        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; (childObjects ??= []).push(dv); }
+        if (h > height) height = h;
+      }
+    } else {
+      const keys = Object.keys(value);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        if (!scalarString(key)) reject();
+        bytes += (i ? 1 : 0) + scalarBytes(key) + 1;
+        if (bytes > MAX_GRAPH_BYTES) reject();
+        const dv = value[key];
+        const b0 = bytes;
+        const h = 1 + walk(dv, depth + 1);
+        if (dv !== null && typeof dv === 'object') { childBytes += bytes - b0; (childObjects ??= []).push(dv); }
+        if (h > height) height = h;
+      }
+    }
+    active.delete(value);
+    Object.freeze(value);
+    heights.set(value, height);
+    verifiedFrozen.set(value, { height, ownBytes: (bytes - beforeBytes) - childBytes, childObjects });
+    return height;
+  }
+  walk(input, 0);
+  if (bytes > MAX_GRAPH_BYTES) reject();
+  return input;
+}
+
+module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, freezeVerifiedParsedJson, isVerifiedFrozen, verifiedFrozenHeight, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES, MAX_ARRAY_LENGTH };

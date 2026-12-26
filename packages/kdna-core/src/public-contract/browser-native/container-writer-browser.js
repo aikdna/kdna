@@ -6,7 +6,7 @@ const { reject } = require('./strict-input.js');
 const B = require('./bytes.js');
 
 function resolveContainerCompression(options = {}) {
-  if (options === undefined || options === null) return { deflateNonSection: false, level: 6 };
+  if (options === undefined || options === null) return { compression: 'none', deflateNonSection: false, level: 6 };
   if (typeof options !== 'object' || Array.isArray(options)) reject('READ_INPUT_INVALID');
   const compression = options.compression ?? 'none';
   if (!['none', 'rfc0024-tier0', 'rfc0024-tier1'].includes(compression)) reject('READ_INPUT_INVALID');
@@ -17,14 +17,15 @@ function resolveContainerCompression(options = {}) {
   }
   const level = options.deflateLevel ?? 6;
   if (!Number.isInteger(level) || level < 1 || level > 9) reject('READ_INPUT_INVALID');
-  return { deflateNonSection, level };
+  return { compression, deflateNonSection, level };
 }
 
 function encodeContainerBytes(members, options = {}) {
   if (!Array.isArray(members) || members.length === 0 || members.length > LIMITS.entries) {
     reject('READ_CORE_INVALID');
   }
-  const { deflateNonSection, level } = resolveContainerCompression(options);
+  const { compression, deflateNonSection, level } = resolveContainerCompression(options);
+  const containerLimit = compression === 'rfc0024-tier1' ? LIMITS.compressedContainer : LIMITS.container;
   const parts = [];
   const centralParts = [];
   let offset = 0;
@@ -90,7 +91,7 @@ function encodeContainerBytes(members, options = {}) {
   ev.setUint32(12, centralAll.length, true);
   ev.setUint32(16, offset, true);
 
-  if (offset + centralAll.length + end.length > LIMITS.container) {
+  if (offset + centralAll.length + end.length > containerLimit) {
     reject('READ_CORE_INVALID');
   }
   return B.concat([...parts, centralAll, end]);

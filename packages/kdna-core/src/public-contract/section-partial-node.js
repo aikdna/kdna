@@ -1,6 +1,6 @@
 'use strict';
 const knownSemanticReasons=new Set(['READ_INPUT_INVALID','READ_CORE_INVALID','READ_CORE_CAPABILITY_UNAVAILABLE','READ_UNSUPPORTED_CRITICAL','READ_INTERPRETATION_INCOMPLETE','READ_STATIC_POLICY_INVALID',...require('./generated-contract.json').types.CoreComponentFailure.properties.code.enum]);
-const C=require('./section-common.js'),{openSectionCapture}=require('./section-capture-node.js'),{readSectionLayout}=require('./section-layout.js'),{digestCanonical}=require('./digests.js');
+const C=require('./section-common.js'),{openSectionCapture}=require('./section-capture-node.js'),{LIMITS}=require('./section-container.js'),{readSectionLayout}=require('./section-layout.js'),{digestCanonical}=require('./digests.js');
 const snapshots=new WeakMap(),tuple=C.contract.module.versionTuple;
 function inspectSectionSnapshot(token){return snapshots.get(token)??null;}
 function unobserved(profile,claimed_digest=null){return {profile,status:'not_checked',claimed_digest};}
@@ -9,6 +9,7 @@ async function admitPartialSectionNode(input,request,authorize,admitNormalizedRe
  function fail(reason,status='rejected',diagnostic=null){const v={contract:C.contract.module.id,request_id:request.request_id,status,reason,stage,io:structuredClone(capture?.io??[]),diagnostic:diagnostic?{field:diagnostic.field??null,subject:diagnostic.subject??null}:null};try{C.validate(status==='unsupported'?'SectionAdmissionUnsupported06':'SectionAdmissionRejected06',v);return C.strict.freeze(v);}catch(cause){const internal=new Error('SECTION_RESULT_CONSTRUCTION_FAILURE');internal.cause=cause;internal.result_stage=stage;throw internal;}}
  try{
   capture=await openSectionCapture(input);stage='metadata';if(expansionBinding)require('./section-expansion.js').checkCapture(expansionBinding,capture);const manifest=C.strict.parseJson(capture.manifestBytes);C.assertLoaderCompatible(manifest);C.validate('Manifest06Candidate',manifest);
+  if(manifest.payload.encoding==='strict-cbor-frames-compressed/1')C.need(capture.identity.input_byte_length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
   const meta=require('./section-metadata-codec.js').decode(manifest.representation_metadata);C.need(meta.asset.asset_id===manifest.asset_id&&meta.asset.asset_version===manifest.version&&meta.asset.judgment_version===manifest.judgment_version,'SECTION_METADATA_IDENTITY');C.need(digestCanonical(meta.tuple)===digestCanonical(tuple),'SECTION_METADATA_TUPLE');
   const indexByNode=new Map(meta.asset_index.map(x=>[x.node_ref,x]));C.need(indexByNode.size===meta.asset_index.length&&indexByNode.size===meta.node_order.length&&meta.node_order.every(id=>indexByNode.has(id)),'SECTION_METADATA_INDEX_COVERAGE');
   const assets=meta.asset_index.filter(x=>x.target.kind==='asset');C.need(assets.length===1&&assets[0].target.id===manifest.asset_uid&&!assets[0].target.asset&&digestCanonical(assets[0].owner)===digestCanonical(assets[0].target)&&assets[0].display_name===manifest.title&&assets[0].node_ref==='asset_declaration:'+digestCanonical([meta.asset,assets[0].target]).slice(7,47),'SECTION_METADATA_ASSET_BINDING');

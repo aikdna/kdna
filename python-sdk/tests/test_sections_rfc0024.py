@@ -1054,26 +1054,33 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
             inspect_asset(self._write_asset('neg-bomb.kdna', _build_zip(specs)))
         self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
 
-        # 7. Aggregate > 24 MiB bomb (legal individual <= 16 MiB frames & <= 100 ratio)
+        # 7. Aggregate > 64 MiB bomb (legal individual <= 16 MiB frames & <= 100 ratio)
         specs = _unpack_zip_specs(tier1_bytes)
         k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
         m = json.loads(specs[k_idx][3].decode('utf-8'))
-        large_plain = _encode_cbor([os.urandom(1500).hex() * 30 for _ in range(96)])  # ~8.64 MiB <= 16 MiB, ~30:1 ratio
+        large_plain = _encode_cbor([os.urandom(2000).hex() * 35 for _ in range(100)])  # ~14.0 MiB <= 16 MiB, ~35:1 ratio
         large_comp = _deflate_raw(large_plain)
-        self.assertGreater(len(large_plain), 8 * 1024 * 1024)
+        self.assertGreater(len(large_plain), 13 * 1024 * 1024)
         self.assertLessEqual(len(large_plain), 16 * 1024 * 1024)
         self.assertLessEqual(len(large_plain) / len(large_comp), 100)
         large_digest = 'sha256:' + hashlib.sha256(large_plain).hexdigest()
-        t0, t1, t2 = m['payload']['tables'][:3]
+        # Construct 5 valid table:sections parts (5 * 13.44 MiB = ~67.2 MiB > 64 MiB total cap)
+        t0 = dict(m['payload']['tables'][0])
         p_spec = next(s for s in specs if s[0] == t0['member'])
         prefix = p_spec[3][:t0['offset_bytes']]
-        for idx, t in enumerate((t0, t1, t2)):
-            t['compression'] = 'deflate-raw'
-            t['stored_length_bytes'] = len(large_comp)
-            t['decoded_length_bytes'] = len(large_plain)
-            t['digest'] = large_digest
-            t['offset_bytes'] = len(prefix) + idx * len(large_comp)
-        new_pack = prefix + large_comp * 3
+        bomb_tables = []
+        for idx in range(5):
+            row = dict(t0)
+            row['part'] = idx
+            row['section_id'] = f'table:sections:{idx}'
+            row['compression'] = 'deflate-raw'
+            row['stored_length_bytes'] = len(large_comp)
+            row['decoded_length_bytes'] = len(large_plain)
+            row['digest'] = large_digest
+            row['offset_bytes'] = len(prefix) + idx * len(large_comp)
+            bomb_tables.append(row)
+        m['payload']['tables'] = bomb_tables
+        new_pack = prefix + large_comp * 5
         p_spec[2], p_spec[3] = new_pack, new_pack
         raw_j = json.dumps(m).encode('utf-8')
         specs[k_idx][1], specs[k_idx][2], specs[k_idx][3] = 0, raw_j, raw_j
@@ -1586,11 +1593,15 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
             decode_cbor(b'\x1b' + (1 << 53).to_bytes(8, 'big'))  # 9007199254740992 > MAX_SAFE_INT
         with self.assertRaises(Rejection):
             decode_cbor(b'\x3b' + (1 << 53).to_bytes(8, 'big'))  # -9007199254740993 < -MAX_SAFE_INT
-        # Aggregate item bomb: 26 arrays of 10,000 1-byte ints = 260,000+ items > 250,000 cap
-        inner_10k = b'\x99' + (10000).to_bytes(2, 'big') + b'\x00' * 10000
-        bomb_260k = b'\x98\x1a' + inner_10k * 26
+        # Aggregate item bomb: 11 arrays of 100,000 1-byte ints = 1,100,012 items > 1,000,000 cap
+        inner_100k = b'\x9a' + (100000).to_bytes(4, 'big') + b'\x00' * 100000
+        bomb_1m = b'\x8b' + inner_100k * 11
         with self.assertRaises(Rejection):
-            decode_cbor(bomb_260k)
+            decode_cbor(bomb_1m)
+        # Single collection > MAX_COLLECTION_ITEMS (100,000) rejected
+        over_collection = b'\x9a' + (100001).to_bytes(4, 'big') + b'\x00' * 100001
+        with self.assertRaises(Rejection):
+            decode_cbor(over_collection)
         # Oversized bytearray rejected before copy
         with self.assertRaises(Rejection):
             decode_cbor(bytearray(32), max_bytes=16)
@@ -1651,7 +1662,10 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         self.assertNotIn('codebase', REALITY_FIRST_PREAMBLE.lower())
         self.assertNotIn('security advisories', REALITY_FIRST_PREAMBLE.lower())
         self.assertEqual(SECTION_LIMITS['entry'], 16 * 1024 * 1024)
-        self.assertEqual(SECTION_LIMITS['total'], 24 * 1024 * 1024)
+        self.assertEqual(SECTION_LIMITS['total'], 64 * 1024 * 1024)
+        self.assertEqual(SECTION_LIMITS['compressed_container'], 16 * 1024 * 1024)
+        self.assertEqual(SECTION_LIMITS['container'], 25 * 1024 * 1024)
+        self.assertEqual(SECTION_LIMITS['ratio'], 100)
 
         node = shutil.which('node')
         if node and (REPO_ROOT / 'packages' / 'kdna-read' / 'src' / 'compact-view.js').is_file():

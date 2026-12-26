@@ -214,7 +214,10 @@ test('creation-sections-browser produces byte-identical Container 0.6.0 bytes to
     a.manifest.content_digest = 'sha256:' + '0'.repeat(64);
   });
 
-  const browserCreated = createSectionAssetBytes({ manifest: input.manifest, payload: input.payload });
+  const browserCreated = createSectionAssetBytes(
+    { manifest: input.manifest, payload: input.payload },
+    { compression: 'none' },
+  );
   assert.equal(browserCreated.status, 'produced');
   assert.ok(browserCreated.bytes instanceof Uint8Array);
 
@@ -229,12 +232,32 @@ test('creation-sections-browser produces byte-identical Container 0.6.0 bytes to
     input,
     req.request,
     createNativeCreationAuthority(() => true),
+    { compression: 'none' },
   );
   assert.equal(nodeCreated.status, 'produced');
 
   assert.equal(browserCreated.ir_digest, nodeCreated.evidence.output_ir_digest);
   assert.deepEqual(browserCreated.digests, nodeCreated.evidence.output);
   assert.deepEqual(Buffer.from(browserCreated.bytes), Buffer.from(nodeCreated.bytes));
+
+  // Default creation enables RFC-0024 Tier-1 on both browser and Node with identical ir_digest.
+  const defaultBrowser = createSectionAssetBytes({ manifest: input.manifest, payload: input.payload });
+  assert.equal(defaultBrowser.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
+  assert.equal(defaultBrowser.ir_digest, browserCreated.ir_digest);
+  const defaultNodeReq = admitNativeCreationRequest({
+    request_id: 'req:browser-parity-default-tier1',
+    tuple: structuredClone(nativeTuple),
+    operation: 'create_public_asset',
+    timeout_ms: 30000,
+  });
+  assert.equal(defaultNodeReq.status, 'admitted_request');
+  const defaultNode = await createSectionAssetNode(
+    input,
+    defaultNodeReq.request,
+    createNativeCreationAuthority(() => true),
+  );
+  assert.equal(defaultNode.status, 'produced');
+  assert.equal(defaultNode.evidence.output_ir_digest, browserCreated.ir_digest);
 
   const withChecksums = createSectionChecksumsBytes(browserCreated.bytes);
   assert.equal(withChecksums.status, 'produced');

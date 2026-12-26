@@ -273,6 +273,7 @@
         "src/public-contract/section-expansion.js",
         "src/public-contract/section-fixedpoint.js",
         "src/public-contract/section-frame-graph.js",
+        "src/public-contract/section-index-cache-node.js",
         "src/public-contract/section-layout.js",
         "src/public-contract/section-loaded-validation.js",
         "src/public-contract/section-metadata-codec.js",

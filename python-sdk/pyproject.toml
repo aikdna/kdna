@@ -12,3 +12,9 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = []
+
+[project.optional-dependencies]
+crypto = [
+    "cryptography>=42.0",
+    "argon2-cffi>=23.1",
+]
