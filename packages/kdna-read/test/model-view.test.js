@@ -803,7 +803,7 @@ test('compact 1.2.0 RFC-0005 budgetStrategy degrade preserves Tier-0 safety floo
   assert.ok(!degraded.declarations.shared_declarations.some(sd => sd.kind === 'worldview'), 'worldview dropped in Tier 1 while value_order preserved');
   assert.ok(degraded.related_judgments.some(r => r.id === 'qC'), 'conflict brake peer qC preserved');
   assert.ok(!degraded.related_judgments.some(r => r.id === 'qB'), 'support-only peer qB degraded in Tier 2');
-  assert.ok(degraded.relationships.some(r => r.kind === 'conflict'));
+  assert.ok(degraded.relationships.some(r => r.kind?.term === 'conflict'));
   assert.ok(!degraded.relationships.some(r => r.kind === 'support'));
   // C2: support-only peer qB starts degraded as a deferred stub so loaded_judgment_ids stays honest before & after Tier-2 degradation
   const qbBefore = fullCompact.related_judgments.find(r => r.id === 'qB');
@@ -1692,6 +1692,7 @@ test('Wave 2 C1/C2/C3: support-only peer degradation, relationship compression, 
   assert.deepEqual(qb, {
     id: 'qB',
     focus: qb.focus,
+    ...(typeof qb.state === 'string' ? { state: qb.state } : {}),
     relation: 'support',
     deferred: true,
     handle_id: qb.handle_id,
@@ -1705,7 +1706,7 @@ test('Wave 2 C1/C2/C3: support-only peer degradation, relationship compression, 
     assert.ok(peer && peer.deferred !== true, `${conflictId} conflict brake must stay inline by default`);
     assert.ok(compact.loaded_judgment_ids.includes(conflictId), `${conflictId} must be in loaded_judgment_ids`);
     assert.ok(peer.body?.core_expression && typeof peer.body.core_expression === 'object', `${conflictId} preserves core_expression`);
-    assert.equal(peer.state, undefined, 'redundant state:reduced stripped from compact peer');
+    assert.equal(peer.state, 'reduced', 'state:reduced preserved for compact/1.2.0 MCP/client parity');
     assert.equal(peer.body.scope, undefined, 'non-essential peer scope stripped');
   }
   const qd = compact.related_judgments.find(r => r.id === 'qD');
@@ -1713,9 +1714,9 @@ test('Wave 2 C1/C2/C3: support-only peer degradation, relationship compression, 
   assert.equal(qd.body.boundaries.value[0].statement, 'Never ignore qD boundary.');
   assert.equal(qd.body.misuse.value[0].statement, 'Do not misuse qD.');
 
-  // C2 #2: registered relationship wrappers compressed cleanly while keeping id/kind/participants/statement
+  // C2 #2: registered relationship wrappers compressed cleanly while keeping id/kind.term/participants/statement
   const relConflict1 = compact.relationships.find(r => r.id === 'rel-conflict-qc');
-  assert.equal(relConflict1.kind, 'conflict');
+  assert.deepEqual(relConflict1.kind, { term: 'conflict' });
   assert.equal(relConflict1.direction, undefined, 'canonical default direction omitted');
   assert.equal(relConflict1.operator, undefined, 'canonical default operator omitted');
   assert.equal(relConflict1.effect, undefined, 'canonical default effect omitted');

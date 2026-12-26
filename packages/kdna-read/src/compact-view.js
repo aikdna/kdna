@@ -213,7 +213,7 @@ function compactRelationship(rel) {
   for (const [key, val] of Object.entries(rel)) {
     if (val === undefined || val === null) continue;
     if (key === 'kind') {
-      out.kind = collapsedKind;
+      out.kind = typeof collapsedKind === 'string' ? { term: collapsedKind } : collapsedKind;
     } else if (key === 'participants' && Array.isArray(val)) {
       out.participants = val.map(p => {
         if (!isObject(p)) return p;
@@ -278,10 +278,11 @@ function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
   if (srcBody.boundaries !== undefined) slimBody.boundaries = srcBody.boundaries;
   if (srcBody.exceptions !== undefined) slimBody.exceptions = srcBody.exceptions;
   if (srcBody.misuse !== undefined) slimBody.misuse = srcBody.misuse;
-  if (srcBody.markers?.undecided === true) slimBody.markers = { undecided: true };
+  if (srcBody.markers !== undefined) slimBody.markers = srcBody.markers;
   const out = {
     id: base.id,
     focus: base.focus ?? null,
+    ...(typeof base.state === 'string' ? { state: base.state } : {}),
     ...(isNonEmptyText(base.handle_id) ? { handle_id: base.handle_id } : {}),
     body: slimBody,
   };
@@ -314,9 +315,10 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
   // RFC-0005 safety-first degradation: drop lowest-priority background material
   // first and never drop Tier-0 safety constraints (selected core, boundaries,
   // conditional exceptions + conditions, misuse, value_order/role, conflict/qualify brakes).
-  const degraded = deepCopy(compact);
+  let degraded = deepCopy(compact);
   const tiersApplied = [];
   const omitted = [];
+  let bestDiagBytes = Infinity;
   const makeDiag = () => ({
     code: 'READ_COMPACT_DEGRADED',
     policy: 'rfc-0005-safety-first',
@@ -326,71 +328,84 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     omitted: deepCopy(omitted),
     safety_floor_preserved: true,
   });
-  const checkFits = () => measureWithDiagnostic(degraded, makeDiag()) <= maxBytes;
+  const runTier = (tierNum, tierName, mutate) => {
+    const snapDegraded = deepCopy(degraded);
+    const snapTiersLen = tiersApplied.length;
+    const snapOmittedLen = omitted.length;
+    const removed = mutate(degraded);
+    if (!removed || !removed.length) return null;
+    tiersApplied.push(tierName);
+    omitted.push({ tier: tierNum, fields: removed });
+    markDegradedOmissions(degraded, removed, initialBytes);
+    const curBytes = measureWithDiagnostic(degraded, makeDiag());
+    if (curBytes <= maxBytes) return degraded;
+    // Enforce strict monotonic byte reduction once diagnostic overhead is present:
+    // never keep a tier whose diagnostic entry costs more bytes than the field it removed.
+    if (snapTiersLen > 0 && curBytes >= bestDiagBytes) {
+      degraded = snapDegraded;
+      tiersApplied.length = snapTiersLen;
+      omitted.length = snapOmittedLen;
+      return null;
+    }
+    bestDiagBytes = Math.min(bestDiagBytes, curBytes);
+    return null;
+  };
 
   // Tier 5: auxiliary orientation, handles, sections, source citations
-  {
+  const t5 = runTier(5, 'tier5_auxiliary', target => {
     const removed = [];
     for (const key of ['deferred_summary', 'sections', 'sources', 'source_uses']) {
-      if (degraded[key] !== undefined) {
-        delete degraded[key];
+      if (target[key] !== undefined) {
+        delete target[key];
         removed.push(key);
       }
     }
-    if (degraded.asset?.summary !== undefined) { delete degraded.asset.summary; removed.push('asset.summary'); }
-    if (degraded.asset?.created_at !== undefined) { delete degraded.asset.created_at; removed.push('asset.created_at'); }
-    if (degraded.asset?.updated_at !== undefined) { delete degraded.asset.updated_at; removed.push('asset.updated_at'); }
-    if (degraded.asset?.history?.statement !== undefined) {
-      delete degraded.asset.history.statement;
+    if (target.asset?.summary !== undefined) { delete target.asset.summary; removed.push('asset.summary'); }
+    if (target.asset?.created_at !== undefined) { delete target.asset.created_at; removed.push('asset.created_at'); }
+    if (target.asset?.updated_at !== undefined) { delete target.asset.updated_at; removed.push('asset.updated_at'); }
+    if (target.asset?.history?.statement !== undefined) {
+      delete target.asset.history.statement;
       removed.push('asset.history.statement');
     }
-    if (removed.length) {
-      tiersApplied.push('tier5_auxiliary');
-      omitted.push({ tier: 5, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t5) return t5;
 
   // Tier 4: examples (unless explicitly expanded as target) & background materials
-  {
+  const t4 = runTier(4, 'tier4_examples_and_background_materials', target => {
     const removed = [];
-    if (degraded.examples !== undefined && targetKind !== 'example') {
-      delete degraded.examples;
+    if (target.examples !== undefined && targetKind !== 'example') {
+      delete target.examples;
       removed.push('examples');
     }
-    if (Array.isArray(degraded.materials) && targetKind !== 'material') {
+    if (Array.isArray(target.materials) && targetKind !== 'material') {
       const qualMatIds = new Set(
-        (degraded.judgments ?? []).flatMap(j =>
+        (target.judgments ?? []).flatMap(j =>
           (j.body?.core_expression?.qualification_refs ?? [])
             .filter(q => q?.kind === 'material' && isNonEmptyText(q.id))
             .map(q => q.id)
         )
       );
-      const kept = degraded.materials.filter(m => qualMatIds.has(m?.id));
-      if (kept.length < degraded.materials.length) {
-        if (kept.length) degraded.materials = kept;
-        else delete degraded.materials;
+      const kept = target.materials.filter(m => qualMatIds.has(m?.id));
+      if (kept.length < target.materials.length) {
+        if (kept.length) target.materials = kept;
+        else delete target.materials;
         removed.push('materials');
       }
     }
-    if (removed.length) {
-      tiersApplied.push('tier4_examples_and_background_materials');
-      omitted.push({ tier: 4, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t4) return t4;
 
   // Tier 3: selected judgment prose reasons & verbose method components (retain method term)
-  {
+  const t3 = runTier(3, 'tier3_reasons_and_method_components', target => {
     const removed = [];
-    if (degraded.reasons !== undefined && targetKind !== 'reason') {
-      delete degraded.reasons;
+    if (target.reasons !== undefined && targetKind !== 'reason') {
+      delete target.reasons;
       removed.push('reasons');
     }
     let trimmedMethods = 0;
-    for (const j of degraded.judgments ?? []) {
+    for (const j of target.judgments ?? []) {
       if (isObject(j.body?.method) && (j.body.method.components || j.body.method.bindings || j.body.method.units || j.body.method.plan)) {
         j.body.method = j.body.method.method !== undefined ? { method: j.body.method.method } : undefined;
         if (j.body.method === undefined) delete j.body.method;
@@ -398,19 +413,15 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
       }
     }
     if (trimmedMethods) removed.push('judgments[].body.method.components');
-    if (removed.length) {
-      tiersApplied.push('tier3_reasons_and_method_components');
-      omitted.push({ tier: 3, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t3) return t3;
 
   // Tier 2: support-only related_judgments and non-brake relationships (retain ALL conflict & qualify brakes!)
-  {
+  const t2 = runTier(2, 'tier2_support_and_complement_peers', target => {
     const removed = [];
     const brakeIds = new Set();
-    for (const rel of degraded.relationships ?? []) {
+    for (const rel of target.relationships ?? []) {
       const term = relKindTerm(rel);
       if (term === 'conflict' || term === 'qualify') {
         for (const participant of rel.participants ?? []) {
@@ -418,67 +429,59 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
         }
       }
     }
-    if (Array.isArray(degraded.related_judgments)) {
-      const before = degraded.related_judgments.length;
-      const kept = degraded.related_judgments.filter(rj => brakeIds.has(rj.id));
+    if (Array.isArray(target.related_judgments)) {
+      const before = target.related_judgments.length;
+      const kept = target.related_judgments.filter(rj => brakeIds.has(rj.id));
       if (kept.length < before) {
-        if (kept.length) degraded.related_judgments = kept;
-        else delete degraded.related_judgments;
-        if (Array.isArray(degraded.loaded_judgment_ids)) {
-          degraded.loaded_judgment_ids = computeLoadedJudgmentIds(degraded.judgments, degraded.related_judgments);
+        if (kept.length) target.related_judgments = kept;
+        else delete target.related_judgments;
+        if (Array.isArray(target.loaded_judgment_ids)) {
+          target.loaded_judgment_ids = computeLoadedJudgmentIds(target.judgments, target.related_judgments);
         }
         removed.push(`related_judgments:non_brake(${before - kept.length})`);
       }
     }
-    if (Array.isArray(degraded.relationships)) {
-      const before = degraded.relationships.length;
-      const kept = degraded.relationships.filter(rel => ['conflict', 'qualify'].includes(relKindTerm(rel)));
+    if (Array.isArray(target.relationships)) {
+      const before = target.relationships.length;
+      const kept = target.relationships.filter(rel => ['conflict', 'qualify'].includes(relKindTerm(rel)));
       if (kept.length < before) {
-        if (kept.length) degraded.relationships = kept;
-        else delete degraded.relationships;
+        if (kept.length) target.relationships = kept;
+        else delete target.relationships;
         removed.push(`relationships:non_brake(${before - kept.length})`);
       }
     }
-    if (removed.length) {
-      tiersApplied.push('tier2_support_and_complement_peers');
-      omitted.push({ tier: 2, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t2) return t2;
 
   // Tier 1: worldview prose, highest_question, purpose, and peer scope/handles
   // (NEVER drop value_order, role, boundaries, exceptions, conditions, misuse, or conflict/qualify core!)
-  {
+  const t1 = runTier(1, 'tier1_worldview_and_peer_scope', target => {
     const removed = [];
-    if (Array.isArray(degraded.declarations?.shared_declarations)) {
-      const before = degraded.declarations.shared_declarations.length;
-      const kept = degraded.declarations.shared_declarations.filter(sd => sd?.kind !== 'worldview');
+    if (Array.isArray(target.declarations?.shared_declarations)) {
+      const before = target.declarations.shared_declarations.length;
+      const kept = target.declarations.shared_declarations.filter(sd => sd?.kind !== 'worldview');
       if (kept.length < before) {
-        if (kept.length) degraded.declarations.shared_declarations = kept;
-        else delete degraded.declarations.shared_declarations;
+        if (kept.length) target.declarations.shared_declarations = kept;
+        else delete target.declarations.shared_declarations;
         removed.push('declarations.shared_declarations:worldview');
       }
     }
-    if (degraded.declarations?.highest_question !== undefined) {
-      delete degraded.declarations.highest_question;
+    if (target.declarations?.highest_question !== undefined) {
+      delete target.declarations.highest_question;
       removed.push('declarations.highest_question');
     }
-    if (degraded.asset?.purpose !== undefined) {
-      delete degraded.asset.purpose;
+    if (target.asset?.purpose !== undefined) {
+      delete target.asset.purpose;
       removed.push('asset.purpose');
     }
-    for (const rj of degraded.related_judgments ?? []) {
+    for (const rj of target.related_judgments ?? []) {
       if (rj.body?.scope !== undefined) { delete rj.body.scope; removed.push(`related:${rj.id}.scope`); }
       if (rj.handle_id !== undefined) { delete rj.handle_id; removed.push(`related:${rj.id}.handle_id`); }
     }
-    if (removed.length) {
-      tiersApplied.push('tier1_worldview_and_peer_scope');
-      omitted.push({ tier: 1, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t1) return t1;
 
   // Tier-0 safety floor still exceeds maxBytes -> fail closed rather than drop safety brakes.
   let floorBytes = measureWithDiagnostic(degraded, makeDiag());
@@ -1085,6 +1088,7 @@ function compactReadResult(view, options = {}) {
         return {
           id: peer.id,
           focus: peer.focus ?? null,
+          ...(typeof peer.state === 'string' ? { state: peer.state } : {}),
           relation: 'support',
           deferred: true,
           ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
@@ -1341,9 +1345,6 @@ function compactReadResult(view, options = {}) {
       })
     : fullHistory;
 
-  const omittedAssetPurpose = isExactSelection && isNonEmptyText(oriented.purpose ?? overview?.purpose ?? sideOrientation.purpose);
-  const omittedAssetScope = isExactSelection && isNonEmptyText(oriented.scope ?? overview?.scope ?? sideOrientation.scope);
-
   const asset = prune({
     ...fingerprint.asset,
     asset_uid: oriented.asset_uid ?? overview?.asset_uid ?? sideOrientation.asset_uid,
@@ -1470,15 +1471,15 @@ function compactReadResult(view, options = {}) {
     if (sharedDeclarations.some(sd => sd?.deferred === true)) omittedFields.add('worldview');
     if (materials.some(m => m?.deferred === true)) omittedFields.add('materials');
     if (sources.some(s => s?.deferred === true)) omittedFields.add('sources');
-    const deferredExampleCount = content.deferred_summary?.counts_by_kind?.example ?? 0;
-    if (deferredExampleCount > inlinedExampleIds.size || peerExamplesOmitted > 0) {
+    const remainingDeferredSelectedExamples = Array.isArray(compact.deferred_summary?.items)
+      ? compact.deferred_summary.items.some(it => it?.kind === 'example')
+      : (!includeExamples && (content.deferred_summary?.counts_by_kind?.example ?? 0) > inlinedExampleIds.size);
+    if (remainingDeferredSelectedExamples) {
       omittedFields.add('examples');
     }
     if (revisionsOmitted > 0 || (content.deferred_summary?.counts_by_kind?.revision ?? 0) > 0) {
       omittedFields.add('revisions');
     }
-    if (omittedAssetPurpose) omittedFields.add('asset.purpose');
-    if (omittedAssetScope) omittedFields.add('asset.scope');
 
     const hasOmittedExamples = omittedFields.has('examples');
     const hasDeferredPeers = omittedFields.has('folded_transitive_judgments') || omittedFields.has('support_peers');
@@ -1527,9 +1528,10 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     });
   }
 
-  const degraded = deepCopy(overviewObj);
+  let degraded = deepCopy(overviewObj);
   const tiersApplied = [];
   const omitted = [];
+  let bestDiagBytes = Infinity;
   const makeDiag = () => ({
     code: 'READ_COMPACT_DEGRADED',
     policy: 'rfc-0005-safety-first',
@@ -1539,32 +1541,54 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     omitted: deepCopy(omitted),
     safety_floor_preserved: true,
   });
-  const checkFits = () => measureWithDiagnostic(degraded, makeDiag()) <= maxBytes;
+  const runOverviewTier = (tierNum, tierName, mutate) => {
+    const snapDegraded = deepCopy(degraded);
+    const snapTiersLen = tiersApplied.length;
+    const snapOmittedLen = omitted.length;
+    const removed = mutate(degraded);
+    if (!removed || !removed.length) return null;
+    tiersApplied.push(tierName);
+    omitted.push({ tier: tierNum, fields: [...removed] });
+    markDegradedOmissions(degraded, removed, initialBytes);
+    const curBytes = measureWithDiagnostic(degraded, makeDiag());
+    if (curBytes <= maxBytes) return degraded;
+    if (snapTiersLen > 0 && curBytes >= bestDiagBytes) {
+      degraded = snapDegraded;
+      tiersApplied.length = snapTiersLen;
+      omitted.length = snapOmittedLen;
+      return null;
+    }
+    bestDiagBytes = Math.min(bestDiagBytes, curBytes);
+    return null;
+  };
+  const checkFits = () => {
+    const curBytes = measureWithDiagnostic(degraded, makeDiag());
+    bestDiagBytes = Math.min(bestDiagBytes, curBytes);
+    return curBytes <= maxBytes;
+  };
 
   // Tier 5: auxiliary headers (strip verbose fields first, then drop header lists while preserving counts)
   {
-    const removed = [];
-    const stripHeaderFields = (list, fields, label) => {
-      if (!Array.isArray(list)) return false;
-      let changed = false;
-      for (const item of list) {
-        for (const f of fields) {
-          if (item[f] !== undefined) { delete item[f]; changed = true; }
+    const t5Prose = runOverviewTier(5, 'tier5_auxiliary_header_prose', target => {
+      const removed = [];
+      const stripHeaderFields = (list, fields, label) => {
+        if (!Array.isArray(list)) return false;
+        let changed = false;
+        for (const item of list) {
+          for (const f of fields) {
+            if (item[f] !== undefined) { delete item[f]; changed = true; }
+          }
         }
-      }
-      if (changed) removed.push(label);
-      return changed;
-    };
-    stripHeaderFields(degraded.examples, ['handle_id', 'display_name'], 'examples[].auxiliary');
-    stripHeaderFields(degraded.sources, ['handle_id', 'identity', 'author', 'published_at'], 'sources[].auxiliary');
-    stripHeaderFields(degraded.revisions, ['handle_id', 'summary'], 'revisions[].auxiliary');
-    stripHeaderFields(degraded.shared_declarations, ['handle_id', 'summary'], 'shared_declarations[].auxiliary');
-    if (removed.length) {
-      tiersApplied.push('tier5_auxiliary_header_prose');
-      omitted.push({ tier: 5, fields: [...removed] });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
+        if (changed) removed.push(label);
+        return changed;
+      };
+      stripHeaderFields(target.examples, ['handle_id', 'display_name'], 'examples[].auxiliary');
+      stripHeaderFields(target.sources, ['handle_id', 'identity', 'author', 'published_at'], 'sources[].auxiliary');
+      stripHeaderFields(target.revisions, ['handle_id', 'summary'], 'revisions[].auxiliary');
+      stripHeaderFields(target.shared_declarations, ['handle_id', 'summary'], 'shared_declarations[].auxiliary');
+      return removed;
+    });
+    if (t5Prose) return t5Prose;
     const droppedLists = [];
     for (const key of ['examples', 'sources', 'revisions', 'shared_declarations']) {
       if (degraded[key] !== undefined) {
@@ -1581,52 +1605,44 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
   }
 
   // Tier 4: asset orientation prose & deferred counts
-  {
+  const t4 = runOverviewTier(4, 'tier4_asset_orientation_prose', target => {
     const removed = [];
     for (const key of ['summary', 'purpose', 'created_at', 'updated_at']) {
-      if (degraded.asset?.[key] !== undefined) { delete degraded.asset[key]; removed.push(`asset.${key}`); }
+      if (target.asset?.[key] !== undefined) { delete target.asset[key]; removed.push(`asset.${key}`); }
     }
-    if (degraded.asset?.history?.statement !== undefined) {
-      delete degraded.asset.history.statement;
+    if (target.asset?.history?.statement !== undefined) {
+      delete target.asset.history.statement;
       removed.push('asset.history.statement');
     }
-    if (degraded.asset?.history?.latest_revision !== undefined) {
-      delete degraded.asset.history.latest_revision;
+    if (target.asset?.history?.latest_revision !== undefined) {
+      delete target.asset.history.latest_revision;
       removed.push('asset.history.latest_revision');
     }
-    if (degraded.deferred_counts !== undefined) {
-      delete degraded.deferred_counts;
+    if (target.deferred_counts !== undefined) {
+      delete target.deferred_counts;
       removed.push('deferred_counts');
     }
-    if (removed.length) {
-      tiersApplied.push('tier4_asset_orientation_prose');
-      omitted.push({ tier: 4, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t4) return t4;
 
   // Tier 3: worldview prose & highest_question (preserve value_order, boundaries, misuse, conflicts, sections, catalog)
-  {
+  const t3 = runOverviewTier(3, 'tier3_worldview_and_question', target => {
     const removed = [];
-    if (degraded.worldview !== undefined) { delete degraded.worldview; removed.push('worldview'); }
-    if (degraded.highest_question !== undefined) { delete degraded.highest_question; removed.push('highest_question'); }
-    if (removed.length) {
-      tiersApplied.push('tier3_worldview_and_question');
-      omitted.push({ tier: 3, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    if (target.worldview !== undefined) { delete target.worldview; removed.push('worldview'); }
+    if (target.highest_question !== undefined) { delete target.highest_question; removed.push('highest_question'); }
+    return removed;
+  });
+  if (t3) return t3;
 
   // Tier 2: reading sections, catalog lifecycle/when/section cues, and conflict prose (preserve conflict IDs/participants & safety brakes)
-  {
+  const t2 = runOverviewTier(2, 'tier2_sections_and_conflict_prose', target => {
     const removed = [];
-    if (degraded.sections !== undefined) { delete degraded.sections; removed.push('sections'); }
+    if (target.sections !== undefined) { delete target.sections; removed.push('sections'); }
     let strippedLifecycle = false;
     let strippedWhen = false;
     let strippedSection = false;
-    for (const entry of degraded.catalog ?? []) {
+    for (const entry of target.catalog ?? []) {
       if (entry.lifecycle !== undefined) { delete entry.lifecycle; strippedLifecycle = true; }
       if (entry.when !== undefined) { delete entry.when; strippedWhen = true; }
       if (entry.section !== undefined) { delete entry.section; strippedSection = true; }
@@ -1635,34 +1651,26 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (strippedWhen) removed.push('catalog[].when');
     if (strippedSection) removed.push('catalog[].section');
     let strippedConflictProse = false;
-    for (const rel of degraded.conflicts ?? []) {
+    for (const rel of target.conflicts ?? []) {
       if (rel.statement !== undefined) { delete rel.statement; strippedConflictProse = true; }
       if (rel.effect !== undefined) { delete rel.effect; strippedConflictProse = true; }
     }
     if (strippedConflictProse) removed.push('conflicts[].statement');
-    if (removed.length) {
-      tiersApplied.push('tier2_sections_and_conflict_prose');
-      omitted.push({ tier: 2, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t2) return t2;
 
   // Tier 1: catalog focus text (preserve Tier-0 floor: identity, trust, catalog judgment_ids, value_order, boundaries, misuse, conflicts, counts)
-  {
+  const t1 = runOverviewTier(1, 'tier1_catalog_focus', target => {
     const removed = [];
     let strippedFocus = false;
-    for (const entry of degraded.catalog ?? []) {
+    for (const entry of target.catalog ?? []) {
       if (entry.focus !== undefined) { delete entry.focus; strippedFocus = true; }
     }
     if (strippedFocus) removed.push('catalog[].focus');
-    if (removed.length) {
-      tiersApplied.push('tier1_catalog_focus');
-      omitted.push({ tier: 1, fields: removed });
-      markDegradedOmissions(degraded, removed, initialBytes);
-      if (checkFits()) return degraded;
-    }
-  }
+    return removed;
+  });
+  if (t1) return t1;
 
   let floorBytes = measureWithDiagnostic(degraded, makeDiag());
   const floorProbe = deepCopy(degraded);
