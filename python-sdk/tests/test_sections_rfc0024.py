@@ -1239,7 +1239,7 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         self.assertLessEqual(js_tier1_tuple, SUPPORTED_LOADER_VERSION)
         self.assertEqual(SUPPORTED_LOADER_VERSION, js_supported_tuple)
 
-        # Python accepts 0.37.17 Tier-1 and 0.38.0 containers, and fails closed on > 0.38.0
+        # Python accepts 0.37.17 Tier-1 and 0.38.1 containers, and fails closed on > 0.38.1
         tier1_bytes, _, _ = _build_synthetic_06_container(judgment_count=3, tier1=True)
         ok_path = self._write_asset('p01-ok.kdna', tier1_bytes)
         info = inspect_asset(ok_path)
@@ -1248,13 +1248,13 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         specs_038 = _unpack_zip_specs(tier1_bytes)
         k_idx_038 = next(i for i, s in enumerate(specs_038) if s[0] == 'kdna.json')
         m_038 = json.loads(specs_038[k_idx_038][3].decode('utf-8'))
-        m_038['compatibility']['min_loader_version'] = '0.38.0'
+        m_038['compatibility']['min_loader_version'] = '0.38.1'
         raw_038 = json.dumps(m_038).encode('utf-8')
         specs_038[k_idx_038][1], specs_038[k_idx_038][2], specs_038[k_idx_038][3] = 0, raw_038, raw_038
-        info_038 = inspect_asset(self._write_asset('p01-0.38.0.kdna', _build_zip(specs_038)))
-        self.assertEqual(info_038['min_loader_version'], '0.38.0')
+        info_038 = inspect_asset(self._write_asset('p01-0.38.1.kdna', _build_zip(specs_038)))
+        self.assertEqual(info_038['min_loader_version'], '0.38.1')
 
-        for future_ver in ('0.38.1', '0.39.0', '99.0.0'):
+        for future_ver in ('0.38.2', '0.39.0', '99.0.0'):
             specs = _unpack_zip_specs(tier1_bytes)
             k_idx = next(i for i, s in enumerate(specs) if s[0] == 'kdna.json')
             m = json.loads(specs[k_idx][3].decode('utf-8'))
@@ -1828,7 +1828,7 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         )
         report = json.loads(proc.stdout)
         self.assertEqual(report['name'], 'aikdna')
-        self.assertEqual(report['version'], '0.9.2')
+        self.assertEqual(report['version'], '0.9.3')
         self.assertEqual(len(report['artifacts']), 2)
 
 

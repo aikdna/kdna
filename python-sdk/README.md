@@ -1,4 +1,4 @@
-# KDNA Python SDK (`aikdna` 0.9.2)
+# KDNA Python SDK (`aikdna` 0.9.3)
 
 Pure-Python standard-library implementation supporting **Native Container `0.6.0`** (`sections/pack-*.kdnab` + **RFC-0024** Tier-0 and Tier-1 `strict-cbor-frames-compressed/1`) as well as the historical **Container `0.2.0`** Core and Read contract.
 
@@ -71,7 +71,7 @@ python3 -m pytest tests -v
 python3 -I -B scripts/build-source-distribution.py --output /absolute/new-python-dist
 ```
 
-The standard-library builder produces `aikdna-0.9.2-py3-none-any.whl`, `aikdna-0.9.2.tar.gz`, and `source-artifacts.json` with zero runtime dependencies.
+The standard-library builder produces `aikdna-0.9.3-py3-none-any.whl`, `aikdna-0.9.3.tar.gz`, and `source-artifacts.json` with zero runtime dependencies.
 
 ## Authority Limits
 

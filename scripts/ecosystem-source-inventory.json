@@ -43,12 +43,12 @@
         {
           "path": "packages/kdna-core/package.json",
           "name": "@aikdna/kdna-core",
-          "version": "0.38.0"
+          "version": "0.38.1"
         },
         {
           "path": "packages/kdna-read/package.json",
           "name": "@aikdna/kdna-read",
-          "version": "0.14.0"
+          "version": "0.14.1"
         },
         {
           "path": "packages/kdna/package.json",
@@ -79,7 +79,7 @@
           "path": "packages/kdna-read/package.json",
           "section": "peerDependencies",
           "name": "@aikdna/kdna-core",
-          "declared": "0.38.0"
+          "declared": "0.38.1"
         },
         {
           "path": "packages/kdna/package.json",
@@ -102,7 +102,7 @@
         },
         {
           "path": "package-lock.json",
-          "sha256": "a0a218226079705ccf84f4ed4ea299eab82e4ec69a2a53e17320e1691c7ba156",
+          "sha256": "6c0fb5e27f497f80916f2ecb9f34eae453010297dac1a900af9cfef0af56a624",
           "local_archives": []
         }
       ],
@@ -207,9 +207,9 @@
         {
           "directory": "packages/kdna-core",
           "name": "@aikdna/kdna-core",
-          "version": "0.38.0",
+          "version": "0.38.1",
           "member_count": 337,
-          "members_sha256": "aabe582ec64b9d554f043d434598b16429a9f065aa3673ab3e5a7b48f9315e92",
+          "members_sha256": "7721356512d596ae45863999180998236f44eabac819612e1fa33b014d671c2e",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -554,9 +554,9 @@
         {
           "directory": "packages/kdna-read",
           "name": "@aikdna/kdna-read",
-          "version": "0.14.0",
+          "version": "0.14.1",
           "member_count": 103,
-          "members_sha256": "1b3a428fed88c786c61a6dc9ab3a8e6674750a97c64a3429482932c30b094d45",
+          "members_sha256": "4a85f9c972097715356faac744ca27a7f25e3e09475d64b948a288225612db09",
           "paths": [
             "LICENSE",
             "NOTICE",
