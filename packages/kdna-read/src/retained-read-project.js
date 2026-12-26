@@ -1,7 +1,7 @@
 'use strict';
 const {selectedContext}=require('./selected-context.generated.js');
 const {assetCapability,folded}=require('./project.js');
-const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation,extractCatalogRoutingHints,setCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata}=require('./util.js');
+const {clone,freeze,jcs,assessment,buildCatalogOverview,extractAssetOrientationFields,setCatalogOrientation,extractCatalogRoutingHints,setCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,setSelectedExamples,extractSelectedExamplesFromIR}=require('./util.js');
 function project(record) {
   const {view,request,plan}=record, ir=view.ir;
   if (request.mode==='catalog') {
@@ -54,6 +54,10 @@ function project(record) {
   if(ir&&(request.mode==='whole_asset'||request.mode==='exact_selection')){
     const overviewMeta=extractAssetOverviewMetadata({ir,asset_index:ir.asset_index});
     if(Object.keys(overviewMeta).length)setAssetOverviewMetadata(out.content,freeze(overviewMeta));
+    if(request.mode==='exact_selection'&&selectedIds.size){
+      const selExamples=extractSelectedExamplesFromIR(ir,selectedIds);
+      if(selExamples.length)setSelectedExamples(out.content,freeze(selExamples));
+    }
   }
   return out;
 }

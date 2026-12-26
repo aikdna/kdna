@@ -70,8 +70,9 @@ function restoreWholeFrames(entries,publicManifest){
     C.need(nodeMap.size===manifest.node_order.length&&manifest.node_order.every(id=>nodeMap.has(id)),'NODE_MAP_COVERAGE');
     for(const [node,sid] of nodeMap) C.need(sectionMap.has(sid)&&sectionMap.get(sid).kind!=='xref','NODE_MAP_TARGET');
     C.need(tableRows.topics.length===catalogIds.length,'TOPIC_COVERAGE');
+    const topicByJudgment=new Map(tableRows.topics.map(x=>[x.judgment_id,x]));
     for(const c of manifest.catalog) {
-      const row=tableRows.topics.find(x=>x.judgment_id===c.judgment_id); C.need(row&&row.section_id==='topic:'+c.judgment_id&&sectionMap.get(row.section_id)?.kind==='topic'&&nodeMap.get(c.node_ref)===row.section_id,'TOPIC_MAP');
+      const row=topicByJudgment.get(c.judgment_id); C.need(row&&row.section_id==='topic:'+c.judgment_id&&sectionMap.get(row.section_id)?.kind==='topic'&&nodeMap.get(c.node_ref)===row.section_id,'TOPIC_MAP');
     }
     for(const cl of manifest.mandatory_closures) C.need(cl.node_ids.every(id=>nodeMap.has(id)),'CLOSURE_NODE_MISSING');
     // Reconstruct the mandated physical order from identities, not table sorting order.
@@ -87,12 +88,14 @@ function restoreWholeFrames(entries,publicManifest){
     all.forEach((r,i)=>{const member=`sections/pack-${Math.floor(i/8)}.kdnab`; const storedLen=compressed?r.stored_length_bytes:r.length_bytes; totalDecodedFrames+=(compressed?r.decoded_length_bytes:r.length_bytes); C.need(r.pack_ordinal===i&&r.member===member&&r.offset_bytes===(packEnds.get(member)??0),'FRAME_PACK_ORDER_OR_OVERLAP');packEnds.set(member,r.offset_bytes+storedLen);});
     C.need(nonSectionDecoded+totalDecodedFrames<=LIMITS.total,'READ_CORE_INVALID');
     C.need(packEnds.size===[...members.keys()].filter(x=>x.startsWith('sections/')).length,'PACK_COVERAGE');for(const [name,len]of packEnds)C.need(members.get(name)?.length===len,'PACK_SPAN_COVERAGE');
-    const nodes=new Map(),expansions=[];
+    const nodesBySection=new Map();
+    for(const row of tableRows.node_sections){let list=nodesBySection.get(row.section_id);if(!list){list=[];nodesBySection.set(row.section_id,list);}list.push(row.node_ref);}
+    const nodes=new Map(),expansions=[],scopePool=new Map(),validIds=new Set(),checkedScopes=new Set();
     for(const row of ordered)  {
-      const stored=frame(row,'content');const value=row.kind==='xref'?Codec.decodeFrame(stored):stored;if(!C.strict.isVerifiedFrozen(value))C.strict.freezeVerified(value);C.keys(value,['section_id','kind','records']);C.need(value.section_id===row.section_id&&value.kind===row.kind&&Array.isArray(value.records),'FRAME_SHAPE'); loaded.push(row.section_id);
-      if(row.kind==='xref') { C.need(value.records.length===row.entry_count&&value.records.length<=1024,'XREF_ENTRY_COUNT'); const ordinal=Number(row.section_id.split(':')[1]);const checkedScopes=new Set();for(const x of value.records){C.validateKnownStrict('ExpansionTarget',x);if(!checkedScopes.has(x.scope)){C.need(x.scope.every(id=>nodeMap.has(id)),'XREF_SCOPE');checkedScopes.add(x.scope);}if(ordinal===0)C.need(x.anchor.kind==='asset','XREF_ANCHOR');else C.need(x.anchor.kind==='judgment'&&x.anchor.selection.judgment_id===catalogIds[ordinal-1]&&x.anchor.selection.asset_id===manifest.asset.asset_id&&x.anchor.selection.asset_version===manifest.asset.asset_version,'XREF_ANCHOR');}expansions.push(...value.records); }
+      const stored=frame(row,'content');const value=row.kind==='xref'?Codec.decodeFrame(stored,{scopePool,validIds}):stored;if(!C.strict.isVerifiedFrozen(value))C.strict.freezeVerified(value);C.keys(value,['section_id','kind','records']);C.need(value.section_id===row.section_id&&value.kind===row.kind&&Array.isArray(value.records),'FRAME_SHAPE'); loaded.push(row.section_id);
+      if(row.kind==='xref') { C.need(value.records.length===row.entry_count&&value.records.length<=1024,'XREF_ENTRY_COUNT'); const ordinal=Number(row.section_id.split(':')[1]);for(const x of value.records){C.validateKnownStrict('ExpansionTarget',x);if(!checkedScopes.has(x.scope)){C.need(x.scope.every(id=>nodeMap.has(id)),'XREF_SCOPE');checkedScopes.add(x.scope);}if(ordinal===0)C.need(x.anchor.kind==='asset','XREF_ANCHOR');else C.need(x.anchor.kind==='judgment'&&x.anchor.selection.judgment_id===catalogIds[ordinal-1]&&x.anchor.selection.asset_id===manifest.asset.asset_id&&x.anchor.selection.asset_version===manifest.asset.asset_version,'XREF_ANCHOR');}expansions.push(...value.records); }
       else {
-        const expected=tableRows.node_sections.filter(x=>x.section_id===row.section_id).map(x=>x.node_ref).sort(C.utf8),actual=value.records.map(n=>n.id).sort(C.utf8); C.need(JSON.stringify(expected)===JSON.stringify(actual),'FRAME_NODE_COVERAGE');
+        const expected=(nodesBySection.get(row.section_id)??[]).sort(C.utf8),actual=value.records.map(n=>n.id).sort(C.utf8); C.need(JSON.stringify(expected)===JSON.stringify(actual),'FRAME_NODE_COVERAGE');
         if(row.kind==='volume') {C.need(value.records.length<=512,'VOLUME_CHUNK');C.sortedUnique(value.records.map(n=>n.id));}
         for(const n of value.records) {C.validateKnownStrict('IRReadNode',n);C.need(!nodes.has(n.id),'DUPLICATE_RECORD');C.need(row.kind==='volume'?n.owner_judgment_id===null:'topic:'+n.owner_judgment_id===row.section_id,'NODE_OWNER');nodes.set(n.id,n);}
       }

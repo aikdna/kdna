@@ -18,6 +18,7 @@ function decodePayload(bytes) {
   // as strict-input's MAX_VALUES; the raw walk and the normalization are still bounded
   // because each visited CBOR item consumes at least one input byte.
   if (bytes.length > MAX_PAYLOAD_BYTES) reject('READ_CORE_INVALID');
+  const buf = typeof Buffer === 'function' ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 0, saw64BitInt = false;
   function take(length) {
@@ -54,17 +55,28 @@ function decodePayload(bytes) {
     }
     if (major === 2 || major === 3) {
       const length = argument(info); if (length > 1024 * 1024) reject('READ_CORE_INVALID');
-      const begin = take(length), data = bytes.subarray(begin, offset);
+      const begin = take(length);
       if (major === 2) reject('READ_CORE_INVALID'); // Public payload values are the typed JSON-domain graph.
-      const text = decoder.decode(data); if (!scalarString(text)) reject('READ_CORE_INVALID'); return text;
+      if (length === 0) return '';
+      if (buf !== null) {
+        let ascii = true;
+        for (let i = begin; i < offset; i++) {
+          if (bytes[i] >= 0x80) { ascii = false; break; }
+        }
+        if (ascii) return buf.toString('latin1', begin, offset);
+      }
+      return decoder.decode(bytes.subarray(begin, offset));
     }
     if (major === 4 || major === 5) {
       const length = argument(info); if (length > 10000) reject('READ_CORE_INVALID');
-      if (major === 4) return Array.from({ length }, () => value(depth + 1));
-      const object = {}, keys = new Set();
+      if (major === 4) {
+        const array = new Array(length);
+        for (let i = 0; i < length; i++) array[i] = value(depth + 1);
+        return array;
+      }
+      const object = {};
       for (let i = 0; i < length; i++) {
-        const key = value(depth + 1); if (typeof key !== 'string' || keys.has(key)) reject('READ_CORE_INVALID');
-        keys.add(key);
+        const key = value(depth + 1); if (typeof key !== 'string' || Object.hasOwn(object, key)) reject('READ_CORE_INVALID');
         const v = value(depth + 1);
         if (key === '__proto__') Object.defineProperty(object, key, { value: v, enumerable: true, writable: true, configurable: true });
         else object[key] = v;

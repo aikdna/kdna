@@ -803,11 +803,21 @@ test('compact 1.2.0 RFC-0005 budgetStrategy degrade preserves Tier-0 safety floo
   assert.ok(!degraded.declarations.shared_declarations.some(sd => sd.kind === 'worldview'), 'worldview dropped in Tier 1 while value_order preserved');
   assert.ok(degraded.related_judgments.some(r => r.id === 'qC'), 'conflict brake peer qC preserved');
   assert.ok(!degraded.related_judgments.some(r => r.id === 'qB'), 'support-only peer qB degraded in Tier 2');
-  assert.ok(degraded.relationships.some(r => r.kind.term === 'conflict'));
-  assert.ok(!degraded.relationships.some(r => r.kind.term === 'support'));
-  // loaded_judgment_ids stays exact before and after Tier-2 degradation
-  assert.deepEqual(fullCompact.loaded_judgment_ids, ['qA', 'qB', 'qC']);
+  assert.ok(degraded.relationships.some(r => r.kind === 'conflict'));
+  assert.ok(!degraded.relationships.some(r => r.kind === 'support'));
+  // C2: support-only peer qB starts degraded as a deferred stub so loaded_judgment_ids stays honest before & after Tier-2 degradation
+  const qbBefore = fullCompact.related_judgments.find(r => r.id === 'qB');
+  assert.equal(qbBefore?.relation, 'support');
+  assert.equal(qbBefore?.deferred, true);
+  assert.equal(qbBefore?.body, undefined);
+  assert.deepEqual(fullCompact.loaded_judgment_ids, ['qA', 'qC']);
   assert.deepEqual(degraded.loaded_judgment_ids, ['qA', 'qC']);
+  // C1 + C3: precedence_notice emitted directly before budget metering and degraded fields recorded in omitted_fields
+  assert.equal(Object.keys(fullCompact)[0], 'precedence_notice');
+  assert.equal(degraded.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(degraded.truncated, true);
+  assert.ok(Array.isArray(degraded.omitted_fields) && degraded.omitted_fields.includes('reasons'));
+  assert.equal(typeof degraded.full_read_hint, 'string');
 });
 test('compact 1.2.0 preserves expanded revisions and supports focused target-only expand projection', async () => {
   const { asset, admitted, host, result } = await readMembers({ edit: a => {
@@ -1198,7 +1208,7 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
     },
   };
 
-  // 1. Default (maxInlineBrakeHops omitted): full mandatory closure inline
+  // 1. Default (maxInlineBrakeHops omitted): full mandatory closure inline (including 2-hop conflict peer!)
   const fullCompact = compactReadResult(modelBody);
   assert.deepEqual(
     fullCompact.related_judgments.map((j) => j.id),
@@ -1207,8 +1217,13 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
   assert.equal(fullCompact.folded_transitive_judgments, undefined);
   assert.deepEqual(fullCompact.loaded_judgment_ids, ['j:0', 'j:1', 'j:2']);
   assert.equal(fullCompact.local_restrictions?.length, 1);
+  // C1: nothing omitted on this minimal complete synthetic view -> truncated: false, no full_read_hint
+  assert.equal(fullCompact.truncated, false);
+  assert.deepEqual(fullCompact.omitted_fields, []);
+  assert.equal(Object.hasOwn(fullCompact, 'full_read_hint'), false);
 
-  // 2. Opt-in maxInlineBrakeHops: 1 keeps 1-hop inline and folds >=2-hop peers
+  // 2. Opt-in maxInlineBrakeHops: 1 keeps 1-hop inline and folds >=2-hop peers,
+  //    attaching a single-line conflict_warning whenever a folded peer participates in a conflict edge.
   const folded1 = compactReadResult(modelBody, { maxInlineBrakeHops: 1 });
   assert.deepEqual(
     folded1.related_judgments.map((j) => j.id),
@@ -1220,8 +1235,12 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
       focus: 'Transitive 2-hop conflict peer',
       hop: 2,
       handle_id: 'handle:j2',
+      conflict_warning: 'Conflicts with j:1: j:2 conflicts with j:1 (2 hops from j:0).',
     },
   ]);
+  assert.equal(folded1.truncated, true);
+  assert.deepEqual(folded1.omitted_fields, ['folded_transitive_judgments']);
+  assert.equal(typeof folded1.full_read_hint, 'string');
   assert.deepEqual(
     folded1.loaded_judgment_ids,
     ['j:0', 'j:1'],
@@ -1233,13 +1252,14 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
     'local restrictions owned exclusively by folded >1-hop peers must not leak inline',
   );
 
-  // 3. includeHandles: false omits handle_id on folded_transitive_judgments
+  // 3. includeHandles: false omits handle_id on folded_transitive_judgments (still retains conflict_warning!)
   const foldedNoHandles = compactReadResult(modelBody, { maxInlineBrakeHops: 1, includeHandles: false });
   assert.deepEqual(foldedNoHandles.folded_transitive_judgments, [
     {
       id: 'j:2',
       focus: 'Transitive 2-hop conflict peer',
       hop: 2,
+      conflict_warning: 'Conflicts with j:1: j:2 conflicts with j:1 (2 hops from j:0).',
     },
   ]);
 
@@ -1249,10 +1269,11 @@ test('compactReadResult maxInlineBrakeHops folds >N-hop transitive mandatory clo
   }
 });
 
-test('compact-view exports verbatim REALITY_FIRST_PREAMBLE identically in CJS and ESM', async () => {
+test('compact-view exports generalized REALITY_FIRST_PREAMBLE identically in CJS and ESM and emits precedence_notice automatically', async () => {
   const EXPECTED =
-    'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+    'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
   assert.equal(REALITY_FIRST_PREAMBLE, EXPECTED);
+  assert.ok(!/codebase|security advisories/i.test(REALITY_FIRST_PREAMBLE), 'must contain zero software-engineering hardcoding');
   const esmMod = await import('../src/compact-view.mjs');
   assert.equal(esmMod.REALITY_FIRST_PREAMBLE, EXPECTED);
 });
@@ -1603,4 +1624,219 @@ test('compact exact_selection defers non-qualifier materials, long sources, worl
     assert.ok(compact.deferred_summary.items.every(i => i.kind !== 'revision'));
     assert.equal(compact.deferred_summary.revisions_omitted, compact.deferred_summary.counts_by_kind.revision);
   }
+});
+
+test('Wave 2 C1/C2/C3: support-only peer degradation, relationship compression, 1-hop & 2-hop conflict preservation, includeExamples, and C1/C3 invariants', async () => {
+  const { result } = await readMembers({ edit: asset => {
+    addMemberGraph(asset);
+    // Add a 2-hop conflict peer qD conflicting with qC (so qA <-> qC <-> qD) and a 2-hop non-conflict peer qE qualifying qC
+    const template = structuredClone(asset.payload.judgments.find(j => j.id === 'qC'));
+    template.parent_ref = null;
+    for (const [id, focus, claim, bStmt] of [
+      ['qD', 'Second-hop conflict counterweight', 'qD counterweights qC at 2 hops.', 'Never ignore qD boundary.'],
+      ['qE', 'Second-hop qualifier detail', 'qE refines qC without conflict.', 'Keep qE qualifier scope.'],
+    ]) {
+      const j = structuredClone(template);
+      j.id = id;
+      j.focus = focus;
+      j.core_expression = { kind: 'authored', statement: claim, qualification_refs: [] };
+      j.result_contract = { ...structuredClone(template.result_contract), id: `out-${id}` };
+      j.result = { ...structuredClone(template.result), contract_ref: `out-${id}`, value: { kind: 'text', value: claim } };
+      j.method = { ...structuredClone(template.method), components: template.method.components.map((c, idx) => ({ ...c, id: `${id}-c${idx}` })) };
+      j.boundaries = { state: 'provided', value: [{ id: `b-${id}`, effect: 'limit', statement: bStmt, declared_by: template.subject.actor_ids[0], applies_to: { kind: 'judgments', judgment_refs: [id] }, exception_refs: [] }] };
+      j.misuse = { state: 'provided', value: [{ id: `m-${id}`, statement: `Do not misuse ${id}.` }] };
+      j.ports = []; j.inputs = []; j.content_uses = []; j.reason_refs = [];
+      asset.payload.judgments.push(j);
+      asset.payload.reading_order.push(id);
+    }
+    asset.payload.relationships.push(
+      {
+        id: 'rel-conflict-qc-qd',
+        kind: { term: 'conflict' },
+        direction: 'undirected',
+        participants: [{ judgment_ref: 'qC', role: { term: 'side_a' } }, { judgment_ref: 'qD', role: { term: 'side_b' } }],
+        operator: { term: 'conflicts_with' },
+        effect: { term: 'preserves_disagreement' },
+        statement: 'qC conflicts with qD at 2 hops from qA.',
+      },
+      {
+        id: 'rel-qualify-qe-qc',
+        kind: { term: 'qualify' },
+        direction: 'directed',
+        participants: [{ judgment_ref: 'qE', role: { term: 'qualifier' } }, { judgment_ref: 'qC', role: { term: 'qualified' } }],
+        operator: { term: 'qualifies' },
+        effect: { term: 'limits_interpretation' },
+        statement: 'qE qualifies qC at 2 hops from qA.',
+      },
+    );
+    // Examples: one linked to selected qA, one linked only to peer qC
+    asset.payload.examples[0].adopted_judgments = [{ kind: 'local', judgment_id: 'qA' }];
+    asset.payload.examples.push({
+      ...structuredClone(asset.payload.examples[0]),
+      id: 'ex-peer-qc-only',
+      title: 'Peer-only example for qC',
+      adopted_judgments: [{ kind: 'local', judgment_id: 'qC' }],
+      results: [{ ...structuredClone(asset.payload.examples[0].results[0]), id: 'er-peer-qc-only' }],
+    });
+  }});
+
+  const body = projectModelView(result, { mode: 'exact_selection' });
+  const compact = compactReadResult(body, { envelope: result.envelope });
+
+  // C3: precedence_notice emitted first and automatically
+  assert.equal(Object.keys(compact)[0], 'precedence_notice');
+  assert.equal(compact.precedence_notice, REALITY_FIRST_PREAMBLE);
+
+  // C2 #1: support-only peer qB degraded to compact expandable stub; loaded_judgment_ids excludes qB
+  const qb = compact.related_judgments.find(r => r.id === 'qB');
+  assert.deepEqual(qb, {
+    id: 'qB',
+    focus: qb.focus,
+    relation: 'support',
+    deferred: true,
+    handle_id: qb.handle_id,
+  });
+  assert.equal(typeof qb.handle_id, 'string');
+  assert.ok(!compact.loaded_judgment_ids.includes('qB'), 'loaded_judgment_ids must not list deferred support-only peer');
+
+  // C2 #4 (HARD SAFETY INVARIANT): 100% of 1-hop (qC) and 2-hop (qD) conflict brakes stay inline by default!
+  for (const conflictId of ['qC', 'qD']) {
+    const peer = compact.related_judgments.find(r => r.id === conflictId);
+    assert.ok(peer && peer.deferred !== true, `${conflictId} conflict brake must stay inline by default`);
+    assert.ok(compact.loaded_judgment_ids.includes(conflictId), `${conflictId} must be in loaded_judgment_ids`);
+    assert.ok(peer.body?.core_expression && typeof peer.body.core_expression === 'object', `${conflictId} preserves core_expression`);
+    assert.equal(peer.state, undefined, 'redundant state:reduced stripped from compact peer');
+    assert.equal(peer.body.scope, undefined, 'non-essential peer scope stripped');
+  }
+  const qd = compact.related_judgments.find(r => r.id === 'qD');
+  assert.equal(qd.body.core_expression.statement, 'qD counterweights qC at 2 hops.');
+  assert.equal(qd.body.boundaries.value[0].statement, 'Never ignore qD boundary.');
+  assert.equal(qd.body.misuse.value[0].statement, 'Do not misuse qD.');
+
+  // C2 #2: registered relationship wrappers compressed cleanly while keeping id/kind/participants/statement
+  const relConflict1 = compact.relationships.find(r => r.id === 'rel-conflict-qc');
+  assert.equal(relConflict1.kind, 'conflict');
+  assert.equal(relConflict1.direction, undefined, 'canonical default direction omitted');
+  assert.equal(relConflict1.operator, undefined, 'canonical default operator omitted');
+  assert.equal(relConflict1.effect, undefined, 'canonical default effect omitted');
+  assert.deepEqual(relConflict1.participants, [
+    { judgment_ref: 'qA', role: 'side_a' },
+    { judgment_ref: 'qC', role: 'side_b' },
+  ]);
+  assert.equal(relConflict1.statement, '合成测试关系：qA 与 qC 相抵。');
+
+  // Non-registered / extension relationship metadata preserved verbatim
+  const customView = thaw(body);
+  customView.content.relationships.push({
+    id: 'rel-custom-ext',
+    kind: { kind: 'extension', term: 'custom_tension', uri: 'https://example.invalid/ext' },
+    direction: 'undirected',
+    participants: [
+      { judgment_ref: 'qA', role: { kind: 'extension', term: 'anchor_side' } },
+      { judgment_ref: 'qC', role: { term: 'counter_side', extra: true } },
+    ],
+    operator: { kind: 'extension', term: 'custom_op' },
+    effect: { term: 'custom_effect' },
+    statement: 'Custom extension relation stays verbatim.',
+    extensions: [{ id: 'ext:meta', critical: false }],
+  });
+  const customCompact = compactReadResult(customView);
+  const customRel = customCompact.relationships.find(r => r.id === 'rel-custom-ext');
+  assert.deepEqual(customRel.kind, { kind: 'extension', term: 'custom_tension', uri: 'https://example.invalid/ext' });
+  assert.deepEqual(customRel.participants[0].role, { kind: 'extension', term: 'anchor_side' });
+  assert.deepEqual(customRel.participants[1].role, { term: 'counter_side', extra: true });
+  assert.deepEqual(customRel.operator, { kind: 'extension', term: 'custom_op' });
+  assert.equal(customRel.effect, 'custom_effect');
+  assert.deepEqual(customRel.extensions, [{ id: 'ext:meta', critical: false }]);
+
+  // C2 #4: maxInlineBrakeHops: 1 folds 2-hop qD (WITH conflict_warning) and qE (WITHOUT conflict_warning!)
+  const folded1 = compactReadResult(body, { maxInlineBrakeHops: 1, envelope: result.envelope });
+  const foldedQd = folded1.folded_transitive_judgments.find(f => f.id === 'qD');
+  const foldedQe = folded1.folded_transitive_judgments.find(f => f.id === 'qE');
+  assert.ok(foldedQd && foldedQd.hop === 2);
+  assert.ok(typeof foldedQd.conflict_warning === 'string' && foldedQd.conflict_warning.includes('qC') && !foldedQd.conflict_warning.includes('\n'));
+  assert.ok(foldedQe && foldedQe.hop === 2);
+  assert.equal(foldedQe.conflict_warning, undefined, 'non-conflict folded peer must not emit conflict_warning');
+
+  // C2 #5: includeExamples default false omits examples; includeExamples: true inlines ONLY selected qA's example (not qC's peer-only example) and respects maxBytes!
+  assert.equal(compact.examples, undefined);
+  assert.equal(compact.truncated, true);
+  assert.ok(compact.omitted_fields.includes('examples'));
+  assert.ok(compact.omitted_fields.includes('support_peers'));
+  assert.equal(typeof compact.full_read_hint, 'string');
+
+  const withExamples = compactReadResult(body, { includeExamples: true, envelope: result.envelope });
+  assert.equal(withExamples.examples?.length, 1);
+  assert.equal(withExamples.examples[0].id, result.envelope.content.asset_index.find(d => d.target.kind === 'example' && d.target.id !== 'ex-peer-qc-only').target.id);
+  assert.ok(!withExamples.examples.some(e => e.id === 'ex-peer-qc-only'), 'peer-only example must not be inlined');
+  const withExBytes = Buffer.byteLength(JSON.stringify(withExamples), 'utf8');
+  assert.throws(() => compactReadResult(body, { includeExamples: true, maxBytes: withExBytes - 1, envelope: result.envelope }), { code: 'READ_BUDGET_INSUFFICIENT' });
+  assert.throws(() => compactReadResult(body, { includeExamples: 'yes' }), TypeError);
+
+  // C1 + C3 on projectAssetOverview: precedence_notice first, truncated + omitted_fields + full_read_hint, and exact actual_bytes in degrade mode
+  const ov = projectAssetOverview(result);
+  assert.equal(Object.keys(ov)[0], 'precedence_notice');
+  assert.equal(ov.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(ov.truncated, true);
+  assert.ok(ov.omitted_fields.includes('judgments'));
+  assert.equal(ov.full_read_hint, 'Use --mode exact_selection --judgment-id <id> or --mode whole_asset to read full judgment statements.');
+
+  // C1 complete/empty overview with nothing omitted -> truncated: false, omitted_fields: [], NO full_read_hint!
+  const emptyOv = projectAssetOverview({
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'catalog_only',
+    fingerprint: { request_id: 'req:empty', snapshot_id: 'snap:empty', asset: { asset_id: 'a:empty', asset_version: '1.0.0', judgment_version: '1.0.0' } },
+    content: { catalog: [] },
+  });
+  assert.equal(emptyOv.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(emptyOv.truncated, false);
+  assert.deepEqual(emptyOv.omitted_fields, []);
+  assert.equal(Object.hasOwn(emptyOv, 'full_read_hint'), false);
+  // Catalog with empty catalog -> truncated: false, no full_read_hint
+  const emptyCat = compactReadResult({
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'catalog_only',
+    fingerprint: { request_id: 'req:empty', snapshot_id: 'snap:empty', asset: { asset_id: 'a:empty', asset_version: '1.0.0', judgment_version: '1.0.0' } },
+    content: { catalog: [] },
+  });
+  assert.equal(emptyCat.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(emptyCat.truncated, false);
+  assert.deepEqual(emptyCat.omitted_fields, []);
+  assert.equal(Object.hasOwn(emptyCat, 'full_read_hint'), false);
+
+  // Overview degrade mode actual_bytes matches exact JSON UTF-8 byte length (zero 275 B precedence_notice mismatch!)
+  let ovFloor;
+  assert.throws(
+    () => projectAssetOverview(result, { maxBytes: 100, budgetStrategy: 'degrade' }),
+    err => { ovFloor = err.floorBytes; return err.code === 'READ_BUDGET_INSUFFICIENT'; },
+  );
+  const degOv = projectAssetOverview(result, { maxBytes: ovFloor, budgetStrategy: 'degrade' });
+  assert.equal(degOv.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(degOv.truncation_diagnostic.actual_bytes, Buffer.byteLength(JSON.stringify(degOv), 'utf8'));
+  assert.equal(degOv.truncated, true);
+  assert.ok(degOv.omitted_fields.length > 0);
+});
+
+test('Wave 1 Verifier P2 polish: extractCatalogWhenCue rejects punctuation-only input and balanceTruncatedQuotes closes nested delimiters in LIFO order', () => {
+  const { extractCatalogWhenCue, balanceTruncatedQuotes } = require('../src/util.js');
+  // 1. Punctuation / whitespace-only strings return undefined instead of leaking raw punctuation
+  for (const punct of ['...', '— !? ()', '""', "''", '   ', '「」', '--- ;;; ,,,']) {
+    assert.equal(extractCatalogWhenCue(punct), undefined, `punctuation-only input must return undefined: ${JSON.stringify(punct)}`);
+  }
+  // 2. Mixed nested unclosed delimiters close in exact LIFO stack order
+  assert.equal(balanceTruncatedQuotes('Evaluating ("nested [unclosed'), 'Evaluating ("nested [unclosed]")');
+  assert.equal(balanceTruncatedQuotes('Checking [outer (inner "quote'), 'Checking [outer (inner "quote")]');
+  assert.equal(balanceTruncatedQuotes('回应“只有（内部「未闭合'), '回应“只有（内部「未闭合」）”');
+  assert.equal(balanceTruncatedQuotes('阅读《书名（注释『引文'), '阅读《书名（注释『引文』）》');
+  // Trailing open delimiters still strip cleanly before LIFO close
+  assert.equal(balanceTruncatedQuotes('Evaluating ("nested ['), 'Evaluating ("nested")');
+  // Possessive apostrophes still never trigger bogus closing single quotes
+  assert.equal(balanceTruncatedQuotes("Checking (author's [draft"), "Checking (author's [draft])");
+  // End-to-end via extractCatalogWhenCue on long nested-delimiter scope
+  const nestedCue = extractCatalogWhenCue(
+    'Evaluating ("nested [unclosed distributed consensus invariants across regional edge gateways under strict failover budgets today',
+  );
+  assert.ok(nestedCue && nestedCue.endsWith(']")…'), `expected LIFO closing ]")… in: ${nestedCue}`);
 });

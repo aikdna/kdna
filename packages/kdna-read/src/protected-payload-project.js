@@ -1,7 +1,7 @@
 'use strict';
 const { selectedContext, hasUnresolvedReadDependencies } = require('./selected-context.generated.js');
 const { assetCapability, bodyFor, folded, projectionFailure } = require('./project.js');
-const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation, extractCatalogRoutingHints, setCatalogRoutingHints, extractAssetOverviewMetadata, setAssetOverviewMetadata } = require('./util.js');
+const { jcs, clone, freeze, assessment, buildCatalogOverview, extractAssetOrientationFields, setCatalogOrientation, extractCatalogRoutingHints, setCatalogRoutingHints, extractAssetOverviewMetadata, setAssetOverviewMetadata, setSelectedExamples, extractSelectedExamplesFromIR } = require('./util.js');
 function selectionBase(request, view) {
     if (request.selection === null)
         return new Set(view.ir.asset_closure);
@@ -95,6 +95,10 @@ function project(request, view) {
     if (request.mode === 'exact_selection') {
         const overviewMeta = extractAssetOverviewMetadata({ ir, asset_index: ir.asset_index });
         if (Object.keys(overviewMeta).length) setAssetOverviewMetadata(out.content, freeze(overviewMeta));
+        if (selectedIds.size) {
+            const selExamples = extractSelectedExamplesFromIR(ir, selectedIds);
+            if (selExamples.length) setSelectedExamples(out.content, freeze(selExamples));
+        }
     }
     return out;
 }

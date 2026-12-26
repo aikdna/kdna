@@ -58,25 +58,48 @@ function* canonicalChunks(value) {
 const { isVerifiedFrozen } = require('./strict-input.js');
 const nodeCrypto = typeof process === 'object' && typeof process?.getBuiltinModule === 'function' ? process.getBuiltinModule('crypto') : null;
 const rootDigestCache = new WeakMap();
+const utf8Encoder = new TextEncoder();
 
 function smallFrozenJcs(v, keyCache, jcsCache) {
   const hit = jcsCache.get(v);
   if (hit !== undefined) return hit;
   if (Array.isArray(v)) {
+    const len = v.length;
+    if (len > 0 && len <= 1024 && typeof v[0] === 'string') {
+      let allStrings = true;
+      for (let i = 1; i < len; i++) {
+        if (typeof v[i] !== 'string') { allStrings = false; break; }
+      }
+      if (allStrings) {
+        const out = JSON.stringify(v);
+        if (out.length <= 65536) {
+          const val = nodeCrypto && out.length >= 256 ? Buffer.from(out, 'utf8') : out;
+          jcsCache.set(v, val);
+          return val;
+        }
+        jcsCache.set(v, null);
+        return null;
+      }
+    }
     let out = '[';
-    for (let i = 0; i < v.length; i++) {
+    for (let i = 0; i < len; i++) {
       if (i) out += ',';
       const item = v[i];
       const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache, jcsCache) : JSON.stringify(item);
-      if (sub === null || out.length + sub.length > 65536) return (jcsCache.set(v, null), null);
+      if (sub === null || typeof sub !== 'string' || out.length + sub.length > 65536) return (jcsCache.set(v, null), null);
       out += sub;
     }
     out += ']';
-    jcsCache.set(v, out);
-    return out;
+    const val = nodeCrypto && out.length >= 256 ? Buffer.from(out, 'utf8') : out;
+    jcsCache.set(v, val);
+    return val;
   }
   const keys = Object.keys(v);
   if (keys.length > 4) return null;
+  for (let i = 0; i < keys.length; i++) {
+    const item = v[keys[i]];
+    if (Array.isArray(item) && item.length > 4) return null;
+  }
   keys.sort();
   let out = '{';
   for (let i = 0; i < keys.length; i++) {
@@ -86,7 +109,7 @@ function smallFrozenJcs(v, keyCache, jcsCache) {
     if (prefix === undefined) { prefix = JSON.stringify(k) + ':'; keyCache.set(k, prefix); }
     const item = v[k];
     const sub = item !== null && typeof item === 'object' ? smallFrozenJcs(item, keyCache, jcsCache) : JSON.stringify(item);
-    if (sub === null || out.length + prefix.length + sub.length > 2048) return (jcsCache.set(v, null), null);
+    if (sub === null || typeof sub !== 'string' || out.length + prefix.length + sub.length > 2048) return (jcsCache.set(v, null), null);
     out += prefix + sub;
   }
   out += '}';
@@ -105,7 +128,7 @@ function digestCanonical(value) {
   const jcsCache = new Map();
   let buffer = '';
   const hasher = nodeCrypto ? nodeCrypto.createHash('sha256') : require('./sha256-pure.js').createSha256();
-  const encoder = nodeCrypto ? null : new TextEncoder();
+  const encoder = nodeCrypto ? null : utf8Encoder;
   let encodeBuf = null;
   const flush = () => {
     if (!buffer.length) return;
@@ -122,17 +145,23 @@ function digestCanonical(value) {
     buffer = '';
   };
   const push = chunk => {
+    if (typeof chunk !== 'string') {
+      flush();
+      hasher.update(chunk);
+      return;
+    }
     buffer += chunk;
     if (buffer.length >= FLUSH_AT) flush();
   };
-  function walk(v) {
-    if (v !== null && typeof v === 'object' && isVerifiedFrozen(v)) {
+  function walk(v, trustedFrozen) {
+    const frozenHere = trustedFrozen || (v !== null && typeof v === 'object' && isVerifiedFrozen(v));
+    if (frozenHere && v !== null && typeof v === 'object') {
       const cached = smallFrozenJcs(v, keyCache, jcsCache);
       if (cached !== null) { push(cached); return; }
     }
     if (Array.isArray(v)) {
       push('[');
-      for (let i = 0; i < v.length; i++) { if (i) push(','); walk(v[i]); }
+      for (let i = 0; i < v.length; i++) { if (i) push(','); walk(v[i], frozenHere); }
       push(']');
       return;
     }
@@ -145,17 +174,17 @@ function digestCanonical(value) {
         let prefix = keyCache.get(k);
         if (prefix === undefined) { prefix = JSON.stringify(k) + ':'; keyCache.set(k, prefix); }
         push(prefix);
-        walk(v[k]);
+        walk(v[k], frozenHere);
       }
       push('}');
       return;
     }
-    if (typeof v === 'number') { if (!Number.isFinite(v)) reject(); push(JSON.stringify(v)); return; }
-    if (typeof v === 'string') { if (!scalarString(v)) reject(); push(JSON.stringify(v)); return; }
+    if (typeof v === 'number') { if (!trustedFrozen && !Number.isFinite(v)) reject(); push(JSON.stringify(v)); return; }
+    if (typeof v === 'string') { if (!trustedFrozen && !scalarString(v)) reject(); push(JSON.stringify(v)); return; }
     if (v === null || typeof v === 'boolean') { push(v === null ? 'null' : v ? 'true' : 'false'); return; }
     reject();
   }
-  walk(value);
+  walk(value, rootFrozen);
   flush();
   const out = 'sha256:' + (nodeCrypto ? hasher.digest('hex') : hasher.digestHex());
   if (rootFrozen) rootDigestCache.set(value, out);
@@ -203,7 +232,7 @@ function contentTreePreimage(entries) {
       }
       // canonicalJson checks each authored scalar; this aggregate JCS string is derived.
       // Encode exactly the same UTF-8 bytes without applying the single-value cap twice.
-      content = new TextEncoder().encode(canonicalJson(value));
+      content = utf8Encoder.encode(canonicalJson(value));
     }
     const nameBytes = utf8(name);
     parts.push(word(nameBytes.length, 4), nameBytes, Uint8Array.of(json ? 0 : 1), word(content.length, 8), content);

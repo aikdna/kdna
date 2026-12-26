@@ -11,7 +11,7 @@
 // module computes. That keeps the module free of any platform binding, which
 // the root entry requires: it is loaded in a browser sandbox with no Node
 // builtins and no WebCrypto.
-const {clone, freeze, jcs, buildCatalogOverview, normalizeDeferredDisplayName, extractTrustSummary, getCatalogOrientation, setCatalogOrientation, getCatalogRoutingHints, setCatalogRoutingHints, getAssetOverviewMetadata, setAssetOverviewMetadata} = require('./util.js');
+const {clone, freeze, jcs, buildCatalogOverview, normalizeDeferredDisplayName, extractTrustSummary, getCatalogOrientation, setCatalogOrientation, getCatalogRoutingHints, setCatalogRoutingHints, getAssetOverviewMetadata, setAssetOverviewMetadata, getSelectedExamples, setSelectedExamples} = require('./util.js');
 const {measure} = require('./budget.js');
 
 const MODEL_VIEW_CONTRACT = 'kdna.read.model-view/0.2.0';
@@ -402,6 +402,8 @@ function projectModelView(result, options = {}) {
   if (catalogRouting) setCatalogRoutingHints(out, catalogRouting);
   const overviewMeta = getAssetOverviewMetadata(envelope.content);
   if (overviewMeta) setAssetOverviewMetadata(out, overviewMeta);
+  const selectedExamples = getSelectedExamples(envelope.content);
+  if (selectedExamples) setSelectedExamples(out, selectedExamples);
   return out;
 }
 module.exports = {

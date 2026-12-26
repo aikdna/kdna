@@ -53,8 +53,19 @@ function shapeInfo(shape, onlySpecial = false) {
   cache.set(shape, info);
   return info;
 }
-function validateScalars(value, shape, depth = 0, onlySpecial = false) {
+function isFlatPrimitiveContainer(v) {
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) if (v[i] !== null && typeof v[i] === 'object') return false;
+    return true;
+  }
+  const vals = Object.values(v);
+  for (let i = 0; i < vals.length; i++) if (vals[i] !== null && typeof vals[i] === 'object') return false;
+  return true;
+}
+function validateScalars(value, shape, depth = 0, onlySpecial = false, seen = null) {
   if (depth > 64) reject('READ_CORE_INVALID');
+  const cacheable = seen !== null && depth <= 63 && value !== null && typeof value === 'object' && Object.isFrozen(value);
+  if (cacheable && seen.get(shape)?.has(value)) return;
   const info = shapeInfo(shape, onlySpecial);
   if (info.ref) {
     const name = info.ref;
@@ -62,15 +73,19 @@ function validateScalars(value, shape, depth = 0, onlySpecial = false) {
     else if ((name === 'EntryName' || name === 'RuntimeMandatoryEntryName') && !entryName(value)) reject('READ_CORE_INVALID');
     else if (name === 'Timestamp' && !validTimestamp(value)) reject('READ_CORE_INVALID');
     if (onlySpecial && !canReachSpecial(contract.types[name])) return;
-    return validateScalars(value, contract.types[name], depth, onlySpecial);
+    validateScalars(value, contract.types[name], depth, onlySpecial, seen);
+    if (cacheable && isFlatPrimitiveContainer(value)) {
+      let s = seen.get(shape); if (!s) { s = new Set(); seen.set(shape, s); } s.add(value);
+    }
+    return;
   }
   if (!onlySpecial && typeof value === 'string' && !scalarString(value)) reject('READ_CORE_INVALID');
   if (value && typeof value === 'object') {
-    if (info.props) for (let i = 0; i < info.props.length; i++) { const [key, child] = info.props[i]; if (Object.hasOwn(value, key)) validateScalars(value[key], child, depth + 1, onlySpecial); }
-    if (info.items && Array.isArray(value)) for (let i = 0; i < value.length; i++) validateScalars(value[i], info.items, depth + 1, onlySpecial);
+    if (info.props) for (let i = 0; i < info.props.length; i++) { const [key, child] = info.props[i]; if (Object.hasOwn(value, key)) validateScalars(value[key], child, depth + 1, onlySpecial, seen); }
+    if (info.items && Array.isArray(value)) for (let i = 0; i < value.length; i++) validateScalars(value[i], info.items, depth + 1, onlySpecial, seen);
   }
   // Candidate union scalar checks use all matching structural branches, without interpreting arbitrary data fields as identifiers.
-  if (info.all) for (let i = 0; i < info.all.length; i++) validateScalars(value, info.all[i], depth, onlySpecial);
+  if (info.all) for (let i = 0; i < info.all.length; i++) validateScalars(value, info.all[i], depth, onlySpecial, seen);
   if (info.branches) for (let i = 0; i < info.branches.length; i++) {
     const b = info.branches[i];
     if (b.type && (b.type === 'null' ? value !== null : b.type === 'array' ? !Array.isArray(value) : typeof value !== b.type)) continue;
@@ -79,7 +94,10 @@ function validateScalars(value, shape, depth = 0, onlySpecial = false) {
       for (let j = 0; j < b.consts.length; j++) { const [k, cv] = b.consts[j]; if (Object.hasOwn(value, k) && value[k] !== cv) { skip = true; break; } }
       if (skip) continue;
     }
-    validateScalars(value, b.c, depth, onlySpecial);
+    validateScalars(value, b.c, depth, onlySpecial, seen);
+  }
+  if (cacheable && isFlatPrimitiveContainer(value)) {
+    let s = seen.get(shape); if (!s) { s = new Set(); seen.set(shape, s); } s.add(value);
   }
 }
 function validate(name, value, onlySpecial = false) {
@@ -103,7 +121,7 @@ function validate(name, value, onlySpecial = false) {
     const missing=error?.keyword==='required'?'/'+String(error.params.missingProperty).replace(/~/g,'~0').replace(/\//g,'~1'):'';
     reject('READ_CORE_INVALID',{subject:null,field:root+pointer+missing});
   }
-  validateScalars(value, contract.types[name], 0, onlySpecial);
+  validateScalars(value, contract.types[name], 0, onlySpecial, new Map());
   return value;
 }
 module.exports = { validate, validateScalars };

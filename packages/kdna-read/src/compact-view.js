@@ -11,6 +11,7 @@ const {
   getCatalogOrientation,
   getCatalogRoutingHints,
   getAssetOverviewMetadata,
+  getSelectedExamples,
   jcs,
   normalizeDeferredDisplayName,
   uint,
@@ -19,8 +20,16 @@ const {
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
 const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
-const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
+const CORE_REL_DEFAULTS = Object.freeze({
+  conflict: Object.freeze({ direction: 'undirected', operator: 'conflicts_with', effect: 'preserves_disagreement' }),
+  qualify: Object.freeze({ direction: 'directed', operator: 'qualifies', effect: 'limits_interpretation' }),
+  support: Object.freeze({ direction: 'directed', operator: 'supports', effect: 'offers_support' }),
+  complement: Object.freeze({ direction: 'directed', operator: 'complements', effect: 'adds_perspective' }),
+});
+const relKindTerm = rel => (typeof rel?.kind === 'string' ? rel.kind : rel?.kind?.term);
+const participantRoleTerm = p => (typeof p?.role === 'string' ? p.role : p?.role?.term);
 const KIND_TO_ROLE = Object.freeze({
   asset: 'asset_declaration',
   contract: 'result_contract',
@@ -106,13 +115,14 @@ function collectEmbeddedRestrictionKeys(judgments, assetExceptions) {
   return embedded;
 }
 
-function collectReferencedConditionIds(judgments, assetExceptions) {
+function collectReferencedConditionIds(judgments, assetExceptions, localRestrictions = []) {
   const ids = new Set();
   const addRef = ref => {
     const id = typeof ref === 'string' ? ref : ref?.id;
     if (isNonEmptyText(id)) ids.add(id);
   };
   for (const j of judgments) {
+    if (j?.deferred === true) continue;
     for (const e of j.body?.exceptions?.value ?? []) addRef(e?.when);
     for (const q of j.body?.core_expression?.qualification_refs ?? []) {
       if (q?.kind === 'condition') addRef(q.id);
@@ -121,6 +131,9 @@ function collectReferencedConditionIds(judgments, assetExceptions) {
     for (const entry of j.body?.formation_rule?.policy?.entries ?? []) addRef(entry?.when);
   }
   for (const e of assetExceptions ?? []) addRef(e?.when);
+  for (const lr of localRestrictions ?? []) {
+    if (lr?.role === 'exception') addRef(lr?.value?.when);
+  }
   return ids;
 }
 
@@ -129,6 +142,7 @@ function computeLoadedJudgmentIds(judgments, relatedJudgments) {
   const ids = [];
   for (const list of [judgments, relatedJudgments]) {
     for (const item of list ?? []) {
+      if (item?.deferred === true) continue;
       const id = item?.id;
       if (isNonEmptyText(id) && !seen.has(id)) {
         seen.add(id);
@@ -137,6 +151,141 @@ function computeLoadedJudgmentIds(judgments, relatedJudgments) {
     }
   }
   return ids;
+}
+
+function finalizeTruncationFields(obj, omittedSet, hint) {
+  const omitted = [...omittedSet].filter(isNonEmptyText).sort();
+  obj.truncated = omitted.length > 0;
+  obj.omitted_fields = omitted;
+  if (obj.truncated) {
+    obj.full_read_hint = hint;
+  } else {
+    delete obj.full_read_hint;
+  }
+  return obj;
+}
+
+function normalizeOmittedFieldName(field) {
+  if (!isNonEmptyText(field)) return null;
+  if (field === 'declarations.shared_declarations:worldview') return 'worldview';
+  if (field === 'declarations.highest_question') return 'highest_question';
+  if (field === 'judgments[].body.method.components') return 'method_components';
+  if (field.startsWith('related_judgments:non_brake')) return 'support_peers';
+  if (field.startsWith('relationships:non_brake')) return 'relationships';
+  if (field.startsWith('related:') && field.endsWith('.scope')) return 'peer_scope';
+  if (field.startsWith('related:') && field.endsWith('.handle_id')) return 'peer_handles';
+  if (field.endsWith('[].auxiliary')) return field.slice(0, -12);
+  if (field.startsWith('catalog[].')) return 'catalog';
+  if (field.startsWith('conflicts[].')) return 'conflicts';
+  return field;
+}
+
+function markDegradedOmissions(degraded, removedFields, initialBytes, fallbackHint) {
+  const set = new Set(Array.isArray(degraded.omitted_fields) ? degraded.omitted_fields : []);
+  for (const f of removedFields ?? []) {
+    const clean = normalizeOmittedFieldName(f);
+    if (clean) set.add(clean);
+  }
+  degraded.truncated = true;
+  degraded.omitted_fields = [...set].sort();
+  if (!isNonEmptyText(degraded.full_read_hint)) {
+    degraded.full_read_hint = fallbackHint ?? `Increase --budget (requires ${initialBytes} bytes) to retrieve omitted fields without degradation.`;
+  }
+}
+
+function collapseRegisteredTerm(value) {
+  if (!isObject(value)) return value;
+  if (!isNonEmptyText(value.term)) return deepCopy(value);
+  const keys = Object.keys(value);
+  const isPureRegistered = keys.every(k =>
+    k === 'term' ||
+    (k === 'kind' && value[k] === 'registered') ||
+    (k === 'vocabulary' && value[k] === 'core')
+  );
+  return isPureRegistered ? value.term : deepCopy(value);
+}
+
+function compactRelationship(rel) {
+  if (!isObject(rel)) return rel;
+  const out = {};
+  const collapsedKind = collapseRegisteredTerm(rel.kind);
+  const defaults = typeof collapsedKind === 'string' ? CORE_REL_DEFAULTS[collapsedKind] : null;
+  for (const [key, val] of Object.entries(rel)) {
+    if (val === undefined || val === null) continue;
+    if (key === 'kind') {
+      out.kind = collapsedKind;
+    } else if (key === 'participants' && Array.isArray(val)) {
+      out.participants = val.map(p => {
+        if (!isObject(p)) return p;
+        const pOut = {};
+        for (const [pk, pv] of Object.entries(p)) {
+          if (pv === undefined || pv === null) continue;
+          pOut[pk] = pk === 'role' ? collapseRegisteredTerm(pv) : deepCopy(pv);
+        }
+        return pOut;
+      });
+    } else if (key === 'operator' || key === 'effect') {
+      const collapsed = collapseRegisteredTerm(val);
+      if (defaults && typeof collapsed === 'string' && collapsed === defaults[key]) continue;
+      out[key] = collapsed;
+    } else if (key === 'direction') {
+      if (defaults && val === defaults.direction) continue;
+      out.direction = val;
+    } else {
+      out[key] = deepCopy(val);
+    }
+  }
+  return out;
+}
+
+function buildConflictWarning(peer, allRelationships) {
+  const peerId = peer?.id;
+  if (!isNonEmptyText(peerId)) return undefined;
+  const counterparties = [];
+  const seenCp = new Set();
+  let summary = null;
+  for (const rel of allRelationships ?? []) {
+    if (relKindTerm(rel) !== 'conflict') continue;
+    const refs = (rel.participants ?? []).map(p => p?.judgment_ref).filter(isNonEmptyText);
+    if (!refs.includes(peerId)) continue;
+    for (const ref of refs) {
+      if (ref !== peerId && !seenCp.has(ref)) {
+        seenCp.add(ref);
+        counterparties.push(ref);
+      }
+    }
+    if (!summary && isNonEmptyText(rel.statement)) {
+      summary = rel.statement.replace(/\s+/g, ' ').trim();
+    }
+  }
+  if (!counterparties.length) return undefined;
+  if (!summary && isNonEmptyText(peer.focus)) {
+    summary = peer.focus.replace(/\s+/g, ' ').trim();
+  }
+  if (summary && summary.length > 160) {
+    summary = summary.slice(0, 159).trimEnd() + '…';
+  }
+  return summary
+    ? `Conflicts with ${counterparties.join(', ')}: ${summary}`
+    : `Conflicts with ${counterparties.join(', ')}`;
+}
+
+function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
+  const base = slimJudgmentSafetyBoilerplate(judgment, { assetCreatorId, isPeer: true });
+  const srcBody = isObject(base.body) ? base.body : {};
+  const slimBody = {};
+  if (srcBody.core_expression !== undefined) slimBody.core_expression = srcBody.core_expression;
+  if (srcBody.boundaries !== undefined) slimBody.boundaries = srcBody.boundaries;
+  if (srcBody.exceptions !== undefined) slimBody.exceptions = srcBody.exceptions;
+  if (srcBody.misuse !== undefined) slimBody.misuse = srcBody.misuse;
+  if (srcBody.markers?.undecided === true) slimBody.markers = { undecided: true };
+  const out = {
+    id: base.id,
+    focus: base.focus ?? null,
+    ...(isNonEmptyText(base.handle_id) ? { handle_id: base.handle_id } : {}),
+    body: slimBody,
+  };
+  return out;
 }
 
 function measureWithDiagnostic(obj, diagBase) {
@@ -198,6 +347,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (removed.length) {
       tiersApplied.push('tier5_auxiliary');
       omitted.push({ tier: 5, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -227,6 +377,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (removed.length) {
       tiersApplied.push('tier4_examples_and_background_materials');
       omitted.push({ tier: 4, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -250,6 +401,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (removed.length) {
       tiersApplied.push('tier3_reasons_and_method_components');
       omitted.push({ tier: 3, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -259,7 +411,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     const removed = [];
     const brakeIds = new Set();
     for (const rel of degraded.relationships ?? []) {
-      const term = rel?.kind?.term;
+      const term = relKindTerm(rel);
       if (term === 'conflict' || term === 'qualify') {
         for (const participant of rel.participants ?? []) {
           if (isNonEmptyText(participant?.judgment_ref)) brakeIds.add(participant.judgment_ref);
@@ -280,7 +432,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     }
     if (Array.isArray(degraded.relationships)) {
       const before = degraded.relationships.length;
-      const kept = degraded.relationships.filter(rel => ['conflict', 'qualify'].includes(rel?.kind?.term));
+      const kept = degraded.relationships.filter(rel => ['conflict', 'qualify'].includes(relKindTerm(rel)));
       if (kept.length < before) {
         if (kept.length) degraded.relationships = kept;
         else delete degraded.relationships;
@@ -290,6 +442,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (removed.length) {
       tiersApplied.push('tier2_support_and_complement_peers');
       omitted.push({ tier: 2, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -322,6 +475,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (removed.length) {
       tiersApplied.push('tier1_worldview_and_peer_scope');
       omitted.push({ tier: 1, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -355,6 +509,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     ?? null;
 
   const compact = {
+    precedence_notice: REALITY_FIRST_PREAMBLE,
     compact: COMPACT_READ_CONTRACT,
     view_contract: view.view_contract,
     view: view.view,
@@ -371,9 +526,19 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     expanded_target: { kind: target.kind, id: target.id },
   };
 
+  const targetOmitted = new Set();
+  const hasOtherJudgments = rows('judgment').some(n => !(target.kind === 'judgment' && (n.value?.id ?? n.target?.id) === target.id));
+  if (hasOtherJudgments) targetOmitted.add('judgments');
+  if (view.content?.relationships?.length) targetOmitted.add('relationships');
+  const finishTarget = obj => finalizeTruncationFields(
+    obj,
+    targetOmitted,
+    'Omit --expand-target or use --view full to read the complete expanded envelope.',
+  );
+
   if (!match) {
     compact.missing = [{ target: { kind: target.kind, id: target.id }, reason: 'not_in_view' }];
-    return compact;
+    return finishTarget(compact);
   }
 
   const allSourceUses = values('source_use');
@@ -397,12 +562,12 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     ]);
     const sources = allSources.filter(s => sourceIds.has(s.id));
     Object.assign(compact, prune({ examples: [ex], materials, sources, source_uses: sourceUses }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'revision') {
     Object.assign(compact, prune({ revisions: [match.value] }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'material') {
@@ -414,7 +579,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     ]);
     const sources = allSources.filter(s => sourceIds.has(s.id));
     Object.assign(compact, prune({ materials: [mat], sources, source_uses: sourceUses }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'shared_declaration') {
@@ -423,12 +588,12 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     const sourceIds = new Set(sourceUses.map(su => su.source_ref).filter(isNonEmptyText));
     const sources = allSources.filter(s => sourceIds.has(s.id));
     Object.assign(compact, prune({ declarations: { shared_declarations: [sd] }, sources, source_uses: sourceUses }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'source') {
     Object.assign(compact, prune({ sources: [match.value] }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'reason') {
@@ -437,7 +602,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     const sourceIds = new Set(sourceUses.map(su => su.source_ref).filter(isNonEmptyText));
     const sources = allSources.filter(s => sourceIds.has(s.id));
     Object.assign(compact, prune({ reasons: [reason], sources, source_uses: sourceUses }));
-    return compact;
+    return finishTarget(compact);
   }
 
   if (target.kind === 'judgment') {
@@ -485,7 +650,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
       source_uses: sourceUses,
     }));
     if (localRestrictions.length) compact.local_restrictions = localRestrictions;
-    return compact;
+    return finishTarget(compact);
   }
 
   compact.expanded_item = prune({
@@ -494,7 +659,7 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     value: match.value,
     activation: match.activation,
   });
-  return compact;
+  return finishTarget(compact);
 }
 
 function computeMandatoryBrakeHops(selectedIds, judgmentsById, relationships, dependencies) {
@@ -514,13 +679,13 @@ function computeMandatoryBrakeHops(selectedIds, judgmentsById, relationships, de
   };
 
   for (const rel of relationships ?? []) {
-    const kind = rel?.kind?.term;
+    const kind = relKindTerm(rel);
     const participants = Array.isArray(rel?.participants) ? rel.participants : [];
     if (participants.length !== 2) continue;
     const p0 = participants[0]?.judgment_ref;
     const p1 = participants[1]?.judgment_ref;
     addUndir(p0, p1);
-    const byRole = new Map(participants.map((p) => [p?.role?.term, p?.judgment_ref]));
+    const byRole = new Map(participants.map((p) => [participantRoleTerm(p), p?.judgment_ref]));
     if (kind === 'conflict') {
       addDir(p0, p1);
       addDir(p1, p0);
@@ -803,6 +968,7 @@ function compactReadResult(view, options = {}) {
     includeHandles = true,
     includeCatalogHints = true,
     includeCatalogSection = false,
+    includeExamples = false,
     maxInlineBrakeHops,
     target,
     envelope,
@@ -814,6 +980,7 @@ function compactReadResult(view, options = {}) {
   if (typeof includeHandles !== 'boolean') throw new TypeError('includeHandles must be a boolean');
   if (typeof includeCatalogHints !== 'boolean') throw new TypeError('includeCatalogHints must be a boolean');
   if (typeof includeCatalogSection !== 'boolean') throw new TypeError('includeCatalogSection must be a boolean');
+  if (typeof includeExamples !== 'boolean') throw new TypeError('includeExamples must be a boolean');
   if (maxInlineBrakeHops !== undefined && (!Number.isSafeInteger(maxInlineBrakeHops) || maxInlineBrakeHops < 1)) {
     throw new TypeError('maxInlineBrakeHops must be a positive safe integer');
   }
@@ -859,6 +1026,7 @@ function compactReadResult(view, options = {}) {
   const revisions = values('revision');
   const rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
   const targetHandleMap = includeHandles ? resolveTargetHandleMap(content, rawEnv) : null;
+  const judgmentHandleMap = includeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
 
   let relatedJudgments = allRelatedJudgments;
   const foldedTransitiveJudgments = [];
@@ -866,7 +1034,6 @@ function compactReadResult(view, options = {}) {
 
   if (maxInlineBrakeHops !== undefined && isExactSelection && allRelatedJudgments.length > 0) {
     const hopsByJudgment = computeMandatoryBrakeHops(selectedIds, judgmentsById, allRelationships, allDependencies);
-    const handleMap = includeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
     relatedJudgments = [];
     for (const peer of allRelatedJudgments) {
       const hop = hopsByJudgment.get(peer.id) ?? 1;
@@ -874,15 +1041,57 @@ function compactReadResult(view, options = {}) {
         relatedJudgments.push(peer);
       } else {
         foldedSet.add(peer.id);
-        const handleId = includeHandles ? (peer.handle_id ?? handleMap?.get(peer.id)) : undefined;
+        const handleId = includeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
+        const conflictWarning = buildConflictWarning(peer, allRelationships);
         foldedTransitiveJudgments.push({
           id: peer.id,
           focus: peer.focus ?? null,
           hop,
           ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+          ...(isNonEmptyText(conflictWarning) ? { conflict_warning: conflictWarning } : {}),
         });
       }
     }
+  }
+
+  const degradedSupportPeerIds = new Set();
+  if (isExactSelection && relatedJudgments.length > 0) {
+    const brakeOrDepIds = new Set();
+    const supportPeerIds = new Set();
+    for (const rel of allRelationships) {
+      const term = relKindTerm(rel);
+      const refs = (rel?.participants ?? []).map(p => p?.judgment_ref).filter(isNonEmptyText);
+      if (term === 'conflict' || term === 'qualify') {
+        for (const r of refs) brakeOrDepIds.add(r);
+      } else if (term === 'support') {
+        for (const r of refs) supportPeerIds.add(r);
+      }
+    }
+    for (const dep of allDependencies) {
+      if (dep?.required !== false && dep?.producer?.kind === 'judgment_result' && isNonEmptyText(dep.producer.judgment_ref)) {
+        brakeOrDepIds.add(dep.producer.judgment_ref);
+      }
+    }
+    for (const jRow of judgmentsById.values()) {
+      for (const rep of jRow?.body?.lifecycle?.superseded_by ?? []) {
+        const repId = typeof rep === 'string' ? rep : (rep?.judgment_id ?? rep?.id);
+        if (isNonEmptyText(repId)) brakeOrDepIds.add(repId);
+      }
+    }
+    relatedJudgments = relatedJudgments.map(peer => {
+      if (supportPeerIds.has(peer.id) && !brakeOrDepIds.has(peer.id)) {
+        degradedSupportPeerIds.add(peer.id);
+        const handleId = includeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
+        return {
+          id: peer.id,
+          focus: peer.focus ?? null,
+          relation: 'support',
+          deferred: true,
+          ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+        };
+      }
+      return peer;
+    });
   }
 
   const sideOrientation = {
@@ -910,34 +1119,45 @@ function compactReadResult(view, options = {}) {
     };
   }
   if (assetMisuse.length) declarations.misuse = { state: 'provided', value: assetMisuse };
-  declarations.conditions = values('condition');
   declarations.exceptions = isExactSelection
     ? assetExceptions.map(e => slimExceptionEntry(e, { isAssetLevel: true, assetCreatorId }))
     : assetExceptions;
   let sharedDeclarations = values('shared_declaration');
 
+  const inlineRelatedJudgments = relatedJudgments.filter(r => r?.deferred !== true);
   // Deduplicate local_restrictions against restrictions already embedded inside
   // judgments[].body, related_judgments[].body, and declarations.exceptions
   // (including nested replace_limit replacements). Standalone or unembedded
   // non-asset restriction nodes remain preserved with their owner & activation.
-  const embedded = collectEmbeddedRestrictionKeys([...judgments, ...relatedJudgments], assetExceptions);
+  const embedded = collectEmbeddedRestrictionKeys([...judgments, ...inlineRelatedJudgments], assetExceptions);
   const localRestrictions = ['boundary', 'exception', 'misuse'].flatMap(role =>
     rows(role)
       .filter(row =>
         !isAssetRestriction(row) &&
         !foldedSet.has(row.owner_judgment_id) &&
         !foldedSet.has(row.owner?.id) &&
+        !degradedSupportPeerIds.has(row.owner_judgment_id) &&
+        !degradedSupportPeerIds.has(row.owner?.id) &&
         !embedded.has(`${role}:${row.value?.id}`)
       )
       .map(({ owner, value, activation }) => ({ role, owner, value, activation }))
   );
+
+  const allConditions = values('condition');
+  if (isExactSelection) {
+    const neededCondIds = collectReferencedConditionIds([...judgments, ...inlineRelatedJudgments], assetExceptions, localRestrictions);
+    declarations.conditions = allConditions.filter(c => neededCondIds.has(c?.id));
+  } else {
+    declarations.conditions = allConditions;
+  }
 
   let reasons = values('reason');
   let materials = values('material');
   let relationships = allRelationships;
   let sourceUses = values('source_use');
   let sources = values('source');
-  const examples = values('example');
+  let examples = values('example');
+  const inlinedExampleIds = new Set();
 
   if (isExactSelection) {
     // Preserve Tier-0 safety wording while stripping redundant structural boilerplate
@@ -953,19 +1173,59 @@ function compactReadResult(view, options = {}) {
       return slimmed;
     });
     relatedJudgments = relatedJudgments.map(rj =>
-      slimJudgmentSafetyBoilerplate(rj, { assetCreatorId, isPeer: true })
+      rj?.deferred === true ? rj : slimRelatedJudgment(rj, { assetCreatorId })
     );
     sharedDeclarations = sharedDeclarations.map(sd => {
       if (sd?.kind === 'worldview') {
         return toDeferredStub('shared_declaration', { id: sd.id, name: sd.name, kind: sd.kind }, { handleMap: targetHandleMap, includeHandles });
       }
+      let copy = null;
       if (primarySubjectJcs && isObject(sd?.subject) && jcs(sd.subject) === primarySubjectJcs) {
-        const copy = deepCopy(sd);
+        copy = deepCopy(sd);
         delete copy.subject;
-        return copy;
       }
-      return sd;
+      if (isRedundantAppliesTo(sd?.applies_to, { isAssetLevel: true })) {
+        copy = copy ?? deepCopy(sd);
+        delete copy.applies_to;
+      }
+      return copy ?? sd;
     });
+
+    if (includeExamples) {
+      const collected = [];
+      const seenEx = new Set();
+      for (const row of rows('example')) {
+        const ex = row.value;
+        if (!isObject(ex) || !isNonEmptyText(ex.id) || seenEx.has(ex.id)) continue;
+        const ownedBySel = (row.owner?.kind === 'judgment' && selectedSet.has(row.owner.id)) ||
+          (isNonEmptyText(row.owner_judgment_id) && selectedSet.has(row.owner_judgment_id));
+        const adoptedBySel = Array.isArray(ex.adopted_judgments) &&
+          ex.adopted_judgments.some(a => selectedSet.has(a?.judgment_id ?? a?.judgment_ref));
+        if (ownedBySel || adoptedBySel) {
+          seenEx.add(ex.id);
+          collected.push(ex);
+        }
+      }
+      const sideExamples =
+        getSelectedExamples(view) ??
+        getSelectedExamples(view?.content) ??
+        getSelectedExamples(rawEnv?.content) ??
+        [];
+      for (const ex of sideExamples) {
+        if (!isObject(ex) || !isNonEmptyText(ex.id) || seenEx.has(ex.id)) continue;
+        const adoptedBySel = Array.isArray(ex.adopted_judgments) &&
+          ex.adopted_judgments.some(a => selectedSet.has(a?.judgment_id ?? a?.judgment_ref));
+        // Side-channel entries were already pre-filtered to selectedIds (by owner or adopted_judgments)
+        if (adoptedBySel || sideExamples.length > 0) {
+          seenEx.add(ex.id);
+          collected.push(deepCopy(ex));
+        }
+      }
+      examples = collected;
+      for (const ex of examples) inlinedExampleIds.add(ex.id);
+    } else {
+      examples = [];
+    }
 
     const selectedReasonRefIds = new Set(
       judgments.flatMap(j => [
@@ -977,15 +1237,17 @@ function compactReadResult(view, options = {}) {
     );
     reasons = reasons.filter(r => selectedSet.has(r.judgment_ref) || selectedReasonRefIds.has(r.id));
 
-    const keptJudgmentIds = new Set([...selectedSet, ...relatedJudgments.map(r => r.id)]);
-    relationships = relationships.filter(rel => {
-      const participants = (rel?.participants ?? []).map(p => p?.judgment_ref).filter(isNonEmptyText);
-      if (participants.some(id => selectedSet.has(id))) return true;
-      const term = rel?.kind?.term;
-      return (term === 'conflict' || term === 'qualify') && participants.length > 0 && participants.every(id => keptJudgmentIds.has(id));
-    });
+    const keptInlineIds = new Set([...selectedSet, ...relatedJudgments.filter(r => r?.deferred !== true).map(r => r.id)]);
+    relationships = relationships
+      .filter(rel => {
+        const participants = (rel?.participants ?? []).map(p => p?.judgment_ref).filter(isNonEmptyText);
+        if (participants.some(id => selectedSet.has(id))) return true;
+        const term = relKindTerm(rel);
+        return (term === 'conflict' || term === 'qualify') && participants.length > 0 && participants.every(id => keptInlineIds.has(id));
+      })
+      .map(compactRelationship);
 
-    const qualMatIds = collectQualifierMaterialIds([...judgments, ...relatedJudgments]);
+    const qualMatIds = collectQualifierMaterialIds([...judgments, ...relatedJudgments.filter(r => r?.deferred !== true)]);
     const neededMatIds = new Set(
       judgments.flatMap(j => [
         ...(j.body?.material_refs ?? []),
@@ -1079,6 +1341,9 @@ function compactReadResult(view, options = {}) {
       })
     : fullHistory;
 
+  const omittedAssetPurpose = isExactSelection && isNonEmptyText(oriented.purpose ?? overview?.purpose ?? sideOrientation.purpose);
+  const omittedAssetScope = isExactSelection && isNonEmptyText(oriented.scope ?? overview?.scope ?? sideOrientation.scope);
+
   const asset = prune({
     ...fingerprint.asset,
     asset_uid: oriented.asset_uid ?? overview?.asset_uid ?? sideOrientation.asset_uid,
@@ -1099,6 +1364,7 @@ function compactReadResult(view, options = {}) {
   });
 
   const compact = {
+    precedence_notice: REALITY_FIRST_PREAMBLE,
     compact: COMPACT_READ_CONTRACT,
     view_contract: view.view_contract,
     view: view.view,
@@ -1110,6 +1376,7 @@ function compactReadResult(view, options = {}) {
     ...(fingerprint.attested ? { attested: fingerprint.attested } : {}),
   };
 
+  const isCatalogMode = !judgments.length && Array.isArray(content.catalog);
   if (judgments.length) {
     compact.judgments = judgments;
   } else if (Array.isArray(content.catalog)) {
@@ -1145,13 +1412,28 @@ function compactReadResult(view, options = {}) {
   if (sourceUses.length) compact.source_uses = sourceUses;
   const dependencies = values('dependency');
   if (dependencies.length) compact.dependencies = dependencies;
+
+  let revisionsOmitted = 0;
+  let peerExamplesOmitted = 0;
   if (content.deferred_summary) {
-    let revisionsOmitted = 0;
     const items = [];
     for (const item of content.deferred_summary.items ?? []) {
       if (isExactSelection && item?.kind === 'revision') {
         revisionsOmitted++;
         continue;
+      }
+      if (isExactSelection && item?.kind === 'example') {
+        if (inlinedExampleIds.has(item.id)) continue;
+        const hasOwner = isNonEmptyText(item.owner_judgment_id);
+        const hasAdopted = Array.isArray(item.adopted_judgment_ids) && item.adopted_judgment_ids.length > 0;
+        if (hasOwner || hasAdopted) {
+          const matchesSelected = (hasOwner && selectedSet.has(item.owner_judgment_id)) ||
+            (hasAdopted && item.adopted_judgment_ids.some(id => selectedSet.has(id)));
+          if (!matchesSelected) {
+            peerExamplesOmitted++;
+            continue;
+          }
+        }
       }
       const normalizedName = normalizeDeferredDisplayName(item.kind, item.id, item.display_name);
       const clean = { ...item };
@@ -1164,10 +1446,60 @@ function compactReadResult(view, options = {}) {
       ...content.deferred_summary,
       items,
       ...(revisionsOmitted > 0 ? { revisions_omitted: revisionsOmitted } : {}),
+      ...(peerExamplesOmitted > 0 ? { peer_examples_omitted: peerExamplesOmitted } : {}),
     };
   }
   if (overview?.deferred_counts) compact.deferred_counts = overview.deferred_counts;
   if (content.missing?.length) compact.missing = content.missing;
+
+  // C1 explicit truncation metadata (emitted BEFORE applyBudget measures bytes)
+  const omittedFields = new Set();
+  let fullReadHint = '';
+  if (isCatalogMode) {
+    if ((compact.catalog?.length ?? 0) > 0) omittedFields.add('judgments');
+    if ((overview?.deferred_counts?.examples ?? content.deferred_summary?.counts_by_kind?.example ?? 0) > 0) {
+      omittedFields.add('examples');
+    }
+    if ((overview?.deferred_counts?.revisions ?? content.deferred_summary?.counts_by_kind?.revision ?? 0) > 0) {
+      omittedFields.add('revisions');
+    }
+    fullReadHint = 'Use --mode exact_selection --judgment-id <id> (add --include-examples for examples) or --mode whole_asset for full judgment bodies.';
+  } else if (isExactSelection) {
+    if (foldedTransitiveJudgments.length > 0) omittedFields.add('folded_transitive_judgments');
+    if (degradedSupportPeerIds.size > 0) omittedFields.add('support_peers');
+    if (sharedDeclarations.some(sd => sd?.deferred === true)) omittedFields.add('worldview');
+    if (materials.some(m => m?.deferred === true)) omittedFields.add('materials');
+    if (sources.some(s => s?.deferred === true)) omittedFields.add('sources');
+    const deferredExampleCount = content.deferred_summary?.counts_by_kind?.example ?? 0;
+    if (deferredExampleCount > inlinedExampleIds.size || peerExamplesOmitted > 0) {
+      omittedFields.add('examples');
+    }
+    if (revisionsOmitted > 0 || (content.deferred_summary?.counts_by_kind?.revision ?? 0) > 0) {
+      omittedFields.add('revisions');
+    }
+    if (omittedAssetPurpose) omittedFields.add('asset.purpose');
+    if (omittedAssetScope) omittedFields.add('asset.scope');
+
+    const hasOmittedExamples = omittedFields.has('examples');
+    const hasDeferredPeers = omittedFields.has('folded_transitive_judgments') || omittedFields.has('support_peers');
+    if (hasOmittedExamples && omittedFields.size > 1) {
+      fullReadHint = 'Pass --include-examples to inline selected examples, or expand deferred targets via --expand-target <kind>:<id>.';
+    } else if (hasOmittedExamples) {
+      fullReadHint = 'Pass --include-examples to inline selected examples, or expand via --expand-target example:<id>.';
+    } else if (hasDeferredPeers) {
+      fullReadHint = 'Expand deferred or folded judgments via --expand-target judgment:<id> (or select them directly with --mode exact_selection --judgment-id <id>).';
+    } else {
+      fullReadHint = 'Expand deferred targets via --expand-target <kind>:<id> or use --view full for the complete uncompacted read.';
+    }
+  } else {
+    const countsByKind = content.deferred_summary?.counts_by_kind ?? {};
+    const plural = { judgment: 'judgments', example: 'examples', revision: 'revisions', material: 'materials', source: 'sources' };
+    for (const [k, cnt] of Object.entries(countsByKind)) {
+      if (cnt > 0) omittedFields.add(plural[k] ?? `deferred:${k}`);
+    }
+    fullReadHint = 'Expand deferred targets via --expand-target <kind>:<id>, or use --mode exact_selection --judgment-id <id> to load judgment bodies.';
+  }
+  finalizeTruncationFields(compact, omittedFields, fullReadHint);
 
   return applyBudget(compact, maxBytes, budgetStrategy, null);
 }
@@ -1230,6 +1562,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (removed.length) {
       tiersApplied.push('tier5_auxiliary_header_prose');
       omitted.push({ tier: 5, fields: [...removed] });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
     const droppedLists = [];
@@ -1241,6 +1574,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
           tiersApplied.push('tier5_auxiliary_headers');
           omitted.push({ tier: 5, fields: droppedLists });
         }
+        markDegradedOmissions(degraded, [key], initialBytes);
         if (checkFits()) return degraded;
       }
     }
@@ -1267,6 +1601,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (removed.length) {
       tiersApplied.push('tier4_asset_orientation_prose');
       omitted.push({ tier: 4, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -1279,6 +1614,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (removed.length) {
       tiersApplied.push('tier3_worldview_and_question');
       omitted.push({ tier: 3, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -1307,6 +1643,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (removed.length) {
       tiersApplied.push('tier2_sections_and_conflict_prose');
       omitted.push({ tier: 2, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -1322,6 +1659,7 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
     if (removed.length) {
       tiersApplied.push('tier1_catalog_focus');
       omitted.push({ tier: 1, fields: removed });
+      markDegradedOmissions(degraded, removed, initialBytes);
       if (checkFits()) return degraded;
     }
   }
@@ -1521,6 +1859,7 @@ function projectAssetOverview(input, options = {}) {
   const snapshotId = fingerprint?.snapshot_id ?? rawEnv?.snapshot_id ?? snapshotView?.snapshot_id;
 
   const overviewObj = {
+    precedence_notice: REALITY_FIRST_PREAMBLE,
     overview: OVERVIEW_READ_CONTRACT,
     status,
     ...(isNonEmptyText(requestId) ? { request_id: requestId } : {}),
@@ -1551,6 +1890,16 @@ function projectAssetOverview(input, options = {}) {
     },
     ...(catalogOverview?.deferred_counts ? { deferred_counts: deepCopy(catalogOverview.deferred_counts) } : {}),
   };
+
+  const overviewOmitted = new Set();
+  if (catalog.length > 0) overviewOmitted.add('judgments');
+  if (examples.length > 0 || (catalogOverview?.deferred_counts?.examples ?? 0) > 0) overviewOmitted.add('examples');
+  if (revisions.length > 0 || (catalogOverview?.deferred_counts?.revisions ?? 0) > 0) overviewOmitted.add('revisions');
+  finalizeTruncationFields(
+    overviewObj,
+    overviewOmitted,
+    'Use --mode exact_selection --judgment-id <id> or --mode whole_asset to read full judgment statements.',
+  );
 
   return applyOverviewBudget(overviewObj, maxBytes, budgetStrategy);
 }
