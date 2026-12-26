@@ -238,12 +238,19 @@ function buildCatalogOverview({asset,asset_index,declarations,shared_declaration
  }
  return out;
 }
-const catalogOrientations=new WeakMap();
+const CATALOG_ORIENTATIONS_KEY=Symbol.for('kdna.read.catalogOrientations/1');
+const CATALOG_ROUTING_HINTS_KEY=Symbol.for('kdna.read.catalogRoutingHints/1');
+const ASSET_OVERVIEW_METADATA_KEY=Symbol.for('kdna.read.assetOverviewMetadata/1');
+const SELECTED_EXAMPLES_CHANNEL_KEY=Symbol.for('kdna.read.selectedExamplesChannel/1');
+function sharedWeakMap(key){
+ return (globalThis[key]??=new WeakMap());
+}
+sharedWeakMap(CATALOG_ORIENTATIONS_KEY);
 function setCatalogOrientation(target,orientation){
- if(target&&typeof target==='object'&&orientation&&typeof orientation==='object')catalogOrientations.set(target,orientation);
+ if(target&&typeof target==='object'&&orientation&&typeof orientation==='object')sharedWeakMap(CATALOG_ORIENTATIONS_KEY).set(target,orientation);
 }
 function getCatalogOrientation(target){
- return target&&typeof target==='object'?catalogOrientations.get(target)??null:null;
+ return target&&typeof target==='object'?sharedWeakMap(CATALOG_ORIENTATIONS_KEY).get(target)??null:null;
 }
 const CATALOG_WHEN_MAX_UNITS=12;
 const CATALOG_WHEN_PUNCT_CHARS=new Set([...'；。！？;,.—–、，:!?']);
@@ -567,12 +574,12 @@ function extractCatalogRoutingHints({ir,assetDecl,relationships,sections,catalog
  }
  return hints;
 }
-const catalogRoutingHints=new WeakMap();
+sharedWeakMap(CATALOG_ROUTING_HINTS_KEY);
 function setCatalogRoutingHints(target,hints){
- if(target&&typeof target==='object'&&hints&&typeof hints==='object')catalogRoutingHints.set(target,hints);
+ if(target&&typeof target==='object'&&hints&&typeof hints==='object')sharedWeakMap(CATALOG_ROUTING_HINTS_KEY).set(target,hints);
 }
 function getCatalogRoutingHints(target){
- return target&&typeof target==='object'?catalogRoutingHints.get(target)??null:null;
+ return target&&typeof target==='object'?sharedWeakMap(CATALOG_ROUTING_HINTS_KEY).get(target)??null:null;
 }
 function extractOverviewStrings(value){
  if(Array.isArray(value))return value.filter(nonEmptyText);
@@ -777,19 +784,19 @@ function extractAssetOverviewMetadata({assetDecl,ir,asset_index,declarations,sha
  if(exampleHeaders.length)meta.examples=exampleHeaders;
  return meta;
 }
-const assetOverviewMetadata=new WeakMap();
+sharedWeakMap(ASSET_OVERVIEW_METADATA_KEY);
 function setAssetOverviewMetadata(target,meta){
- if(target&&typeof target==='object'&&meta&&typeof meta==='object')assetOverviewMetadata.set(target,meta);
+ if(target&&typeof target==='object'&&meta&&typeof meta==='object')sharedWeakMap(ASSET_OVERVIEW_METADATA_KEY).set(target,meta);
 }
 function getAssetOverviewMetadata(target){
- return target&&typeof target==='object'?assetOverviewMetadata.get(target)??null:null;
+ return target&&typeof target==='object'?sharedWeakMap(ASSET_OVERVIEW_METADATA_KEY).get(target)??null:null;
 }
-const selectedExamplesChannel=new WeakMap();
+sharedWeakMap(SELECTED_EXAMPLES_CHANNEL_KEY);
 function setSelectedExamples(target,examples){
- if(target&&typeof target==='object'&&Array.isArray(examples))selectedExamplesChannel.set(target,examples);
+ if(target&&typeof target==='object'&&Array.isArray(examples))sharedWeakMap(SELECTED_EXAMPLES_CHANNEL_KEY).set(target,examples);
 }
 function getSelectedExamples(target){
- return target&&typeof target==='object'?selectedExamplesChannel.get(target)??null:null;
+ return target&&typeof target==='object'?sharedWeakMap(SELECTED_EXAMPLES_CHANNEL_KEY).get(target)??null:null;
 }
 function extractSelectedExamplesFromIR(ir,selectedIds){
  if(!Array.isArray(ir?.nodes)||!selectedIds||!selectedIds.size)return [];
