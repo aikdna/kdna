@@ -1282,6 +1282,17 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
     j1.scope = { statement: 'Short trigger cue.' };
     j1.boundaries = { state: 'none', value: null };
     j2.scope = { statement: 'When reviewing conflicting goals under strict latency limits and tight budgets.' };
+    const j3 = structuredClone(j2);
+    j3.id = 'qLongEn';
+    j3.parent_ref = null;
+    j3.focus = 'How should teams handle long English scope statements in catalog routing?';
+    j3.scope = { statement: 'When reviewing conflicting goals under strict latency limits, cross-region failover budgets, and security constraints during release readiness.' };
+    j3.result_contract = { ...structuredClone(j2.result_contract), id: 'out-qLongEn' };
+    j3.result = { ...structuredClone(j2.result), contract_ref: 'out-qLongEn' };
+    j3.method = { ...structuredClone(j2.method), components: j2.method.components.map((c, idx) => ({ ...c, id: `qLongEn-c${idx}` })) };
+    j3.ports = []; j3.inputs = []; j3.content_uses = []; j3.reason_refs = [];
+    a.payload.judgments.push(j3);
+    a.payload.reading_order.push('qLongEn');
     a.payload.relationships.push(
       { id: 'rel-c-01', kind: { term: 'conflict' }, direction: 'undirected', participants: [{ judgment_ref: j0.id, role: { term: 'side_a' } }, { judgment_ref: j1.id, role: { term: 'side_b' } }], operator: { term: 'conflicts_with' }, effect: { term: 'preserves_disagreement' }, statement: 'Direct tension.' },
       { id: 'rel-q-12', kind: { term: 'qualify' }, direction: 'directed', participants: [{ judgment_ref: j2.id, role: { term: 'qualifier' } }, { judgment_ref: j1.id, role: { term: 'qualified' } }], operator: { term: 'qualifies' }, effect: { term: 'limits_interpretation' }, statement: 'j2 qualifies j1.' },
@@ -1320,7 +1331,7 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
   assert.ok(getCatalogRoutingHints(body), 'routing hints travel via WeakMap side-channel');
 
   const compact = compactReadResult(body);
-  const [e0, e1, e2] = compact.catalog;
+  const [e0, e1, e2, e3] = compact.catalog;
   assert.equal(e0.has_conflict, true);
   assert.equal(e0.has_boundary, true, 'partial boundary assets emit per-entry has_boundary');
   assert.equal(e0.has_exception, true);
@@ -1333,7 +1344,9 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
   assert.equal(e1.has_conflict, true);
   assert.equal(e1.has_qualify, true);
   assert.equal(e1.has_boundary, undefined);
-  assert.ok(e2.when && e2.when.endsWith('…'));
+  assert.equal(e2.when, 'When reviewing conflicting goals under strict latency limits and tight budgets.', '11-word English scope stays intact within 12 weighted units');
+  assert.ok(e3.when && e3.when.endsWith('…'), `>12-word English scope truncates cleanly: ${e3.when}`);
+  assert.ok(e3.when.split(/\s+/).length >= 8, `truncated English cue must preserve meaningful phrase, not 1-3 word stub: ${e3.when}`);
   assert.equal(compact.catalog_routing_summary?.all_have_boundary, undefined);
   assert.equal(compact.catalog_routing_summary?.counts.conflict, 2);
   assert.equal(compact.catalog_routing_summary?.counts.qualify, 1);
@@ -1356,9 +1369,14 @@ test('extractCatalogWhenCue preserves Chinese word boundaries and strips danglin
   const { extractCatalogWhenCue } = require('../src/util.js');
   const elite = extractCatalogWhenCue('回应“只有顶尖专家或学者才配拥有判断文件”的精英化误区。');
   assert.ok(elite && elite.endsWith('…'));
-  assert.ok(!elite.includes('专家或学'), `must not chop 学者 mid-word: ${elite}`);
+  assert.ok(!/专家或学[”’」』》）)]*…$/.test(elite), `must not chop 学者 mid-word: ${elite}`);
   assert.ok(!elite.endsWith('或”…') && !elite.endsWith('或…'), `must strip dangling 或: ${elite}`);
   assert.equal([...elite].filter(c => c === '“').length, [...elite].filter(c => c === '”').length, `quotes balanced: ${elite}`);
+
+  const danglingOr = extractCatalogWhenCue('回应“只有顶尖专家、权威或学者才配拥有判断文件”的精英化误区。');
+  assert.ok(danglingOr && danglingOr.endsWith('…'));
+  assert.ok(!danglingOr.endsWith('或”…') && !danglingOr.endsWith('或…'), `must strip dangling 或 at boundary: ${danglingOr}`);
+  assert.equal([...danglingOr].filter(c => c === '“').length, [...danglingOr].filter(c => c === '”').length, `quotes balanced: ${danglingOr}`);
 
   const clutter = extractCatalogWhenCue('高压交谈现场需要收束杂乱思绪、事前准备时使用。');
   assert.ok(clutter && clutter.endsWith('…'));
@@ -1366,7 +1384,7 @@ test('extractCatalogWhenCue preserves Chinese word boundaries and strips danglin
 
   const aiEra = extractCatalogWhenCue('追问 AI 时代为何仍需亲身修炼沟通。');
   assert.ok(aiEra && aiEra.endsWith('…'));
-  assert.ok(!aiEra.includes('仍需亲'), `must not chop 亲身 mid-word: ${aiEra}`);
+  assert.ok(!/仍需亲…$/.test(aiEra), `must not chop 亲身 mid-word: ${aiEra}`);
 
   const landing = extractCatalogWhenCue('事后复盘一次重要谈话是否真正落地。');
   assert.ok(landing && landing.endsWith('…'));
@@ -1384,6 +1402,96 @@ test('extractCatalogWhenCue preserves Chinese word boundaries and strips danglin
 
   const ver = extractCatalogWhenCue('系统阐明容器 0.6.0 与未来演进边界。');
   assert.ok(ver && !/0\.6…$/.test(ver), `must not truncate version token to 0.6…: ${ver}`);
+});
+
+test('extractCatalogWhenCue uses quality-contract word weighting for English and mixed CJK/English without stubbing or dangling function words', () => {
+  const { extractCatalogWhenCue } = require('../src/util.js');
+
+  // 1. 7-12 word English scope statements from Whitepaper 2.2.2 stay completely intact (zero 1-3 word stubs)
+  const intactCases = [
+    'Understanding AIKDNA’s core definition, bottleneck, and open-file origin',
+    'When execution is cheap and personal judgment is the scarce source',
+    'Distinguishing hand-typed formats from Agent-authored, human-reviewed files',
+    'Weighing vendor lock-in against portable cross-model ownership',
+    'Mapping the four layers across MCP, AGENTS.md, skills, and .kdna',
+    'Merging or paring down prior judgment assets for a new purpose',
+  ];
+  for (const statement of intactCases) {
+    assert.equal(extractCatalogWhenCue(statement), statement, `<=12 weighted-unit English scope must stay intact: ${statement}`);
+  }
+
+  // 2. Long English statements truncate cleanly on clause or word boundaries (never 1-3 word stubs, never mid-hyphen)
+  const atomspeakLanding = extractCatalogWhenCue(
+    "Reflecting on whether an important conversation actually landed, untangling the hurt behind 'I meant well, why did they pull away?', or grounding your purpose before a consequential talk.",
+  );
+  assert.equal(atomspeakLanding, 'Reflecting on whether an important conversation actually landed…');
+
+  const atomspeakRefusal = extractCatalogWhenCue(
+    'Preparing a refusal, request, clarification, or boundary message, whether checking your own draft or reviewing one off-stage, when tempted to polish or soften words that are already candid, clear, and respectful.',
+  );
+  assert.equal(atomspeakRefusal, 'Preparing a refusal, request, clarification, or boundary message…');
+
+  const atomspeakAiEra = extractCatalogWhenCue(
+    'Asking why firsthand communication practice still matters in the AI era, pairing with AI off-stage for preparation or debriefing, or resisting the urge to let AI ghostwrite live clashes.',
+  );
+  assert.equal(atomspeakAiEra, 'Asking why firsthand communication practice still matters in the AI era…');
+
+  // 3. Dangling English function words (of, to, for, with, and, or, the, in, without, against, is, etc.) are trimmed cleanly
+  const danglingCases = [
+    ['Evaluating architecture trade-offs across distributed payment pipelines under strict compliance rules of global financial regulators today', /\bof…$/i],
+    ['Preparing structured engineering migration checklists before rolling out schema changes to multi-tenant production databases nationwide', /\bto…$/i],
+    ['Designing portable authorization boundaries when building offline-capable developer tooling for autonomous software agents everywhere', /\bfor…$/i],
+    ['Balancing delivery velocity and long-term maintenance cost during quarterly planning with cross-functional product teams globally', /\bwith…$/i],
+    ['Comparing deterministic build verification against heuristic output grading across releases and external contributor submissions today', /\band…$/i],
+    ['Auditing client-side encryption envelopes during key rotation when migrating archives without breaking legacy consumer decryption', /\bwithout…$/i],
+    ['Reviewing incident postmortems when recurring deployment failures keep resurfacing in the primary regional edge cluster', /\b(in|the)…$/i],
+  ];
+  for (const [statement, forbiddenTail] of danglingCases) {
+    const cue = extractCatalogWhenCue(statement);
+    assert.ok(cue && cue.endsWith('…'), `long English scope must truncate: ${cue}`);
+    assert.ok(!forbiddenTail.test(cue), `must trim dangling English function word: ${cue}`);
+    assert.ok(cue.split(/\s+/).length >= 7, `must keep meaningful English phrase: ${cue}`);
+  }
+
+  // 4. Short English string with trailing function word respects minimum weight floor (never wiped out)
+  const shortFloor = extractCatalogWhenCue('Checking a rule of the', 4);
+  assert.ok(shortFloor && shortFloor.length > 0);
+  assert.ok(!/\bof\b|\bthe\b/i.test(shortFloor) || shortFloor.split(/\s+/).length >= 2);
+
+  // 5. Quotes, parens, apostrophes, hyphenated compounds, and symbols stay clean and balanced
+  const quoted = extractCatalogWhenCue(
+    'Addressing the claim "only top domain experts or senior engineers deserve portable judgment files" across modern engineering teams.',
+  );
+  assert.ok(quoted && quoted.endsWith('…'));
+  assert.equal([...quoted].filter(c => c === '"').length % 2, 0, `straight double quotes balanced: ${quoted}`);
+
+  const singleQuoted = extractCatalogWhenCue(
+    "Untangling the hurt behind 'I meant well why did they pull away during our tense conversation' across difficult talks.",
+  );
+  assert.ok(singleQuoted && singleQuoted.endsWith('…'));
+  assert.equal([...singleQuoted].filter(c => c === "'").length % 2, 0, `straight single quotes balanced: ${singleQuoted}`);
+
+  const possessive = extractCatalogWhenCue(
+    "When looking for honest practical ways to lift a counterpart's emotional openness during a tense family or workplace conversation.",
+  );
+  assert.ok(possessive && possessive.includes("counterpart's") && !possessive.endsWith("'…"), `apostrophe must not trigger bogus closing quote: ${possessive}`);
+
+  const paren = extractCatalogWhenCue(
+    'Auditing production telemetry pipelines (including cold-start latency budgets, tail retries, and circuit breakers) across multi-region clusters.',
+  );
+  assert.ok(paren && paren.endsWith('…'));
+  assert.equal([...paren].filter(c => c === '(').length, [...paren].filter(c => c === ')').length, `parens balanced: ${paren}`);
+
+  const symbolKept = extractCatalogWhenCue(
+    'Optimizing C++ memory allocators and achieving 100% deterministic reproducible builds across large distributed CI runners worldwide.',
+  );
+  assert.ok(symbolKept && symbolKept.includes('100%') && symbolKept.includes('C++'), `meaningful symbols kept intact: ${symbolKept}`);
+
+  // 6. Mixed CJK + English preserves ASCII compounds and CJK word boundaries
+  const mixed = extractCatalogWhenCue('在 CI/CD 流水线中验证 Container 0.6.0 与 open-file 协议边界及回归风险。');
+  assert.ok(mixed && mixed.endsWith('…'));
+  assert.ok(mixed.includes('0.6.0'), `mixed CJK+EN keeps version token intact: ${mixed}`);
+  assert.ok(!mixed.endsWith('与…') && !mixed.endsWith('的…'), `mixed CJK+EN trims dangling tail: ${mixed}`);
 });
 
 test('compact exact_selection defers non-qualifier materials, long sources, worldview, and revisions while preserving Tier-0 brakes and distinct attribution', async () => {

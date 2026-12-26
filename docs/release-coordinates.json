@@ -3,7 +3,7 @@
   "channel": "stable",
   "npm_tag": "latest",
   "registry": "https://registry.npmjs.org/",
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "note": "Single source for the public coordinate statements in README.md, the website/llms.txt snippet and the publication checks. Values are observed publication facts, not intentions. A row may declare `candidate_version`: a version the source produces that the registry has not published.",
   "packages": [
     {
@@ -114,34 +114,31 @@
     {
       "unit": "reader",
       "name": "KDNA Reader",
-      "version": "0.3.11",
-      "build": 38,
-      "release_tag": "v0.3.11-build38",
+      "version": "0.3.12",
+      "build": 39,
+      "release_tag": "v0.3.12-build39",
       "repository": "aikdna/kdna-reader-releases",
       "homebrew_cask": "aikdna/tap/kdna-reader",
-      "dmg_filename": "KDNA-Reader-0.3.11-build38-arm64.dmg",
-      "dmg_bytes": 6984302,
-      "dmg_sha256": "9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9",
-      "zip_filename": "KDNA-Reader-0.3.11-build38-arm64.zip",
-      "zip_bytes": 6894761,
-      "zip_sha256": "b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def",
+      "dmg_filename": "KDNA-Reader-0.3.12-build39-arm64.dmg",
+      "dmg_bytes": 7584660,
+      "dmg_sha256": "eac739d9eb9c56f6edf97ae986a5b4cd585edc64d7c5366cec5035d94e22d53a",
+      "zip_filename": "KDNA-Reader-0.3.12-build39-arm64.zip",
+      "zip_bytes": 6901103,
+      "zip_sha256": "1833c6e65a240ff88261aab07d2cdd4ad494bb9cc1429f8366e70d400467faa4",
       "status": "published"
     },
     {
       "unit": "work",
       "name": "KDNA Work",
-      "version": "0.2.1",
-      "release_tag": "v0.2.1",
+      "version": "0.2.2",
+      "release_tag": "v0.2.2",
       "repository": "aikdna/kdna-work",
       "license": "Apache-2.0",
       "channel_label": "Public preview",
       "homebrew_cask": "aikdna/tap/kdna-work",
-      "dmg_filename": "kdna-work_0.2.1_aarch64.dmg",
-      "dmg_bytes": 158235731,
-      "dmg_sha256": "35f1b435f6f63d3eb37dba0a619a291dc7e6208f206bbdf521b64b3f49e3af0d",
-      "updater_filename": "kdna-work-macos-aarch64.app.tar.gz",
-      "updater_bytes": 151115101,
-      "updater_sha256": "d126155240b8e363a478453f3f69c4f6a29e66216e5f9231a17a004b5633715a",
+      "dmg_filename": "kdna-work-macos-arm64.dmg",
+      "dmg_bytes": 159068719,
+      "dmg_sha256": "e48d9e0945a3dab38bbe0d5ae6f1c2793f12a0d1c60f7cfde3e3f83023345d35",
       "status": "published"
     }
   ],
@@ -149,29 +146,29 @@
     {
       "unit": "whitepaper",
       "name": "AIKDNA Whitepaper",
-      "version": "2.2.1",
+      "version": "2.2.2",
       "container": "0.6.0",
       "license": "CC-BY-4.0",
       "judgments": 44,
       "conflict_brakes": 7,
       "repository": "aikdna/kdna-assets",
-      "release_tag": "kdna-whitepaper-2.2.1",
+      "release_tag": "kdna-whitepaper-2.2.2",
       "zenodo_concept_doi": "10.5281/zenodo.24942588",
       "status": "published",
       "editions": {
         "en": {
-          "filename": "kdna-whitepaper-2.2.1.en.kdna",
-          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna",
-          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.en.kdna",
-          "bytes": 5440175,
-          "sha256": "9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3"
+          "filename": "kdna-whitepaper-2.2.2.en.kdna",
+          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.en.kdna",
+          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.2/kdna-whitepaper-2.2.2.en.kdna",
+          "bytes": 5600956,
+          "sha256": "1f9caa0702b67da0ba107886b41e8086cb26b95edfe443b003684e621d2f0dc4"
         },
         "zh-CN": {
-          "filename": "kdna-whitepaper-2.2.1.zh-CN.kdna",
-          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna",
-          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna",
-          "bytes": 5328835,
-          "sha256": "3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a"
+          "filename": "kdna-whitepaper-2.2.2.zh-CN.kdna",
+          "cdn_url": "https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna",
+          "github_url": "https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna",
+          "bytes": 5385169,
+          "sha256": "983dc6dde119cd71c23f4155b574f2ae766147090c4c2729de58ecdb18ce12f4"
         }
       }
     }

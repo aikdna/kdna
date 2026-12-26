@@ -10,10 +10,10 @@ function freeze(x){if(x&&typeof x==='object'&&!Object.isFrozen(x)){for(const v o
 // (++count > 100000). That is the same cost-measure defect as Core's MAX_VALUES: the Read
 // body of a large but lawful asset was refused because of how many values it has, not
 // because of its size. The bound is now the canonical-JSON byte size of the value being
-// copied, with the same 8 MiB ceiling the container already declares for one entry. Depth,
-// string-byte, symbol, data-only-property and canonical-array-shape checks are unchanged,
-// and the array-item cap stays at 10,000.
-const MAX_BYTES = 8 * 1024 * 1024;
+// copied, aligned with Container 0.6.0's 24 MiB logical total ceiling (16 MiB per single
+// entry). Depth, string-byte, symbol, data-only-property and canonical-array-shape checks
+// are unchanged, and the array-item cap stays at 10,000.
+const MAX_BYTES = 24 * 1024 * 1024;
 function clone(input){
  const seen=new Set();let bytes=0;
  const charge=cost=>{bytes+=cost;if(bytes>MAX_BYTES)throw Error('INVALID_JSON');};
@@ -201,13 +201,25 @@ function getCatalogOrientation(target){
  return target&&typeof target==='object'?catalogOrientations.get(target)??null:null;
 }
 const CATALOG_WHEN_MAX_UNITS=12;
-const CATALOG_WHEN_PUNCT_CHARS=new Set([...'；。！？;,.—–、，:']);
-const CATALOG_WHEN_OPEN_QUOTES=new Set([...'“‘「『《（(']);
-const CATALOG_WHEN_DANGLING_CHARS=new Set([...'的或与及并是在向对为']);
+const CATALOG_WHEN_PUNCT_CHARS=new Set([...'；。！？;,.—–、，:!?']);
+const CATALOG_WHEN_OPEN_BRACKETS=new Set([...'“‘「『《（([']);
+const CATALOG_WHEN_DANGLING_ZH_CHARS=new Set([...'的或与及并是在向对为']);
+const CATALOG_WHEN_DANGLING_EN_WORDS=new Set([
+ 'of','to','for','with','and','or','in','on','at','by','from','as',
+ 'a','an','the','into','onto','about','without','under','over',
+ 'between','through','across','that','which','when','while','if',
+ 'is','are','was','were','be','not','nor','but','so','than',
+ 'per','via','after','before','during','within','against',
+ 'whether','whose','who','whom','where','how','why','what',
+ 'your','their','our','its','my','his','her','this','these','those','such',
+ 'both','either','neither','can','could','will','would','shall','should',
+ 'may','might','must','do','does','did','has','have','had','been','being',
+]);
+const CATALOG_WHEN_CJK_RE=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const isWhitespaceChar=ch=>ch<=' '||/\s/u.test(ch);
-const isCatalogPunctOrWs=ch=>CATALOG_WHEN_PUNCT_CHARS.has(ch)||isWhitespaceChar(ch);
-const isAsciiDigit=ch=>ch>='0'&&ch<='9';
+const isCatalogPunctOrWs=ch=>CATALOG_WHEN_PUNCT_CHARS.has(ch)||isWhitespaceChar(ch)||ch==='-';
 const isAsciiAlnum=ch=>(ch>='0'&&ch<='9')||(ch>='A'&&ch<='Z')||(ch>='a'&&ch<='z');
+const hasCjkChars=text=>CATALOG_WHEN_CJK_RE.test(text);
 function trimTrailingPredicate(text,predicate){
  let end=text.length;
  while(end>0&&predicate(text[end-1]))end--;
@@ -216,86 +228,197 @@ function trimTrailingPredicate(text,predicate){
 function stripTrailingCatalogPunct(text){
  return trimTrailingPredicate(text,isCatalogPunctOrWs);
 }
-function stripTrailingCatalogFallback(text){
- return trimTrailingPredicate(text,ch=>isCatalogPunctOrWs(ch)||CATALOG_WHEN_DANGLING_CHARS.has(ch));
-}
-function stripTrailingOpenQuotes(text){
- return trimTrailingPredicate(text,ch=>CATALOG_WHEN_OPEN_QUOTES.has(ch));
-}
-function stripTrailingDecimalRun(text){
- let end=text.length;
- if(end===0||!isAsciiDigit(text[end-1]))return text;
- while(end>0&&isAsciiDigit(text[end-1]))end--;
- while(end>=2&&text[end-1]==='.'&&isAsciiDigit(text[end-2])){
-  end--;
-  while(end>0&&isAsciiDigit(text[end-1]))end--;
- }
- return end===text.length?text:text.slice(0,end);
-}
-function stripTrailingAsciiAlnum(text){
- return trimTrailingPredicate(text,isAsciiAlnum);
-}
-function isPunctOrOpenToken(tok){
- if(!tok)return false;
- let hasPunct=false,hasOpen=false;
- for(const ch of tok){
-  if(isCatalogPunctOrWs(ch))hasPunct=true;
-  else if(CATALOG_WHEN_OPEN_QUOTES.has(ch))hasOpen=true;
-  else return false;
- }
- return hasPunct!==hasOpen;
-}
-function isDanglingCatalogToken(tok){
- return isPunctOrOpenToken(tok)||CATALOG_WHEN_DANGLING_CHARS.has(tok);
-}
-const catalogWhenWeight=ch=>(ch.codePointAt(0)>0x7f?1:0.5);
-const catalogWhenTotalWeight=text=>[...text].reduce((acc,ch)=>acc+catalogWhenWeight(ch),0);
-let zhWordSegmenter;
-function getZhWordSegmenter(){
- if(zhWordSegmenter!==undefined)return zhWordSegmenter;
+let graphemeSegmenter;
+function getGraphemeSegmenter(){
+ if(graphemeSegmenter!==undefined)return graphemeSegmenter;
  try{
-  zhWordSegmenter=typeof Intl==='object'&&Intl!==null&&typeof Intl.Segmenter==='function'
-   ?new Intl.Segmenter('zh',{granularity:'word'})
+  graphemeSegmenter=typeof Intl==='object'&&Intl!==null&&typeof Intl.Segmenter==='function'
+   ?new Intl.Segmenter('en',{granularity:'grapheme'})
    :null;
  }catch{
-  zhWordSegmenter=null;
+  graphemeSegmenter=null;
  }
- return zhWordSegmenter;
+ return graphemeSegmenter;
 }
-function trimCatalogWhenTokens(tokens){
+// Weighted unit counter aligned with schema/quality-contract.json (focus_limits.weighting):
+// count each non-ASCII letter/CJK character as 1 unit and each contiguous ASCII word token
+// (including internal [._-] and word-internal apostrophes ['’]) as 1 unit; exclude punctuation
+// and whitespace.
+function catalogWhenTotalWeight(text){
+ const normalized=String(text||'').normalize('NFC');
+ const seg=getGraphemeSegmenter();
+ const graphemes=seg?Array.from(seg.segment(normalized),s=>s.segment):[...normalized];
+ let units=0;
+ let inAsciiWord=false;
+ for(let i=0;i<graphemes.length;i++){
+  const g=graphemes[i];
+  if(!/[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Control}\p{Punctuation}\p{Symbol}]/u.test(g)){
+   if(inAsciiWord&&(g==='.'||g==='_'||g==='-'||g==="'"||g==='’')){
+    const next=graphemes[i+1];
+    if(!next||!/^[A-Za-z0-9]$/.test(next))inAsciiWord=false;
+   }else{
+    inAsciiWord=false;
+   }
+   continue;
+  }
+  const stripped=g.replace(/[\p{Default_Ignorable_Code_Point}\p{Mark}]/gu,'');
+  if(/^[A-Za-z0-9]+$/.test(stripped)){
+   if(!inAsciiWord){
+    units+=1;
+    inAsciiWord=true;
+   }
+   continue;
+  }
+  if(/^[\p{Letter}\p{Number}]/u.test(stripped)){
+   inAsciiWord=false;
+   units+=1;
+   continue;
+  }
+  inAsciiWord=false;
+ }
+ return units;
+}
+const catalogWordSegmenters=new Map();
+function getCatalogWordSegmenter(locale){
+ if(catalogWordSegmenters.has(locale))return catalogWordSegmenters.get(locale);
+ let seg=null;
+ try{
+  if(typeof Intl==='object'&&Intl!==null&&typeof Intl.Segmenter==='function'){
+   seg=new Intl.Segmenter(locale,{granularity:'word'});
+  }
+ }catch{
+  seg=null;
+ }
+ catalogWordSegmenters.set(locale,seg);
+ return seg;
+}
+function isAsciiWordStart(tok){
+ return tok.length>0&&isAsciiAlnum(tok[0])&&!CATALOG_WHEN_CJK_RE.test(tok);
+}
+function isAsciiWordEnd(tok){
+ return tok.length>0&&isAsciiAlnum(tok[tok.length-1])&&!CATALOG_WHEN_CJK_RE.test(tok);
+}
+function tokenizeCatalogWhen(text,isCjk){
+ const segmenter=getCatalogWordSegmenter(isCjk?'zh':'en');
+ const raw=segmenter
+  ?[...segmenter.segment(text)].map(p=>p.segment)
+  :(text.match(/[A-Za-z0-9]+(?:[._\-'’][A-Za-z0-9]+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\s+|./gu)||[]);
+ // Merge ASCII compound tokens split by Intl.Segmenter across [-_.'’] and leading-dot
+ // identifiers like `.kdna` so hyphenated words, versions, and contractions never chop.
+ const merged=[];
+ for(let i=0;i<raw.length;i++){
+  const cur=raw[i];
+  if(cur==='.'&&i+1<raw.length&&isAsciiWordStart(raw[i+1])){
+   const prev=merged.length>0?merged[merged.length-1]:'';
+   const prevLast=prev?prev[prev.length-1]:'';
+   if(!prev||isWhitespaceChar(prevLast)||CATALOG_WHEN_OPEN_BRACKETS.has(prevLast)||prevLast==='"'||prevLast==="'"){
+    merged.push(cur+raw[i+1]);
+    i++;
+    continue;
+   }
+  }
+  if(
+   merged.length>0&&
+   (cur==='-'||cur==='_'||cur==='.'||cur==="'"||cur==='’')&&
+   i+1<raw.length&&
+   isAsciiWordEnd(merged[merged.length-1])&&
+   isAsciiWordStart(raw[i+1])
+  ){
+   merged[merged.length-1]+=cur+raw[i+1];
+   i++;
+   continue;
+  }
+  merged.push(cur);
+ }
+ return merged;
+}
+function countQuoteSingleAscii(text){
+ const chars=[...text];
+ let count=0;
+ for(let i=0;i<chars.length;i++){
+  if(chars[i]!=="'")continue;
+  const prev=chars[i-1]||'',next=chars[i+1]||'';
+  if(isAsciiAlnum(prev)&&isAsciiAlnum(next))continue;
+  if(count%2===0&&isAsciiAlnum(prev)&&(!next||isWhitespaceChar(next)||CATALOG_WHEN_PUNCT_CHARS.has(next)))continue;
+  count++;
+ }
+ return count;
+}
+function isTrailingStripPunctOrOpen(tok,prefixText){
+ if(!tok)return false;
+ if(tok==='"')return ([...prefixText].filter(c=>c==='"').length%2)===1;
+ if(tok==="'")return (countQuoteSingleAscii(prefixText)%2)===1;
+ for(const ch of tok){
+  if(!isCatalogPunctOrWs(ch)&&!CATALOG_WHEN_OPEN_BRACKETS.has(ch))return false;
+ }
+ return true;
+}
+function isDanglingWordToken(tok,isCjk){
+ if(isCjk&&CATALOG_WHEN_DANGLING_ZH_CHARS.has(tok))return true;
+ if(/^[A-Za-z]+$/.test(tok)&&CATALOG_WHEN_DANGLING_EN_WORDS.has(tok.toLowerCase()))return true;
+ return false;
+}
+function stripCatalogWhenTail(text,isCjk,maxUnits=CATALOG_WHEN_MAX_UNITS){
+ const base=stripTrailingCatalogPunct(text).trim();
+ if(!base)return '';
+ const tokens=tokenizeCatalogWhen(base,isCjk);
+ const minFloor=isCjk?4:Math.min(3,Math.max(2,Math.floor(maxUnits*0.25)));
  let end=tokens.length;
- let weight=tokens.reduce((acc,tok)=>acc+catalogWhenTotalWeight(tok),0);
+ let weight=catalogWhenTotalWeight(base);
  while(end>0){
   const tok=tokens[end-1];
-  const isPunctOrOpen=isPunctOrOpenToken(tok);
-  const isDangling=isDanglingCatalogToken(tok);
-  if(!isDangling)break;
-  const nextWeight=weight-catalogWhenTotalWeight(tok);
-  if(!isPunctOrOpen&&nextWeight<4)break;
-  weight=nextWeight;
+  const current=tokens.slice(0,end).join('');
+  const isPunctOrOpen=isTrailingStripPunctOrOpen(tok,current);
+  const isDanglingWord=!isPunctOrOpen&&isDanglingWordToken(tok,isCjk);
+  if(!isPunctOrOpen&&!isDanglingWord)break;
+  const tokWeight=isPunctOrOpen?0:catalogWhenTotalWeight(tok);
+  if(isDanglingWord&&weight-tokWeight<minFloor)break;
+  weight-=tokWeight;
   end--;
  }
  return tokens.slice(0,end).join('').trim();
 }
-function stripCatalogWhenTail(text,segmenter=getZhWordSegmenter()){
- const base=stripTrailingCatalogPunct(text).trim();
- if(!base)return '';
- if(segmenter)return trimCatalogWhenTokens([...segmenter.segment(base)].map(p=>p.segment));
- let out=base;
+function stripTrailingOpenDelimiters(text){
+ let out=text.trimEnd();
  while(out.length>0){
-  const next=stripTrailingCatalogFallback(out).trim();
-  if(next===out||catalogWhenTotalWeight(next)<4)break;
-  out=next;
+  const last=out[out.length-1];
+  if(CATALOG_WHEN_OPEN_BRACKETS.has(last)){
+   out=out.slice(0,-1).trimEnd();
+   continue;
+  }
+  if(last==='"'&&([...out].filter(c=>c==='"').length%2)===1){
+   out=out.slice(0,-1).trimEnd();
+   continue;
+  }
+  if(last==="'"&&(countQuoteSingleAscii(out)%2)===1){
+   out=out.slice(0,-1).trimEnd();
+   continue;
+  }
+  break;
  }
  return out;
 }
 function balanceTruncatedQuotes(text){
- let out=stripTrailingOpenQuotes(text).trim();
- for(const [open,close] of [['“','”'],['‘','’'],['「','」'],['『','』'],['《','》'],['（','）']]){
+ let out=stripTrailingOpenDelimiters(text).trim();
+ for(const [open,close] of [['“','”'],['「','」'],['『','』'],['《','》'],['（','）'],['(',')'],['[',']']]){
   const o=[...out].filter(c=>c===open).length;
   const c=[...out].filter(ch=>ch===close).length;
   if(o>c)out+=close.repeat(o-c);
  }
+ {
+  const chars=[...out];
+  let o=0,c=0;
+  for(let i=0;i<chars.length;i++){
+   if(chars[i]==='‘')o++;
+   else if(chars[i]==='’'){
+    const prev=chars[i-1]||'',next=chars[i+1]||'';
+    if(!(isAsciiAlnum(prev)&&isAsciiAlnum(next)))c++;
+   }
+  }
+  if(o>c)out+='’'.repeat(o-c);
+ }
+ if(([...out].filter(c=>c==='"').length%2)===1)out+='"';
+ if((countQuoteSingleAscii(out)%2)===1)out+="'";
  return out;
 }
 function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,focus=null){
@@ -304,47 +427,40 @@ function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,fo
  if(!clean)return undefined;
  if(nonEmptyText(focus)&&clean===focus.replace(/\s+/g,' ').trim())return undefined;
  if(catalogWhenTotalWeight(clean)<=maxUnits)return clean;
- const segmenter=getZhWordSegmenter();
- const clauses=clean.split(/(?<=[；。！？;—–、，])|(?<=[.,])(?=\s|$)/u);
+ const isCjk=hasCjkChars(clean);
+ const clauses=clean.split(/(?<=[；。！？;—–、，])|(?<=[.,:])(?=\s|$)/u);
  let out='';
  for(const clause of clauses){
   const candidate=stripTrailingCatalogPunct(out+clause);
   if(catalogWhenTotalWeight(candidate)<=maxUnits)out+=clause;
   else break;
  }
- out=stripCatalogWhenTail(out,segmenter);
+ out=stripCatalogWhenTail(out,isCjk,maxUnits);
  if(out&&catalogWhenTotalWeight(out)>=Math.min(7,maxUnits*0.45))return balanceTruncatedQuotes(out)+'…';
- let acc='',w=0;
- if(segmenter){
-  const tokens=[];
-  for(const part of segmenter.segment(clean)){
-   const tok=part.segment;
-   const tw=catalogWhenTotalWeight(tok);
-   if(w+tw>maxUnits-1){
-    if(tokens.some(t=>t.trim().length>0))break;
+ const tokens=tokenizeCatalogWhen(clean,isCjk);
+ const kept=[];
+ let w=0;
+ const tokenBudget=Math.max(1,maxUnits-1);
+ for(const tok of tokens){
+  const tw=catalogWhenTotalWeight(tok);
+  if(w+tw>tokenBudget){
+   if(kept.some(t=>catalogWhenTotalWeight(t)>0))break;
+   if(isCjk){
+    let partial='';
     for(const ch of [...tok]){
-     const cw=catalogWhenWeight(ch);
-     if(w+cw>maxUnits-1)break;
-     acc+=ch;w+=cw;
+     const cw=catalogWhenTotalWeight(ch);
+     if(w+cw>tokenBudget)break;
+     partial+=ch;w+=cw;
     }
-    break;
+    if(partial)kept.push(partial);
+   }else{
+    kept.push(tok);
    }
-   tokens.push(tok);w+=tw;
+   break;
   }
-  if(tokens.length>0)acc=tokens.join('');
-  if(/^\.\d/.test(clean.slice(acc.length)))acc=stripTrailingDecimalRun(acc);
-  if(acc.length>0&&isAsciiAlnum(acc[acc.length-1])&&clean.length>acc.length&&isAsciiAlnum(clean[acc.length]))acc=stripTrailingAsciiAlnum(acc);
-  acc=stripCatalogWhenTail(acc,segmenter);
-  return acc?balanceTruncatedQuotes(acc)+'…':undefined;
+  kept.push(tok);w+=tw;
  }
- for(const ch of [...clean]){
-  const cw=catalogWhenWeight(ch);
-  if(w+cw>maxUnits-1)break;
-  acc+=ch;w+=cw;
- }
- if(/^\.\d/.test(clean.slice(acc.length)))acc=stripTrailingDecimalRun(acc);
- if(acc.length>0&&isAsciiAlnum(acc[acc.length-1])&&clean.length>acc.length&&isAsciiAlnum(clean[acc.length]))acc=stripTrailingAsciiAlnum(acc);
- acc=stripCatalogWhenTail(acc,null);
+ const acc=stripCatalogWhenTail(kept.join(''),isCjk,maxUnits);
  return acc?balanceTruncatedQuotes(acc)+'…':undefined;
 }
 function extractCatalogRoutingHints({ir,assetDecl,relationships,sections,catalog,maxWhenUnits=CATALOG_WHEN_MAX_UNITS}={}){

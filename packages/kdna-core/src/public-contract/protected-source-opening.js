@@ -32,11 +32,11 @@ const CONTRACT = require('./protected-source-contract.generated.json');
 const LIMITS = Object.freeze({
   container_bytes: 25 * 1024 * 1024,
   entries: 128,
-  entry_bytes: 8 * 1024 * 1024,
-  total_uncompressed_bytes: 12 * 1024 * 1024,
+  entry_bytes: 16 * 1024 * 1024,
+  total_uncompressed_bytes: 24 * 1024 * 1024,
   compression_ratio: 100,
-  delivered_plaintext_bytes: 8 * 1024 * 1024,
-  documented_raw_byte_bound: 20 * 1024 * 1024,
+  delivered_plaintext_bytes: 16 * 1024 * 1024,
+  documented_raw_byte_bound: 40 * 1024 * 1024,
   timeout_ms_min: 1,
   timeout_ms_max: 60000,
 });
