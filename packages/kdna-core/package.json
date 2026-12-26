@@ -255,7 +255,7 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "cbor-x": "1.6.9",
-    "@noble/hashes": "1.8.0",
+    "@noble/hashes": "2.5.1",
     "pako": "2.1.0"
   }
 }
