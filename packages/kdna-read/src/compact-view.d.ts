@@ -122,8 +122,6 @@ export interface CompactReadView {
   readonly view_contract: ModelViewBody['view_contract'];
   readonly view: 'body';
   readonly status: ModelViewBody['status'];
-  readonly request_id: string;
-  readonly snapshot_id: string;
   readonly asset: CompactAssetOrientation;
   readonly trust?: CompactTrustSummary;
   readonly attested?: ModelViewBody['fingerprint']['attested'];
@@ -158,6 +156,8 @@ export interface CompactReadView {
   readonly omitted_fields: ReadonlyArray<string>;
   readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
+  readonly request_id: string;
+  readonly snapshot_id: string;
 }
 export interface OverviewBoundaryHeader {
   readonly id?: string;
@@ -221,8 +221,6 @@ export interface AssetOverviewView {
   readonly precedence_notice: typeof REALITY_FIRST_PREAMBLE;
   readonly overview: typeof OVERVIEW_READ_CONTRACT;
   readonly status: 'ready' | 'catalog_only';
-  readonly request_id?: string;
-  readonly snapshot_id?: string;
   readonly asset: CompactAssetOrientation;
   readonly trust?: CompactTrustSummary;
   readonly attested?: ModelViewBody['fingerprint']['attested'];
@@ -252,6 +250,8 @@ export interface AssetOverviewView {
   readonly omitted_fields: ReadonlyArray<string>;
   readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
+  readonly request_id?: string;
+  readonly snapshot_id?: string;
 }
 export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;

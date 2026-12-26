@@ -1982,3 +1982,237 @@ test('side-channel WeakMaps share state across distinct util.js module instances
     else delete require.cache[utilPath];
   }
 });
+
+test('Bug 3A: request_id and snapshot_id are pinned to tail of compact JSON outputs for >=90% deterministic byte-prefix stability', async () => {
+  const REQ_A = 'req:11111111-1111-4111-8111-111111111111';
+  const SNAP_A = 'section-scoped:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const REQ_B = 'req:22222222-2222-4222-8222-222222222222';
+  const SNAP_B = 'section-scoped:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+  function withVolatileIds(view, requestId, snapshotId) {
+    const copy = thaw(view);
+    if (copy.fingerprint) {
+      copy.fingerprint.request_id = requestId;
+      copy.fingerprint.snapshot_id = snapshotId;
+    } else if (copy.envelope) {
+      copy.envelope.request_id = requestId;
+      copy.envelope.snapshot_id = snapshotId;
+    }
+    return copy;
+  }
+
+  function assertPrefixStableTail(label, outA, outB, { expectDegraded = false, minPrefixRatio = 0.9 } = {}) {
+    const keysA = Object.keys(outA);
+    const keysB = Object.keys(outB);
+    assert.deepEqual(keysA, keysB, `${label}: key order must match across runs`);
+    assert.deepEqual(keysA.slice(-2), ['request_id', 'snapshot_id'], `${label}: request_id & snapshot_id must be trailing keys`);
+    assert.equal(keysA[0], 'precedence_notice', `${label}: precedence_notice remains leading key`);
+    assert.equal(outA.request_id, REQ_A);
+    assert.equal(outA.snapshot_id, SNAP_A);
+    assert.equal(outB.request_id, REQ_B);
+    assert.equal(outB.snapshot_id, SNAP_B);
+
+    const jsonA = JSON.stringify(outA);
+    const jsonB = JSON.stringify(outB);
+    const bufA = Buffer.from(jsonA, 'utf8');
+    const bufB = Buffer.from(jsonB, 'utf8');
+
+    if (expectDegraded) {
+      assert.deepEqual(
+        keysA.slice(-3),
+        ['truncation_diagnostic', 'request_id', 'snapshot_id'],
+        `${label}: truncation_diagnostic must precede request_id & snapshot_id`,
+      );
+      assert.equal(outA.truncation_diagnostic?.actual_bytes, bufA.length, `${label}: 0 B drift on run A`);
+      assert.equal(outB.truncation_diagnostic?.actual_bytes, bufB.length, `${label}: 0 B drift on run B`);
+    }
+
+    const idxA = jsonA.indexOf('"request_id":');
+    const idxB = jsonB.indexOf('"request_id":');
+    assert.ok(idxA > 0 && idxA === idxB, `${label}: "request_id" must start at identical offset (${idxA} vs ${idxB})`);
+    const prefixBytes = Buffer.byteLength(jsonA.slice(0, idxA), 'utf8');
+    assert.equal(
+      Buffer.compare(bufA.subarray(0, prefixBytes), bufB.subarray(0, prefixBytes)),
+      0,
+      `${label}: serialized UTF-8 bytes must be 100% identical up to "request_id"`,
+    );
+    const ratio = prefixBytes / Math.max(bufA.length, bufB.length);
+    assert.ok(
+      ratio >= minPrefixRatio,
+      `${label}: deterministic prefix ratio ${(ratio * 100).toFixed(2)}% (${prefixBytes}/${Math.max(bufA.length, bufB.length)} B) must be >= ${(minPrefixRatio * 100).toFixed(0)}%`,
+    );
+  }
+
+  // Build a realistic 12-judgment complex asset with worldview, value_order, conflict/support peers, reasons, and examples.
+  const { asset, admitted, host, result: selResult } = await readMembers({
+    edit: a => {
+      addMemberGraph(a);
+      a.manifest.summary = 'Realistic multi-judgment fixture for Bug 3A prompt-cache prefix stability verification.';
+      a.manifest.creator = { id: a.payload.actors[0].id, name: 'Prefix Stability Author', kind: 'person' };
+      a.payload.declarations.highest_question = {
+        state: 'provided',
+        value: 'How do we keep compact JSON outputs byte-identical up to volatile request and snapshot identifiers?',
+      };
+      a.payload.shared_declarations.push(
+        {
+          id: 'sd-worldview-3a',
+          kind: 'worldview',
+          name: 'Prefix Stability Framing',
+          subject: { actor_ids: [a.payload.actors[0].id], statement: 'Stable prefixes maximize KV prompt caching.' },
+          applies_to: { kind: 'asset' },
+          value: ['Place deterministic content first and per-call request/snapshot UUIDs at the tail.'],
+        },
+        {
+          id: 'sd-value-order-3a',
+          kind: 'value_order',
+          name: 'Safety First',
+          subject: { actor_ids: [a.payload.actors[0].id], statement: 'Safety before brevity.' },
+          applies_to: { kind: 'asset' },
+          value: ['Preserve conflict brakes and boundaries', 'Keep deterministic prefix stable'],
+        },
+      );
+      const template = structuredClone(a.payload.judgments.find(j => j.id === 'qC'));
+      template.parent_ref = null;
+      for (let i = a.payload.judgments.length; i < 12; i++) {
+        const id = 'q' + String(i + 1).padStart(2, '0');
+        const j = structuredClone(template);
+        j.id = id;
+        j.focus = `Judgment ${i + 1}: preserve deterministic ordering across repeated reads`;
+        j.scope = { statement: `Applies to scenario ${i + 1} whenever compact JSON is serialized for model consumption.` };
+        j.result_contract = { ...structuredClone(template.result_contract), id: `out-${id}` };
+        j.result = { ...structuredClone(template.result), contract_ref: `out-${id}` };
+        j.method = { ...structuredClone(template.method), components: template.method.components.map((c, idx) => ({ ...c, id: `${id}-c${idx}` })) };
+        j.ports = [];
+        j.inputs = [];
+        j.content_uses = [];
+        j.reason_refs = [];
+        a.payload.judgments.push(j);
+        a.payload.reading_order.push(id);
+      }
+      a.payload.reasons.push({
+        id: 'reason-qa-extra',
+        role: 'support',
+        judgment_ref: 'qA',
+        statement: 'Detailed rationale providing substantial deterministic prose so tier degradation trims non-safety prose cleanly while keeping safety brakes intact.',
+        component_refs: [],
+      });
+      a.payload.judgments.find(j => j.id === 'qA').reason_refs = ['reason-qa-extra'];
+      a.payload.examples[0].adopted_judgments = [{ kind: 'local', judgment_id: 'qA' }];
+    },
+  });
+
+  // 1. catalog mode
+  const catalogOnly = asRetained(selResult, { mode: 'catalog', status: 'catalog_only' });
+  catalogOnly.envelope.content = {
+    catalog: thaw(selResult.envelope.content.catalog),
+    asset_index: thaw(selResult.envelope.content.asset_index),
+  };
+  const catViewA = projectModelView(withVolatileIds(catalogOnly, REQ_A, SNAP_A), { mode: 'catalog' });
+  const catViewB = projectModelView(withVolatileIds(catalogOnly, REQ_B, SNAP_B), { mode: 'catalog' });
+  assertPrefixStableTail('compact:catalog', compactReadResult(catViewA), compactReadResult(catViewB));
+
+  // 2. exact_selection mode
+  const selView = projectModelView(selResult, { mode: 'exact_selection' });
+  const selOutA = compactReadResult(withVolatileIds(selView, REQ_A, SNAP_A));
+  const selOutB = compactReadResult(withVolatileIds(selView, REQ_B, SNAP_B));
+  assertPrefixStableTail('compact:exact_selection', selOutA, selOutB);
+
+  // 3. exact_selection degrade budget mode (forces Tier degradation + truncation_diagnostic + 0 B drift)
+  const selFullBytes = Buffer.byteLength(JSON.stringify(selOutA), 'utf8');
+  const selBudget = selFullBytes - 200;
+  const selDegA = compactReadResult(withVolatileIds(selView, REQ_A, SNAP_A), { maxBytes: selBudget, budgetStrategy: 'degrade' });
+  const selDegB = compactReadResult(withVolatileIds(selView, REQ_B, SNAP_B), { maxBytes: selBudget, budgetStrategy: 'degrade' });
+  assertPrefixStableTail('compact:exact_selection:degrade', selDegA, selDegB, { expectDegraded: true });
+
+  // 3b. degrade edge case where input starts untruncated (no full_read_hint) and degrade injects BOTH full_read_hint and truncation_diagnostic
+  const untruncatedView = {
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'ready',
+    fingerprint: {
+      request_id: REQ_A,
+      snapshot_id: SNAP_A,
+      asset: { asset_id: 'asset:untrunc-degrade', asset_version: '1.0.0', judgment_version: '1.0.0' },
+    },
+    content: {
+      selected: { judgment_ids: ['j:0'] },
+      declarations: [],
+      closure: [
+        {
+          id: 'node:j:0',
+          role: 'judgment',
+          owner_judgment_id: 'j:0',
+          target: { kind: 'judgment', id: 'j:0' },
+          value: {
+            id: 'j:0',
+            focus: 'Untruncated judgment before degrade',
+            form: 'conclusion',
+            answer_kind: { term: 'determination' },
+            core_expression: { statement: 'Core statement that stays intact under degradation with deterministic operational framing. '.repeat(8), qualification_refs: [] },
+            result: { statement: 'Core statement that stays intact under degradation with deterministic operational framing. '.repeat(8) },
+            result_contract: { id: 'rc:0', kind: 'text' },
+            method: { method: { term: 'experience' }, components: [] },
+            material_refs: [],
+            reason_refs: ['r:0'],
+            parent_ref: null,
+            ports: [],
+            inputs: [],
+            content_uses: [],
+          },
+        },
+        {
+          id: 'node:r:0',
+          role: 'reason',
+          owner_judgment_id: 'j:0',
+          target: { kind: 'reason', id: 'r:0' },
+          value: { id: 'r:0', role: 'support', judgment_ref: 'j:0', statement: 'Long degradable rationale prose. '.repeat(45), component_refs: [] },
+        },
+      ],
+      relationships: [],
+    },
+  };
+  const untruncBase = compactReadResult(untruncatedView);
+  assert.equal(untruncBase.truncated, false);
+  assert.equal(Object.hasOwn(untruncBase, 'full_read_hint'), false);
+  const untruncBudget = Buffer.byteLength(JSON.stringify(untruncBase), 'utf8') - 500;
+  const untruncDegA = compactReadResult(withVolatileIds(untruncatedView, REQ_A, SNAP_A), { maxBytes: untruncBudget, budgetStrategy: 'degrade' });
+  const untruncDegB = compactReadResult(withVolatileIds(untruncatedView, REQ_B, SNAP_B), { maxBytes: untruncBudget, budgetStrategy: 'degrade' });
+  assert.equal(untruncDegA.truncated, true);
+  assert.equal(typeof untruncDegA.full_read_hint, 'string');
+  assertPrefixStableTail('compact:untruncated->degrade', untruncDegA, untruncDegB, { expectDegraded: true });
+
+  // 4. expand mode (both full expand envelope and focused target expand)
+  const exHandle = selResult.envelope.content.expansion_handles.find(h => h.target.kind === 'example');
+  assert.ok(exHandle);
+  const expRes = await readBrowser(
+    admitted.snapshot,
+    { ...F.candidate(tuple, asset, 'whole_asset', 'x', 8000000), mode: 'expand', selection: selResult.envelope.content.selected, handle: exHandle },
+    control,
+    host.provider,
+  );
+  assert.equal(expRes.envelope.status, 'ready');
+  const expView = projectModelView(expRes, { mode: 'expand' });
+  assertPrefixStableTail(
+    'compact:expand:full',
+    compactReadResult(withVolatileIds(expView, REQ_A, SNAP_A)),
+    compactReadResult(withVolatileIds(expView, REQ_B, SNAP_B)),
+  );
+  assertPrefixStableTail(
+    'compact:expand:target',
+    compactReadResult(withVolatileIds(expView, REQ_A, SNAP_A), { target: exHandle.target }),
+    compactReadResult(withVolatileIds(expView, REQ_B, SNAP_B), { target: exHandle.target }),
+  );
+
+  // 5. projectAssetOverview (normal and degrade budget mode)
+  const wholeRes = await readBrowser(admitted.snapshot, request(asset, 'whole_asset'), control, host.provider);
+  assert.equal(wholeRes.envelope.status, 'ready');
+  const ovA = projectAssetOverview(withVolatileIds(wholeRes, REQ_A, SNAP_A), { includeHandles: false });
+  const ovB = projectAssetOverview(withVolatileIds(wholeRes, REQ_B, SNAP_B), { includeHandles: false });
+  assertPrefixStableTail('overview:normal', ovA, ovB);
+
+  const ovBytes = Buffer.byteLength(JSON.stringify(ovA), 'utf8');
+  const ovBudget = ovBytes - 200;
+  const ovDegA = projectAssetOverview(withVolatileIds(wholeRes, REQ_A, SNAP_A), { includeHandles: false, maxBytes: ovBudget, budgetStrategy: 'degrade' });
+  const ovDegB = projectAssetOverview(withVolatileIds(wholeRes, REQ_B, SNAP_B), { includeHandles: false, maxBytes: ovBudget, budgetStrategy: 'degrade' });
+  assertPrefixStableTail('overview:degrade', ovDegA, ovDegB, { expectDegraded: true });
+});
