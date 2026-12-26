@@ -1841,3 +1841,144 @@ test('Wave 1 Verifier P2 polish: extractCatalogWhenCue rejects punctuation-only 
   );
   assert.ok(nestedCue && nestedCue.endsWith(']")…'), `expected LIFO closing ]")… in: ${nestedCue}`);
 });
+
+test('side-channel WeakMaps share state across distinct util.js module instances and preserve pre-installed globalThis WeakMaps', () => {
+  const utilPath = require.resolve('../src/util.js');
+  const originalCached = require.cache[utilPath];
+  const ORIENT_SYM = Symbol.for('kdna.read.catalogOrientations/1');
+  const ROUTING_SYM = Symbol.for('kdna.read.catalogRoutingHints/1');
+  const OVERVIEW_SYM = Symbol.for('kdna.read.assetOverviewMetadata/1');
+  const EXAMPLES_SYM = Symbol.for('kdna.read.selectedExamplesChannel/1');
+  const allSymbols = [ORIENT_SYM, ROUTING_SYM, OVERVIEW_SYM, EXAMPLES_SYM];
+  const savedGlobals = new Map(
+    allSymbols.map(sym => [sym, { present: Object.hasOwn(globalThis, sym), value: globalThis[sym] }]),
+  );
+
+  try {
+    // 1. Fresh lazy ??= initialization when globalThis slots are unset, then cross-instance sharing.
+    for (const sym of allSymbols) delete globalThis[sym];
+
+    delete require.cache[utilPath];
+    const utilA = require(utilPath);
+    delete require.cache[utilPath];
+    const utilB = require(utilPath);
+    assert.notStrictEqual(utilA, utilB, 'clearing require.cache must load two distinct util.js instances');
+
+    // Positive: write via utilA on fresh target objects and read back identically via utilB.
+    const orientTarget = {};
+    const routingTarget = Object.freeze({});
+    const overviewTarget = {};
+    const examplesTarget = {};
+
+    const orientation = { summary: 'Cross-bundle orientation', value_order: ['Safety', 'Clarity'] };
+    const routingHints = { qA: { when: 'When shipping cross-bundle code', has_conflict: true } };
+    const overviewMeta = { worldview: ['Reality > File'], conflicts: [{ id: 'rel-1', participants: ['qA', 'qC'] }] };
+    const selectedExamples = [{ id: 'ex-shared', title: 'Shared example' }];
+
+    utilA.setCatalogOrientation(orientTarget, orientation);
+    utilA.setCatalogRoutingHints(routingTarget, routingHints);
+    utilA.setAssetOverviewMetadata(overviewTarget, overviewMeta);
+    utilA.setSelectedExamples(examplesTarget, selectedExamples);
+
+    assert.strictEqual(utilB.getCatalogOrientation(orientTarget), orientation);
+    assert.strictEqual(utilB.getCatalogRoutingHints(routingTarget), routingHints);
+    assert.strictEqual(utilB.getAssetOverviewMetadata(overviewTarget), overviewMeta);
+    assert.strictEqual(utilB.getSelectedExamples(examplesTarget), selectedExamples);
+
+    // Direct globalThis[Symbol.for(...)] verification across all 4 shared WeakMaps.
+    assert.ok(globalThis[ORIENT_SYM] instanceof WeakMap);
+    assert.ok(globalThis[ROUTING_SYM] instanceof WeakMap);
+    assert.ok(globalThis[OVERVIEW_SYM] instanceof WeakMap);
+    assert.ok(globalThis[EXAMPLES_SYM] instanceof WeakMap);
+
+    assert.strictEqual(globalThis[ORIENT_SYM].get(orientTarget), orientation);
+    assert.strictEqual(
+      globalThis[Symbol.for('kdna.read.catalogRoutingHints/1')].get(routingTarget),
+      routingHints,
+      'Symbol.for("kdna.read.catalogRoutingHints/1") must hold the shared WeakMap directly',
+    );
+    assert.strictEqual(globalThis[OVERVIEW_SYM].get(overviewTarget), overviewMeta);
+    assert.strictEqual(globalThis[EXAMPLES_SYM].get(examplesTarget), selectedExamples);
+
+    // Negative: unseen target object returns null from utilB for all 4 getters.
+    const unseenTarget = {};
+    assert.strictEqual(utilB.getCatalogOrientation(unseenTarget), null);
+    assert.strictEqual(utilB.getCatalogRoutingHints(unseenTarget), null);
+    assert.strictEqual(utilB.getAssetOverviewMetadata(unseenTarget), null);
+    assert.strictEqual(utilB.getSelectedExamples(unseenTarget), null);
+
+    // Negative: invalid / non-object targets are safely ignored without throwing.
+    for (const badTarget of [null, undefined, false, 0, 42, 'target', Symbol('t'), () => {}]) {
+      assert.doesNotThrow(() => utilA.setCatalogOrientation(badTarget, orientation));
+      assert.doesNotThrow(() => utilA.setCatalogRoutingHints(badTarget, routingHints));
+      assert.doesNotThrow(() => utilA.setAssetOverviewMetadata(badTarget, overviewMeta));
+      assert.doesNotThrow(() => utilA.setSelectedExamples(badTarget, selectedExamples));
+      assert.strictEqual(utilB.getCatalogOrientation(badTarget), null);
+      assert.strictEqual(utilB.getCatalogRoutingHints(badTarget), null);
+      assert.strictEqual(utilB.getAssetOverviewMetadata(badTarget), null);
+      assert.strictEqual(utilB.getSelectedExamples(badTarget), null);
+    }
+
+    // Negative: invalid / non-object payloads (and non-array selectedExamples) are ignored without throwing.
+    for (const badPayload of [null, undefined, false, 0, 123, 'payload', Symbol('p'), () => {}]) {
+      const target = {};
+      assert.doesNotThrow(() => utilA.setCatalogOrientation(target, badPayload));
+      assert.doesNotThrow(() => utilA.setCatalogRoutingHints(target, badPayload));
+      assert.doesNotThrow(() => utilA.setAssetOverviewMetadata(target, badPayload));
+      assert.doesNotThrow(() => utilA.setSelectedExamples(target, badPayload));
+      assert.strictEqual(utilB.getCatalogOrientation(target), null);
+      assert.strictEqual(utilB.getCatalogRoutingHints(target), null);
+      assert.strictEqual(utilB.getAssetOverviewMetadata(target), null);
+      assert.strictEqual(utilB.getSelectedExamples(target), null);
+    }
+    const nonArrayExamplesTarget = {};
+    assert.doesNotThrow(() => utilA.setSelectedExamples(nonArrayExamplesTarget, { id: 'not-an-array' }));
+    assert.strictEqual(utilB.getSelectedExamples(nonArrayExamplesTarget), null);
+
+    // 2. Preserve existing WeakMaps already installed on globalThis by a consumer (e.g. KDNA Reader 0.4.1).
+    const preOrient = new WeakMap();
+    const preRouting = new WeakMap();
+    const preOverview = new WeakMap();
+    const preExamples = new WeakMap();
+    const consumerTarget = {};
+    const consumerOrient = { summary: 'Pre-installed consumer orientation' };
+    const consumerRouting = { qConsumer: { when: 'Pre-installed routing cue' } };
+    const consumerOverview = { worldview: ['Consumer pre-installed'] };
+    const consumerExamples = [{ id: 'ex-consumer' }];
+
+    preOrient.set(consumerTarget, consumerOrient);
+    preRouting.set(consumerTarget, consumerRouting);
+    preOverview.set(consumerTarget, consumerOverview);
+    preExamples.set(consumerTarget, consumerExamples);
+
+    globalThis[ORIENT_SYM] = preOrient;
+    globalThis[ROUTING_SYM] = preRouting;
+    globalThis[OVERVIEW_SYM] = preOverview;
+    globalThis[EXAMPLES_SYM] = preExamples;
+
+    delete require.cache[utilPath];
+    const utilC = require(utilPath);
+    assert.notStrictEqual(utilC, utilA);
+
+    assert.strictEqual(globalThis[ORIENT_SYM], preOrient);
+    assert.strictEqual(globalThis[ROUTING_SYM], preRouting);
+    assert.strictEqual(globalThis[OVERVIEW_SYM], preOverview);
+    assert.strictEqual(globalThis[EXAMPLES_SYM], preExamples);
+
+    assert.strictEqual(utilC.getCatalogOrientation(consumerTarget), consumerOrient);
+    assert.strictEqual(utilC.getCatalogRoutingHints(consumerTarget), consumerRouting);
+    assert.strictEqual(utilC.getAssetOverviewMetadata(consumerTarget), consumerOverview);
+    assert.strictEqual(utilC.getSelectedExamples(consumerTarget), consumerExamples);
+
+    const writtenByUtilC = {};
+    utilC.setCatalogRoutingHints(writtenByUtilC, routingHints);
+    assert.strictEqual(preRouting.get(writtenByUtilC), routingHints);
+  } finally {
+    for (const [sym, entry] of savedGlobals) {
+      if (entry.present) globalThis[sym] = entry.value;
+      else delete globalThis[sym];
+    }
+    if (originalCached) require.cache[utilPath] = originalCached;
+    else delete require.cache[utilPath];
+  }
+});
