@@ -4,6 +4,30 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.38.1
+
+- Eliminates per-frame `fd.read` syscall loops on uncompressed STORED `0.6.0`
+  section frames in `section-structure.js` and `section-loaded-validation.js`,
+  cutting cold read wall latency 7×–14.8× while preserving exact range digests.
+- Applies profiled lossless read-path speedups across `kdna-core` (with
+  `browser-native` parity), aligns `protected-source-opening.js` runtime limits
+  with the unified `16 MiB` entry / `24 MiB` total ceiling, and keeps Container
+  `0.6.0` binary format, A/C/E/`ir_digest`, and RFC-0018 encryption unchanged.
+  Pairs with exact Read `0.14.1`.
+
+## Read 0.14.1
+
+- Moves volatile `request_id` and `snapshot_id` to the trailing JSON keys across
+  all `compact-view.js` builders and degrade retries for prompt-cache prefix
+  stability (zero degrade drift), and upgrades side-channel WeakMaps to
+  `Symbol.for` shared channels for cross-bundle interoperability.
+- Fixes English Step 1 `catalog` `when` cue word weighting and language-aware
+  segmentation, raises `MAX_BYTES` to `24 MiB`, slims `exact_selection`
+  compact payloads (adding `truncated`, `omitted_fields`, conditional
+  `full_read_hint`, and `includeExamples` while preserving 100% of 1-hop/2-hop
+  conflict brakes and monotonic degrade floors), and generalizes
+  `REALITY_FIRST_PREAMBLE`. Pairs with exact Core `0.38.1`.
+
 ## Core 0.38.0
 
 - Publishes the single-source authoring quality contract (`schema/quality-contract.json`

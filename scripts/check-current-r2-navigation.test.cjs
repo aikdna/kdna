@@ -170,8 +170,8 @@ const mutations = [
     'specs/protected-source-r2.md',
     'specs/protected-source-r2-binding-4.md',
   ],
-  ['Core package README version', 'packages/kdna-core/README.md', '0.38.0', '0.36.0-rc.r2.1'],
-  ['Read package README version', 'packages/kdna-read/README.md', '0.14.0', '0.11.0-rc.r2.1'],
+  ['Core package README version', 'packages/kdna-core/README.md', '0.38.1', '0.36.0-rc.r2.1'],
+  ['Read package README version', 'packages/kdna-read/README.md', '0.14.1', '0.11.0-rc.r2.1'],
   [
     'Read package README transport role',
     'packages/kdna-read/README.md',

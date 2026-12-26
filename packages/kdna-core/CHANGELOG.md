@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.38.1 (2026-12-26)
+
+- Eliminates per-frame `fd.read` syscall loops on uncompressed STORED `0.6.0`
+  section frames in `section-structure.js` and `section-loaded-validation.js`
+  (7×–14.8× faster cold reads while keeping exact range digests) and applies
+  profiled lossless read-path speedups across `kdna-core` and `browser-native`.
+- Aligns `protected-source-opening.js` runtime limits with the unified `16 MiB`
+  entry / `24 MiB` total decoded Container `0.6.0` ceiling while keeping
+  Container `0.6.0` binary format, A/C/E/`ir_digest`, and RFC-0018 encryption
+  unchanged and backward-compatible. Pairs with exact `@aikdna/kdna-read@0.14.1`.
+
 ## 0.38.0 (2026-12-22)
 
 - Publishes the single-source authoring quality contract (`schema/quality-contract.json`,
