@@ -12,7 +12,8 @@ async function inspectStructure(capture,layout,manifest){
    scan=await scanFrame(row.decoded_length_bytes,async(offset,count)=>{const b=decoded.subarray(offset,offset+count),header=Buffer.alloc(16);header.writeBigUInt64BE(BigInt(offset));header.writeBigUInt64BE(BigInt(count),8);observed.update(header).update(b);return b;});
   }else{
    const frameLen=layout.compressed?row.decoded_length_bytes:row.length_bytes;
-   scan=await capture.structureAfterAuthorization(row,read=>scanFrame(frameLen,async(offset,count)=>{const b=await read(offset,count),header=Buffer.alloc(16);header.writeBigUInt64BE(BigInt(offset));header.writeBigUInt64BE(BigInt(count),8);observed.update(header).update(b);return b;}));
+   const raw=await capture.structureAfterAuthorization(row,read=>frameLen===0?Buffer.alloc(0):read(0,frameLen));
+   scan=await scanFrame(frameLen,async(offset,count)=>{const b=raw.subarray(offset,offset+count),header=Buffer.alloc(16);header.writeBigUInt64BE(BigInt(offset));header.writeBigUInt64BE(BigInt(count),8);observed.update(header).update(b);return b;});
   }
  }catch(e){if(typeof e.code==='string'&&e.code.startsWith('SCAN_'))failures.add(e);throw e;}
  C.keys(scan.partial,['kind','section_id','records']);need(scan.partial.kind===row.kind&&scan.partial.section_id===row.section_id,'SCAN_FRAME_IDENTITY',row.section_id);

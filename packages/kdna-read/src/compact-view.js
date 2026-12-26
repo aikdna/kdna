@@ -289,8 +289,21 @@ function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
   return out;
 }
 
+function pinVolatileKeysToTail(obj) {
+  if (!isObject(obj)) return obj;
+  for (const key of ['request_id', 'snapshot_id']) {
+    if (Object.hasOwn(obj, key)) {
+      const value = obj[key];
+      delete obj[key];
+      obj[key] = value;
+    }
+  }
+  return obj;
+}
+
 function measureWithDiagnostic(obj, diagBase) {
   obj.truncation_diagnostic = { ...diagBase, actual_bytes: 0 };
+  pinVolatileKeysToTail(obj);
   let bytes = byteLen(obj);
   for (let i = 0; i < 4; i++) {
     obj.truncation_diagnostic.actual_bytes = bytes;
@@ -517,8 +530,6 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
     view_contract: view.view_contract,
     view: view.view,
     status: view.status,
-    request_id: fingerprint.request_id,
-    snapshot_id: fingerprint.snapshot_id,
     asset: prune({
       ...fingerprint.asset,
       asset_uid: declaration?.asset_uid,
@@ -533,11 +544,16 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
   const hasOtherJudgments = rows('judgment').some(n => !(target.kind === 'judgment' && (n.value?.id ?? n.target?.id) === target.id));
   if (hasOtherJudgments) targetOmitted.add('judgments');
   if (view.content?.relationships?.length) targetOmitted.add('relationships');
-  const finishTarget = obj => finalizeTruncationFields(
-    obj,
-    targetOmitted,
-    'Omit --expand-target or use --view full to read the complete expanded envelope.',
-  );
+  const finishTarget = obj => {
+    finalizeTruncationFields(
+      obj,
+      targetOmitted,
+      'Omit --expand-target or use --view full to read the complete expanded envelope.',
+    );
+    obj.request_id = fingerprint.request_id;
+    obj.snapshot_id = fingerprint.snapshot_id;
+    return obj;
+  };
 
   if (!match) {
     compact.missing = [{ target: { kind: target.kind, id: target.id }, reason: 'not_in_view' }];
@@ -1370,8 +1386,6 @@ function compactReadResult(view, options = {}) {
     view_contract: view.view_contract,
     view: view.view,
     status: view.status,
-    request_id: fingerprint.request_id,
-    snapshot_id: fingerprint.snapshot_id,
     asset,
     ...(trust ? { trust } : {}),
     ...(fingerprint.attested ? { attested: fingerprint.attested } : {}),
@@ -1501,6 +1515,8 @@ function compactReadResult(view, options = {}) {
     fullReadHint = 'Expand deferred targets via --expand-target <kind>:<id>, or use --mode exact_selection --judgment-id <id> to load judgment bodies.';
   }
   finalizeTruncationFields(compact, omittedFields, fullReadHint);
+  compact.request_id = fingerprint.request_id;
+  compact.snapshot_id = fingerprint.snapshot_id;
 
   return applyBudget(compact, maxBytes, budgetStrategy, null);
 }
@@ -1870,8 +1886,6 @@ function projectAssetOverview(input, options = {}) {
     precedence_notice: REALITY_FIRST_PREAMBLE,
     overview: OVERVIEW_READ_CONTRACT,
     status,
-    ...(isNonEmptyText(requestId) ? { request_id: requestId } : {}),
-    ...(isNonEmptyText(snapshotId) ? { snapshot_id: snapshotId } : {}),
     asset,
     ...(trust ? { trust: deepCopy(trust) } : {}),
     ...(attested ? { attested: deepCopy(attested) } : {}),
@@ -1908,6 +1922,8 @@ function projectAssetOverview(input, options = {}) {
     overviewOmitted,
     'Use --mode exact_selection --judgment-id <id> or --mode whole_asset to read full judgment statements.',
   );
+  if (isNonEmptyText(requestId)) overviewObj.request_id = requestId;
+  if (isNonEmptyText(snapshotId)) overviewObj.snapshot_id = snapshotId;
 
   return applyOverviewBudget(overviewObj, maxBytes, budgetStrategy);
 }
