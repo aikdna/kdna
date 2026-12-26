@@ -8,12 +8,12 @@
 
 ## 1. 先读一份真实的 `.kdna` 作品
 
-直接打开官方双语标杆作品 **《AIKDNA 白皮书》`2.2.1`**（作者：张零 / Zhang Ling · `CC BY 4.0` · Container `0.6.0` · `44` 条判断 · `7` 道冲突刹车）：
+直接打开官方双语标杆作品 **《AIKDNA 白皮书》`2.2.2`**（作者：张零 / Zhang Ling · `CC BY 4.0` · Container `0.6.0` · `44` 条判断 · `7` 道冲突刹车）：
 
-- **macOS 桌面阅读器（`KDNA Reader v0.3.11` · Apple Silicon · 永久免费、已获 Apple 公证）：** [下载 KDNA Reader](https://aikdna.com/zh/downloads)（GitHub Releases 镜像：[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)） — 打开即可免登录离线阅读内置中英双语《AIKDNA 白皮书》与本地公开或口令保护 `.kdna` 文件，同时可选免费登录 `AIKDNA ID` 开启多标签对照。其他中英双语示范 `.kdna` 作品可免登录直接从 [aikdna.com/zh/explore](https://aikdna.com/zh/explore) 与 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases) 获取。（不提供在线托管 Web 阅读器；非 Mac 用户可使用 `@aikdna/kdna-cli`、`@aikdna/kdna-mcp-server` 或访问 [aikdna.com/zh/explore](https://aikdna.com/zh/explore)。）
-- **`.kdna` 原件直链下载（GitHub Release `kdna-whitepaper-2.2.1`）：**
-  - 中文版（`zh-CN`）：[`kdna-whitepaper-2.2.1.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)（SHA-256 `3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)）
-  - 英文版（`en`）：[`kdna-whitepaper-2.2.1.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.1/kdna-whitepaper-2.2.1.en.kdna)（SHA-256 `9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna)）
+- **macOS 桌面阅读器（`KDNA Reader v0.3.12` · Apple Silicon · 永久免费、已获 Apple 公证）：** [下载 KDNA Reader](https://aikdna.com/zh/downloads)（GitHub Releases 镜像：[`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)） — 打开即可免登录离线多标签阅读内置中英双语《AIKDNA 白皮书》`v2.2.2` 与本地公开或口令保护 `.kdna` 文件。其他中英双语示范 `.kdna` 作品可免登录直接从 [aikdna.com/zh/explore](https://aikdna.com/zh/explore) 与 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases) 获取。（不提供在线托管 Web 阅读器；非 Mac 用户可使用 `@aikdna/kdna-cli`、`@aikdna/kdna-mcp-server` 或访问 [aikdna.com/zh/explore](https://aikdna.com/zh/explore)。）
+- **`.kdna` 原件直链下载（GitHub Release `kdna-whitepaper-2.2.2`）：**
+  - 中文版（`zh-CN`）：[`kdna-whitepaper-2.2.2.zh-CN.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna)（SHA-256 `983dc6dde119cd71c23f4155b574f2ae766147090c4c2729de58ecdb18ce12f4` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna)）
+  - 英文版（`en`）：[`kdna-whitepaper-2.2.2.en.kdna`](https://github.com/aikdna/kdna-assets/releases/download/kdna-whitepaper-2.2.2/kdna-whitepaper-2.2.2.en.kdna)（SHA-256 `1f9caa0702b67da0ba107886b41e8086cb26b95edfe443b003684e621d2f0dc4` · [CDN 直链](https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.en.kdna)）
 
 ---
 
@@ -71,6 +71,6 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.48.0 read locked.kdna \
 | [`aikdna/kdna`](https://github.com/aikdna/kdna) | 开放协议规范、Schema、一致性测试套件、`@aikdna/kdna-core@0.38.0` / `@aikdna/kdna-read@0.14.0` 与 Python SDK（`aikdna==0.9.2`） |
 | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | 官方命令行工具（`@aikdna/kdna-cli@0.48.0`）：拉取、创建、口令加密、校验、按需读取、对比差异与修订 |
 | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | Agent 技能包（`kdna-creator`、`kdna-loader`）与可选本地 stdio MCP 适配器（`@aikdna/kdna-mcp-server@0.10.0`） |
-| [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | 开源桌面工作台（`v0.2.1`，`Apache-2.0`，公开预览版），可在 AI 协作任务中使用本地 `.kdna` 作品 |
-| [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | 官方公开 `.kdna` 作品仓库（含中英双语《AIKDNA 白皮书》`2.2.1`） |
-| [KDNA Reader 桌面版 `v0.3.11`](https://aikdna.com/zh/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | 永久免费 macOS（Apple Silicon）桌面阅读器（免登录离线阅读内置《AIKDNA 白皮书》与本地 `.kdna` 文件，可选免费 `AIKDNA ID` 开启多标签对照；不提供在线托管 Web 阅读器，非 Mac 用户可使用 CLI、MCP 或 `/explore` 网页） |
+| [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) | 开源桌面工作台（`v0.2.2`，`Apache-2.0`，公开预览版），可在 AI 协作任务中使用本地 `.kdna` 作品 |
+| [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) | 官方公开 `.kdna` 作品仓库（含中英双语《AIKDNA 白皮书》`2.2.2`） |
+| [KDNA Reader 桌面版 `v0.3.12`](https://aikdna.com/zh/downloads) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) | 永久免费 macOS（Apple Silicon）桌面阅读器（免登录离线多标签阅读内置《AIKDNA 白皮书》`v2.2.2` 与本地 `.kdna` 文件；不提供在线托管 Web 阅读器，非 Mac 用户可使用 CLI、MCP 或 `/explore` 网页） |

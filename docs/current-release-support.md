@@ -1,6 +1,6 @@
 # Current Release Support & Distribution History
 
-Updated: `2026-12-23`. The machine-readable source of truth for all published npm versions, SHA-256 digests, and preserved preview tags is [`release-coordinates.json`](./release-coordinates.json).
+Updated: `2026-12-26`. The machine-readable source of truth for all published npm versions, SHA-256 digests, and preserved preview tags is [`release-coordinates.json`](./release-coordinates.json).
 
 Compatibility and conformance checks use the frozen source snapshots recorded in [`ecosystem-manifest.json`](../ecosystem-manifest.json). The active release table follows the separately verified registry coordinates above.
 
@@ -16,7 +16,7 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `@aikdna/kdna-mcp-server` | `0.10.0` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 | `aikdna` (PyPI) | `0.9.2` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
 
-**Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.3.11` (Build 38)** (DMG `9cc0e732…` · ZIP `b30b7e53…`), **KDNA Work `v0.2.1`** (`Public preview`, `Apache-2.0`, DMG `35f1b435…`), and ***AIKDNA Whitepaper* `2.2.1`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `3173893d…` · EN `9c9ea5fd…`).
+**Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.3.12` (Build 39)** (DMG `eac739d9…` · ZIP `1833c6e6…`), **KDNA Work `v0.2.2`** (`Public preview`, `Apache-2.0`, DMG `e48d9e09…`), and ***AIKDNA Whitepaper* `2.2.2`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `983dc6dd…` · EN `1f9caa07…`).
 
 ## Preserved Legacy Packages (Container `0.5.0` & Compatibility)
 

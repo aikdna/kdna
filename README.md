@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.1</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.11</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
+    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.2</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.12</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
   </p>
 </div>
 
@@ -57,18 +57,18 @@ npx -y @aikdna/kdna-cli@0.48.0 read code-review-system.en.kdna \
 pip install aikdna==0.9.2
 
 # macOS Desktop Apps (Homebrew Cask)
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.11 (3D helix viewer)
-brew install --cask kdna-work                             # KDNA Work v0.2.1 (Apache-2.0 workstation)
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.12 (3D helix viewer)
+brew install --cask kdna-work                             # KDNA Work v0.2.2 (Apache-2.0 workstation)
 ```
 
 ---
 
-## Flagship Work: *AIKDNA Whitepaper* `2.2.1`
+## Flagship Work: *AIKDNA Whitepaper* `2.2.2`
 
-Our reference public judgment work—***AIKDNA Whitepaper* `2.2.1`** (*《AIKDNA白皮书》*, authored by Zhang Ling / 张零 · `CC BY 4.0` · Container `0.6.0` · **`44` judgments · `7` conflict brakes**)—ships in equivalent English and Chinese `.kdna` editions:
+Our reference public judgment work—***AIKDNA Whitepaper* `2.2.2`** (*《AIKDNA白皮书》*, authored by Zhang Ling / 张零 · `CC BY 4.0` · Container `0.6.0` · **`44` judgments · `7` conflict brakes**)—ships in equivalent English and Chinese `.kdna` editions:
 
-- **Direct CDN (`dl.aikdna.com`):** [English `2.2.1`](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna) · [Chinese `2.2.1`](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)
-- **GitHub Releases & SHA-256 Mirrors:** [`aikdna/kdna-assets` (`kdna-whitepaper-2.2.1`)](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.2.1)
+- **Direct CDN (`dl.aikdna.com`):** [English `2.2.2`](https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.en.kdna) · [Chinese `2.2.2`](https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna)
+- **GitHub Releases & SHA-256 Mirrors:** [`aikdna/kdna-assets` (`kdna-whitepaper-2.2.2`)](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.2.2)
 - **Permanent Academic Citation:** Zenodo Concept DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588)
 
 ---
@@ -88,9 +88,9 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.1`** (*《AIKDNA
 | **Protocol, Core, Read & Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *(this repo)* | Core `0.38.0` · Read `0.14.0` · PyPI `aikdna==0.9.2` | Container `0.6.0` specs, conformance vectors, JS & Python SDKs |
 | **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.48.0` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
 | **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.10.0` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
-| **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.1` (`Public preview` · `Apache-2.0`) | Local-first BYO-LLM / Ollama desktop workstation & `.kdna` studio |
-| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.11` (macOS signed; Linux/macOS preview) | Free local `.kdna` reader & 3D judgment helix inspector |
-| **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.1` + 4 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
+| **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.2` (`Public preview` · `Apache-2.0`) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
+| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.12` (macOS Apple Silicon, Apple-notarized) | Free local `.kdna` reader & 3D judgment helix inspector |
+| **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.2` + 5 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
 | **Homebrew Tap** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | Official macOS Homebrew Cask formulas |
 
 ---
@@ -147,19 +147,19 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.48.0 read locked.kdna \
 ```
 
 > **Copy &amp; paste to your Agent (Claude Code / Cursor / Codex / Antigravity; requires Node.js `>=22`):**
-> `Download kdna-whitepaper-2.2.1.en.kdna from https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.en.kdna, run npx -y @aikdna/kdna-cli@0.48.0 read kdna-whitepaper-2.2.1.en.kdna --mode catalog --format human --allow-read to browse the 44-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
+> `Download kdna-whitepaper-2.2.2.en.kdna from https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.en.kdna, run npx -y @aikdna/kdna-cli@0.48.0 read kdna-whitepaper-2.2.2.en.kdna --mode catalog --format human --allow-read to browse the 44-question catalog, and then read the relevant judgments for my question via --mode exact_selection --judgment-id <id1,id2> --format human --allow-read (always pass --format human or --compact; do not use whole_asset).`
 
 - **Guides:** [Start Here](./docs/start-here.md) · [Why KDNA](./docs/why-kdna.md) · [Authoring Guide](./docs/authoring-guide.md) · [Agent Entry](./docs/agent-entry.md) · [Core Specification](./SPEC.md) · [Core Narrative &amp; Boundaries](./docs/core-narrative-and-boundaries.md) · [Public Roadmap](./docs/public-roadmap.md)
 
 </details>
 
 <details>
-<summary><strong>Published Package Coordinates, SHA-256 Digests &amp; Whitepaper 2.2.1 Checksums</strong></summary>
+<summary><strong>Published Package Coordinates, SHA-256 Digests &amp; Whitepaper 2.2.2 Checksums</strong></summary>
 
 <br />
 
 <!-- release-coordinates:begin source=docs/release-coordinates.json -->
-**Current publication state (2026-12-23).** Active Container `0.6.0` stable npm coordinates are
+**Current publication state (2026-12-26).** Active Container `0.6.0` stable npm coordinates are
 published from their reviewed source commits (archived Container `0.5.0` Studio packages remain recorded in
 [release-coordinates.json](./docs/release-coordinates.json) and [current-release-support.md](./docs/current-release-support.md)):
 
@@ -177,20 +177,20 @@ earlier `latest` values stay in the
 This wave keeps every already-published preview tag unchanged, and **R2** remains a live channel label rather than a relabeled generation.
 <!-- release-coordinates:end -->
 
-#### Additional Live Coordinates, Desktop Apps &amp; Whitepaper `2.2.1` SHA-256
+#### Additional Live Coordinates, Desktop Apps &amp; Whitepaper `2.2.2` SHA-256
 
 - **MCP Server (`@aikdna/kdna-mcp-server@0.10.0`):** SHA-256 `f6a64b872813089b530e6d81d001cc6ea7683b1758348e089fc9d51e7b45e78c`
 - **Python SDK (`aikdna==0.9.2` on PyPI):**
   - Wheel (`aikdna-0.9.2-py3-none-any.whl`): `b4103afa4f72995eff5f000f2e98b5872c4a46030bdadbfac8c03b730fc7f9f0`
   - Source (`aikdna-0.9.2.tar.gz`): `9e8915c6951db9852cccc9c73b91c5bf48c123742b85293967834a2b212874d1`
-- **KDNA Reader `v0.3.11` (Build 38 · macOS Apple Silicon):**
-  - `KDNA-Reader-0.3.11-build38-arm64.dmg` (`6,984,302` B): `9cc0e732e7f5ac67c1b96770617bab4d340c683344fd4c87bfbe08138b45aff9`
-  - `KDNA-Reader-0.3.11-build38-arm64.zip` (`6,894,761` B): `b30b7e53db5df9cde9a05bee07d67234fb14fa64a5b20ac7b9feddee98460def`
-- **KDNA Work `v0.2.1` (`Public preview` · macOS Apple Silicon):**
-  - `kdna-work_0.2.1_aarch64.dmg` (`158,235,731` B): `35f1b435f6f63d3eb37dba0a619a291dc7e6208f206bbdf521b64b3f49e3af0d`
-- ***AIKDNA Whitepaper* `2.2.1` (`CC BY 4.0`, Container `0.6.0`, `44` judgments / `7` conflict brakes):**
-  - `kdna-whitepaper-2.2.1.en.kdna` (`5,440,175` B): `9c9ea5fd8228679e2ada5b19cad01a22f1d756d313582e0d27985da910c65ef3`
-  - `kdna-whitepaper-2.2.1.zh-CN.kdna` (`5,328,835` B): `3173893dccceea709fcc646ccdb53431c3d706644056c92a102d2cdbaf7f552a`
+- **KDNA Reader `v0.3.12` (Build 39 · macOS Apple Silicon):**
+  - `KDNA-Reader-0.3.12-build39-arm64.dmg` (`7,584,660` B): `eac739d9eb9c56f6edf97ae986a5b4cd585edc64d7c5366cec5035d94e22d53a`
+  - `KDNA-Reader-0.3.12-build39-arm64.zip` (`6,901,103` B): `1833c6e65a240ff88261aab07d2cdd4ad494bb9cc1429f8366e70d400467faa4`
+- **KDNA Work `v0.2.2` (`Public preview` · macOS Apple Silicon):**
+  - `kdna-work-macos-arm64.dmg` (`159,068,719` B): `e48d9e0945a3dab38bbe0d5ae6f1c2793f12a0d1c60f7cfde3e3f83023345d35`
+- ***AIKDNA Whitepaper* `2.2.2` (`CC BY 4.0`, Container `0.6.0`, `44` judgments / `7` conflict brakes):**
+  - `kdna-whitepaper-2.2.2.en.kdna` (`5,600,956` B): `1f9caa0702b67da0ba107886b41e8086cb26b95edfe443b003684e621d2f0dc4`
+  - `kdna-whitepaper-2.2.2.zh-CN.kdna` (`5,385,169` B): `983dc6dde119cd71c23f4155b574f2ae766147090c4c2729de58ecdb18ce12f4`
 
 </details>
 
