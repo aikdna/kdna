@@ -1,6 +1,6 @@
 # KDNA Authoring Quality and Tiered Gate Contract
 
-**Status:** Active normative contract (`kdna.quality-contract/1`, version `1.0.0`)
+**Status:** Active normative contract (`kdna.quality-contract/1`, version `1.1.0`)
 **Machine-readable single source of truth:** [`schema/quality-contract.json`](../schema/quality-contract.json)
 
 ---
@@ -62,6 +62,7 @@ Downstream validators (CLI, Studio, CI) enforce these rules deterministically wi
 | `qa_polarity_consistency` | `error` | Reject answering an open-ended question (`如何`/`为什么`/`哪些`/`怎样`/`how`/`why`/`which`/`what`) with a bare binary lead (`不是。`/`是的。`/`明确拒绝`/`No.`/`Yes.`). |
 | `register_purity` | `warning` | Flag domain-mismatched engineering, legal, or customer-support jargon (such as `严禁`, `核实`, `用户` inside interpersonal philosophy, or boilerplate `说明性情境：`). |
 | `no_near_duplicate_focus` | `warning` | Flag exact and near-duplicate `focus` strings after punctuation and whitespace normalization. |
+| `highest_question_form` | `warning` | Asset-level `highest_question` should be phrased as a genuine inquiry ending with `?` or `？` (single or compound multi-question framing permitted; declarative statements without a trailing question mark emit a warning). |
 
 ---
 
