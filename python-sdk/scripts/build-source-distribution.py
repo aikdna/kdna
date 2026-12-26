@@ -60,11 +60,21 @@ def build(output):
             raise ValueError("Retired source or local cache entered the distribution")
         if len(names) != len(set(names)):
             raise ValueError("Duplicate distribution member")
-        for line in [f"Name: aikdna", f"Version: {version}", f"Requires-Python: {requires_python}", "License-Expression: Apache-2.0"]:
-            if line not in metadata.splitlines():
-                raise ValueError("Distribution metadata differs from the source candidate")
-        if any(line.startswith("Requires-Dist:") for line in metadata.split("\n\n", 1)[0].splitlines()):
-            raise ValueError("Unexpected runtime dependency")
+        header_lines = metadata.split("\n\n", 1)[0].splitlines()
+        for line in [
+            "Name: aikdna",
+            f"Version: {version}",
+            f"Requires-Python: {requires_python}",
+            "License-Expression: Apache-2.0",
+            "Provides-Extra: crypto",
+            'Requires-Dist: cryptography>=42.0; extra == "crypto"',
+            'Requires-Dist: argon2-cffi>=23.1; extra == "crypto"',
+        ]:
+            if line not in header_lines:
+                raise ValueError(f"Distribution metadata differs from the source candidate (missing {line!r})")
+        for line in header_lines:
+            if line.startswith("Requires-Dist:") and '; extra == "' not in line:
+                raise ValueError(f"Unexpected unconditional runtime dependency: {line}")
         artifacts.append({"file": filename, "bytes": artifact.stat().st_size,
                           "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(), "members": len(names)})
     report = {"format": "kdna.python-source-artifacts/1", "name": project["name"], "version": version,

@@ -485,6 +485,9 @@ function readPublicSectionsSource(sourceBytes) {
   const manifest = C.strict.parseJson(entries['kdna.json']);
   C.assertLoaderCompatible(manifest);
   C.validate('Manifest06Candidate', manifest);
+  if (manifest.payload.encoding === 'strict-cbor-frames-compressed/1' && sourceBytes.length > LIMITS.compressedContainer) {
+    C.need(false, 'READ_CORE_INVALID');
+  }
   if (manifest.payload.encrypted || manifest.encryption || manifest.entitlement) {
     throw protectionError('DECLARATION_CONFLICT', 'Input is already protected; use produceProtectedSectionRevisionBytesWithHostCrypto', 'declaration');
   }

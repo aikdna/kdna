@@ -108,6 +108,29 @@ class BuildBackendAllowlistTests(unittest.TestCase):
             self.assertFalse(any(forbidden in m for m in wheel_members), forbidden)
             self.assertFalse(any(forbidden in m for m in sdist_members), forbidden)
 
+        # Verify zero unconditional Requires-Dist and exact optional `crypto` extra metadata
+        with zipfile.ZipFile(out_dir / wheel_name) as zf:
+            wheel_meta = zf.read(f'{dist_info}/METADATA').decode('utf-8')
+        with tarfile.open(out_dir / sdist_name, 'r:gz') as tf:
+            sdist_meta = tf.extractfile(f'{prefix}PKG-INFO').read().decode('utf-8')
+        self.assertEqual(wheel_meta, sdist_meta)
+        header_lines = wheel_meta.split('\n\n', 1)[0].splitlines()
+        self.assertIn('Provides-Extra: crypto', header_lines)
+        self.assertIn('Requires-Dist: cryptography>=42.0; extra == "crypto"', header_lines)
+        self.assertIn('Requires-Dist: argon2-cffi>=23.1; extra == "crypto"', header_lines)
+        for line in header_lines:
+            if line.startswith('Requires-Dist:'):
+                self.assertIn('; extra == "', line)
+
+        # Verify Python 3.10 fallback TOML parser matches tomllib on pyproject.toml
+        pyproject_text = (sdk_copy / 'pyproject.toml').read_text(encoding='utf-8')
+        fallback_parsed = backend._parse_project_metadata_fallback(pyproject_text)
+        self.assertEqual(fallback_parsed['dependencies'], [])
+        self.assertEqual(
+            fallback_parsed['optional-dependencies'],
+            {'crypto': ['cryptography>=42.0', 'argon2-cffi>=23.1']},
+        )
+
     def test_unlisted_prototype_directory_or_file_rejected_fail_closed(self):
         leak_cases = (
             ('phase_b_impl_py', 'kdna/_phase_b_070_impl/leak.py', 'LEAK = True\n'),

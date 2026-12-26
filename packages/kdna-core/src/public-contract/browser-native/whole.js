@@ -5,7 +5,7 @@ const {authorities}=require('../section-browser-state.js');
 const definition=require('../browserwhole06/descriptor.json'),validators=require('../browserwhole06/validators.cjs');
 const {ownBytes}=require('./section-owned-bytes-browser.js');
 const {openOwnedSectionCapture}=require('./section-capture-bytes.js');
-const {parseSectionContainer}=require('./section-container.js'),{inflate}=require('./portable-inflate.js');
+const {parseSectionContainer,LIMITS}=require('./section-container.js'),{inflate}=require('./portable-inflate.js');
 const {restoreWholeFrames}=require('./section-frame-graph.js'),{reconstructPayload}=require('./section-reconstruct.js');
 const {observeWhole}=require('./section-digests.js'),{validateDecodedPayload,assertContentBindings}=require('./semantic-admission.js');
 const {buildIR}=require('./canonical-ir.js'),{digestCanonical,evidence}=require('./digests.js');
@@ -53,6 +53,7 @@ async function admitSectionBytesBrowser(input,admitted,authority){
   try{owned=ownBytes(input);}catch{C.need(false,'READ_INPUT_INVALID');}length=owned.length;
   capture=await openOwnedSectionCapture(owned,io);stage='metadata';
   const manifest=C.strict.parseJson(capture.manifestBytes);C.assertLoaderCompatible(manifest);C.validate('Manifest06Candidate',manifest);
+  if(manifest.payload.encoding==='strict-cbor-frames-compressed/1')C.need(length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
   if(manifest.payload.encrypted||manifest.encryption||manifest.entitlement)return failure('unsupported','PROTECTION_BINDING_UNIMPLEMENTED');
   const {authorize,policy:signaturePolicy}=record,oldContext=signatures.authorizationContext({},capture,signaturePolicy);
   const authorization=typed('NativeBrowserSectionByteAuthorityContext06',{contract,operation:'admit_owned_whole',request:structuredClone(request.data),request_digest:request.digest,input_observation:observation(),manifest_identity:{asset_id:manifest.asset_id,asset_version:manifest.version,judgment_version:manifest.judgment_version},signature_policy:signaturePolicy,signature_policy_digest:oldContext.signature_policy_digest,signature_read_intent:oldContext.signature_read_intent,signature_read_intent_digest:oldContext.signature_read_intent_digest});

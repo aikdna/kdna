@@ -339,7 +339,7 @@ async function admitBrowserWhole(bytes) {
   );
 }
 
-test('cmp-case-01 & cmp-case-02: default remains STORED and Tier-0 compresses non-section members with identical C, E, and ir_digest', async () => {
+test('cmp-case-01 & cmp-case-02: default is Tier-1, explicit opt-out is STORED, and Tier-0 compresses non-section members with identical C, E, and ir_digest', async () => {
   const compressibleNote = Buffer.from('Repeated attachment prose line.\n'.repeat(200), 'utf8');
   const incompressibleBin = crypto.randomBytes(128);
   const input = makeWhitepaper40Input({
@@ -350,9 +350,14 @@ test('cmp-case-01 & cmp-case-02: default remains STORED and Tier-0 compresses no
     ],
   });
 
-  const stored = createSectionAssetBytes(input);
+  const defaultTier1 = createSectionAssetBytes(input);
+  const stored = createSectionAssetBytes(input, { compression: 'none' });
+  const uncompressedOptOut = createSectionAssetBytes(input, { uncompressed: true });
   const tier0 = createSectionAssetBytes(input, { compression: 'rfc0024-tier0' });
 
+  assert.equal(defaultTier1.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
+  assert.equal(defaultTier1.ir_digest, stored.ir_digest);
+  assert.equal(Buffer.compare(Buffer.from(stored.bytes), Buffer.from(uncompressedOptOut.bytes)), 0);
   assert.equal(stored.manifest.payload.encoding, 'strict-cbor-frames');
   assert.equal(tier0.manifest.payload.encoding, 'strict-cbor-frames');
   assert.equal(stored.ir_digest, tier0.ir_digest);
@@ -385,7 +390,7 @@ test('cmp-case-01 & cmp-case-02: default remains STORED and Tier-0 compresses no
 test('cmp-case-03, cmp-case-05, cmp-case-06, cmp-case-08: 40-judgment whitepaper-scale Tier-1 achieves >75% reduction with 100% ir_digest parity and Node/Browser parity', async () => {
   const input = makeWhitepaper40Input({ judgmentCount: 40 });
   const { storedByteLen, storedIrDigest } = (() => {
-    const stored = createSectionAssetBytes(input);
+    const stored = createSectionAssetBytes(input, { compression: 'none' });
     return { storedByteLen: stored.bytes.length, storedIrDigest: stored.ir_digest };
   })();
 
@@ -605,7 +610,7 @@ test('cmp-case-07: RFC-0018 password-protected container never compresses AEAD p
 test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, digest, codec, and min_loader_version rejections', async () => {
   const input = makeWhitepaper40Input({ judgmentCount: 3 });
   const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
-  const stored = createSectionAssetBytes(input);
+  const stored = createSectionAssetBytes(input, { compression: 'none' });
   const tier1Zip = inspectZipHeaders(tier1.bytes);
   const storedZip = inspectZipHeaders(stored.bytes);
 
@@ -736,7 +741,7 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     }
   }
 
-  // cmp-neg-07: aggregate decompressed bomb (legal content frames <= 16 MiB and <= 100:1, sum > LIMITS.total 24 MiB)
+  // cmp-neg-07: aggregate decompressed bomb (legal content frames <= 16 MiB and <= 100:1, sum > LIMITS.total 64 MiB)
   {
     const { Encoder } = require('cbor-x/index-no-eval');
     const cborEnc = new Encoder({ useRecords: false, mapsAsObjects: true, structuredClone: false, alwaysUseFloat: true });
@@ -755,9 +760,13 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     const validLargeComp = zlib.deflateRawSync(validLargeCbor);
     assert.ok(validLargeCbor.length > 8 * 1024 * 1024 && validLargeCbor.length <= LIMITS.entry);
     assert.ok(validLargeCbor.length / validLargeComp.length <= LIMITS.ratio);
+    assert.ok(validLargeCbor.length * 8 > LIMITS.total);
     const largeDigest = 'sha256:' + crypto.createHash('sha256').update(validLargeCbor).digest('hex');
 
-    const specs = toSpecs(tier1Zip.entries);
+    const bombZip = inspectZipHeaders(
+      createSectionAssetBytes(makeWhitepaper40Input({ judgmentCount: 8 }), { compression: 'rfc0024-tier1' }).bytes,
+    );
+    const specs = toSpecs(bombZip.entries);
     const kdnaIdx = specs.findIndex((s) => s.name === 'kdna.json');
     const manifest = JSON.parse(specs[kdnaIdx].uncompressedData.toString('utf8'));
     const t0 = manifest.payload.tables.find((r) => r.section_id === 'table:sections:0');
@@ -766,11 +775,9 @@ test('cmp-neg-01..cmp-neg-12: fail-closed security, zip-bomb, corrupt stream, di
     );
     const t0Raw = origPackByName.get(t0.member).subarray(t0.offset_bytes, t0.offset_bytes + t0.stored_length_bytes);
     const sectionRows = decodePayload(t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw);
-    const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
-    const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
-    const r2 = sectionRows.find((r) => r.section_id === 'topic:j:2');
-    const mutatedIds = new Set([r0.section_id, r1.section_id, r2.section_id]);
-    for (const r of [r0, r1, r2]) {
+    const mutatedRows = Array.from({ length: 8 }, (_, idx) => sectionRows.find((r) => r.section_id === `topic:j:${idx}`));
+    const mutatedIds = new Set(mutatedRows.map((r) => r.section_id));
+    for (const r of mutatedRows) {
       r.compression = 'deflate-raw';
       r.stored_length_bytes = validLargeComp.length;
       r.decoded_length_bytes = validLargeCbor.length;
@@ -1022,10 +1029,7 @@ test('P0-2: checksums & signatures repacking preserves Tier-0 DEFLATE on tier0/t
 
     for (const mode of ['none', 'rfc0024-tier0', 'rfc0024-tier1']) {
       const input = makeWhitepaper40Input({ judgmentCount: 12 });
-      const created = createSectionAssetBytes(
-        input,
-        mode === 'none' ? { includeChecksums: false } : { compression: mode, includeChecksums: false },
-      );
+      const created = createSectionAssetBytes(input, { compression: mode, checksums: false });
       const srcPath = path.join(tmpDir, `src-${mode}.kdna`);
       fs.writeFileSync(srcPath, created.bytes);
 
@@ -1104,7 +1108,8 @@ test('P0-2: checksums & signatures repacking preserves Tier-0 DEFLATE on tier0/t
 test('unified 16 MiB / 24 MiB ceiling: >12 MiB decoded Tier-1 container and >6 MiB encrypted payload succeed', async () => {
   const { decodeEnvelope } = require('../src/public-contract/protection-envelope-codec.js');
   assert.equal(LIMITS.entry, 16 * 1024 * 1024);
-  assert.equal(LIMITS.total, 24 * 1024 * 1024);
+  assert.equal(LIMITS.total, 64 * 1024 * 1024);
+  assert.equal(LIMITS.compressedContainer, 16 * 1024 * 1024);
 
   // 1. Positive >12 MiB decoded 0.6.0 Tier-1 container (~14.5 MiB decoded frames <= 24 MiB total)
   const bigInput = makeWhitepaper40Input({ judgmentCount: 26 });

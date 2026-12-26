@@ -297,8 +297,9 @@ function buildZip(entrySpecs) {
 
 test('cmp-case-04: 40-judgment Tier-1 container supports whole_asset, overview, catalog, bounded exact_selection, and expand in kdna-read', async () => {
   const input = makeWhitepaper40Input(40);
-  const stored = createSectionAssetBytes(input);
-  const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
+  const stored = createSectionAssetBytes(input, { compression: 'none' });
+  const tier1 = createSectionAssetBytes(input);
+  assert.equal(tier1.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
   assert.equal(stored.ir_digest, tier1.ir_digest);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-read-rfc0024-'));

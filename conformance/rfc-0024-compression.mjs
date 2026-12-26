@@ -371,10 +371,13 @@ function mutateManifest(zipInfo, mutator) {
   return buildCustomZip(specs);
 }
 
-test('V-CMP-01: existing Container 0.6.0 all-STORED (method=0) asset keeps identical A, C, E, ir_digest', async () => {
+test('V-CMP-01: existing Container 0.6.0 all-STORED (method=0) asset keeps identical A, C, E, ir_digest and default write uses Tier-1', async () => {
   const input = makeFixtureInput({ judgmentCount: 4 });
-  const storedA = createSectionAssetBytes(input);
-  const storedB = createSectionAssetBytes(input);
+  const storedA = createSectionAssetBytes(input, { compression: 'none' });
+  const storedB = createSectionAssetBytes(input, { uncompressed: true });
+  const defaultTier1 = createSectionAssetBytes(input);
+  assert.equal(defaultTier1.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
+  assert.equal(defaultTier1.ir_digest, storedA.ir_digest);
   assert.equal(Buffer.compare(Buffer.from(storedA.bytes), Buffer.from(storedB.bytes)), 0);
   assert.equal(storedA.digests.A, storedB.digests.A);
   assert.equal(storedA.digests.C, storedB.digests.C);
@@ -383,7 +386,7 @@ test('V-CMP-01: existing Container 0.6.0 all-STORED (method=0) asset keeps ident
   const zip = inspectZipHeaders(storedA.bytes);
   assert.ok(
     zip.entries.every((e) => e.method === 0),
-    'Default build must use STORED method=0',
+    'Explicit opt-out build must use STORED method=0',
   );
   for (const res of await admitAllRuntimes(storedA.bytes)) {
     assert.equal(res.status, 'accepted');
@@ -406,7 +409,7 @@ test('V-CMP-02: Tier 0 0.6.0 asset compresses non-section members and preserves 
       { name: 'attachments/random.bin', bytes: crypto.randomBytes(128) },
     ],
   });
-  const stored = createSectionAssetBytes(input);
+  const stored = createSectionAssetBytes(input, { compression: 'none' });
   const tier0 = createSectionAssetBytes(input, { compression: 'rfc0024-tier0' });
   assert.equal(tier0.manifest.payload.encoding, 'strict-cbor-frames');
   assert.equal(tier0.digests.C, stored.digests.C);
@@ -432,7 +435,7 @@ test('V-CMP-02: Tier 0 0.6.0 asset compresses non-section members and preserves 
 
 test('V-CMP-03: Tier 1 per-frame deflate-raw asset in whole_asset mode matches uncompressed ir_digest verbatim', async () => {
   const input = makeFixtureInput({ judgmentCount: 8 });
-  const stored = createSectionAssetBytes(input);
+  const stored = createSectionAssetBytes(input, { compression: 'none' });
   const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
   assert.equal(tier1.manifest.payload.encoding, 'strict-cbor-frames-compressed/1');
   assert.equal(tier1.ir_digest, stored.ir_digest);
@@ -602,7 +605,7 @@ test('V-CMP-06: cross-encoder interoperability across Node zlib L6, Browser pako
 test('V-CMP-07: producer outputs canonical ZIP framing (mimetype offset 0 STORED, sorted UTF-8, zero timestamps/extras/gaps)', () => {
   const input = makeFixtureInput({ judgmentCount: 4 });
   for (const out of [
-    createSectionAssetBytes(input),
+    createSectionAssetBytes(input, { compression: 'none' }),
     createSectionAssetBytes(input, { compression: 'rfc0024-tier0' }),
     createSectionAssetBytes(input, { compression: 'rfc0024-tier1' }),
   ]) {
@@ -649,7 +652,9 @@ test('V-CMP-08: compressed mimetype (method=8) rejects fail-closed with READ_COR
 });
 
 test('V-CMP-09: 0.6.0 compressed sections/pack-0.kdnab ZIP entry (method=8) rejects fail-closed with READ_CORE_INVALID', async () => {
-  const stored = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }));
+  const stored = createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+    compression: 'none',
+  });
   const specs = toZipSpecs(inspectZipHeaders(stored.bytes).entries);
   const idx = specs.findIndex((s) => s.name === 'sections/pack-0.kdnab');
   specs[idx] = {
@@ -768,7 +773,9 @@ test('V-CMP-13: inflate bomb exceeding declared decoded_length_bytes or LIMITS.e
   }
 });
 
-test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (24 MiB) rejects with READ_CORE_INVALID', async () => {
+test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (64 MiB) rejects with READ_CORE_INVALID', async () => {
+  assert.equal(LIMITS.total, 64 * 1024 * 1024);
+  assert.equal(LIMITS.compressedContainer, 16 * 1024 * 1024);
   const { Encoder } = require('cbor-x/index-no-eval');
   const { decodePayload } = require('../packages/kdna-core/src/public-contract/cbor.js');
   const cborEnc = new Encoder({
@@ -792,10 +799,11 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (24 MiB) reje
   const largeDeflated = zlib.deflateRawSync(largeCbor);
   assert.ok(largeCbor.length > 8 * 1024 * 1024 && largeCbor.length <= LIMITS.entry);
   assert.ok(largeCbor.length / largeDeflated.length <= LIMITS.ratio);
+  assert.ok(largeCbor.length * 8 > LIMITS.total);
   const largeDigest = 'sha256:' + crypto.createHash('sha256').update(largeCbor).digest('hex');
 
   const tier1Zip = inspectZipHeaders(
-    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 3 }), {
+    createSectionAssetBytes(makeFixtureInput({ judgmentCount: 8 }), {
       compression: 'rfc0024-tier1',
     }).bytes,
   );
@@ -812,11 +820,11 @@ test('V-CMP-14: aggregate decompressed bomb exceeding LIMITS.total (24 MiB) reje
   const sectionRows = decodePayload(
     t0.compression === 'deflate-raw' ? zlib.inflateRawSync(t0Raw) : t0Raw,
   );
-  const r0 = sectionRows.find((r) => r.section_id === 'topic:j:0');
-  const r1 = sectionRows.find((r) => r.section_id === 'topic:j:1');
-  const r2 = sectionRows.find((r) => r.section_id === 'topic:j:2');
-  const mutatedIds = new Set([r0.section_id, r1.section_id, r2.section_id]);
-  for (const r of [r0, r1, r2]) {
+  const mutatedRows = Array.from({ length: 8 }, (_, idx) =>
+    sectionRows.find((r) => r.section_id === `topic:j:${idx}`),
+  );
+  const mutatedIds = new Set(mutatedRows.map((r) => r.section_id));
+  for (const r of mutatedRows) {
     r.compression = 'deflate-raw';
     r.stored_length_bytes = largeDeflated.length;
     r.decoded_length_bytes = largeCbor.length;

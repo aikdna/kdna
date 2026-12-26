@@ -1,7 +1,7 @@
 'use strict';
 const C=require('./section-common.js');
 const D=require('./digests.js');
-const {parseSectionContainer,inflateRawStrict}=require('./section-container.js');
+const {parseSectionContainer,inflateRawStrict,LIMITS}=require('./section-container.js');
 const {restoreWholeFrames}=require('./section-frame-graph.js');
 const {reconstructPayload}=require('./section-reconstruct.js');
 const {validateDecodedPayload,assertContentBindings}=require('./semantic-admission.js');
@@ -20,6 +20,7 @@ function admitPublicBytes(bytes,signaturePolicy,captureId,requestDigest,manifest
   const manifest=C.strict.parseJson(entries['kdna.json']);
   C.assertLoaderCompatible(manifest);
   C.validate('Manifest06Candidate',manifest);
+  if(manifest.payload.encoding==='strict-cbor-frames-compressed/1')C.need(bytes.length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
   C.need(!manifest.payload.encrypted&&!manifest.encryption&&!manifest.entitlement,'PROTECTION_BINDING_UNIMPLEMENTED');
   const restored=restoreWholeFrames(entries,manifest);
   const payload=reconstructPayload(restored.ir);

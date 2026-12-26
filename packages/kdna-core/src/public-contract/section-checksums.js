@@ -1,5 +1,5 @@
 'use strict';
-const C=require('./section-common.js'),{digest}=require('./digests.js'),{observeWhole}=require('./section-digests.js'),{parseSectionContainer,inflateRawStrict}=require('./section-container.js'),{encodeStored}=require('./container-writer.js');
+const C=require('./section-common.js'),{digest}=require('./digests.js'),{observeWhole}=require('./section-digests.js'),{parseSectionContainer,inflateRawStrict,LIMITS}=require('./section-container.js'),{encodeStored}=require('./container-writer.js');
 const PROFILE='kdna.checksums.document/2',VERSION='2.0.0-candidate';
 function invalid(field='/checksums.json',subject=null){try{C.need(false,'SECTION_CHECKSUMS_INVALID');}catch(e){e.diagnostic={field,subject:typeof subject==='string'&&C.strict.identifier(subject)?subject:null};throw e;}}
 function documentFor(entries,observations){const names=observations.E.member_names;return {profile:PROFILE,profile_version:VERSION,algorithm:'sha256',digest_profile:'kdna.digest-basis.runtime-entry-set',digest_profile_version:'0.3.0-candidate',covered_entries:[...names],entries:names.map(name=>({name,bytes:entries[name].length,digest:digest(entries[name])})),entry_set_digest:observations.E.digest};}
@@ -29,7 +29,9 @@ function produceChecksums(entries,manifest,observations,metadata,captureId,reque
  const members=metadata.map(row=>({name:row.name,mode:row.mode,bytes:row.name==='checksums.json'?documentBytes:entries[row.name]}));
  if(!Object.hasOwn(entries,'checksums.json'))members.push({name:'checksums.json',mode:0o100644,bytes:documentBytes});
  const hasDeflatedSource=metadata.some(row=>row.method===8&&!row.name.startsWith('sections/'))||manifest?.payload?.encoding==='strict-cbor-frames-compressed/1';
- const bytes=encodeStored(members,hasDeflatedSource?{compression:'rfc0024-tier0'}:{}),output=parseSectionContainer(bytes,inflateRawStrict);
+ const bytes=encodeStored(members,hasDeflatedSource?{compression:'rfc0024-tier0'}:{});
+ if(manifest?.payload?.encoding==='strict-cbor-frames-compressed/1')C.need(bytes.length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
+ const output=parseSectionContainer(bytes,inflateRawStrict);
  for(const [name,value]of Object.entries(entries))if(name!=='checksums.json')C.need(Buffer.from(output[name]).equals(Buffer.from(value)),'SECTION_PRODUCER_MEMBER_CHANGED');
  C.need(Object.keys(output).length===Object.keys(entries).length+(Object.hasOwn(entries,'checksums.json')?0:1),'SECTION_PRODUCER_MEMBER_CHANGED');
  const observed=observeWhole(bytes,output,manifest,packNames);C.need(observed.C===observations.C&&observed.E.digest===observations.E.digest,'SECTION_PRODUCER_DIGEST_CHANGED');

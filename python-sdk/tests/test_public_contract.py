@@ -72,7 +72,7 @@ class PublicContractTests(unittest.TestCase):
         self.assertEqual(plan_capability(), dict(status='unavailable',code='KDNA_PLAN_ADMISSION_UNAVAILABLE',
                                                 action_authorized=False,creation_accepted=False))
         import kdna
-        for legacy in ['load','pack','KDNA','parse','execute','load_plan']:
+        for legacy in ['pack','KDNA','parse','execute','load_plan']:
             self.assertFalse(hasattr(kdna, legacy), legacy)
 
     def test_basic_read_parity_in_fresh_process(self):

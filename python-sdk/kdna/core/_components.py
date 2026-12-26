@@ -7,6 +7,7 @@ REGISTRY = CONTRACT['component_semantics']
 DEFINITION = REGISTRY['definition']
 D = REGISTRY['definition_digest']
 LIMITS = DEFINITION['limits']
+MAX_COMPONENTS_PER_PAYLOAD = max(4096, LIMITS['components_per_payload'])
 CODES = dict(zip(('declaration', 'content', 'reference', 'cycle', 'limit', 'binding', 'adoption', 'presence'),
     ('READ_COMPONENT_DECLARATION_INVALID', 'READ_COMPONENT_CONTENT_INVALID', 'READ_COMPONENT_REFERENCE_INVALID',
      'READ_COMPONENT_GRAPH_CYCLE', 'READ_COMPONENT_LIMIT_EXCEEDED', 'READ_COMPONENT_BINDING_INVALID',
@@ -178,7 +179,7 @@ def resolve_components(payload):
     kinds = {carrier['id']: (kind, carrier) for kind, carrier in DEFINITION['carriers'].items()}
     profiles = {p['component_type']: p['profile_id'] for p in DEFINITION['profiles']}
     judgments = payload['judgments']
-    if sum(len(j.get('method', {}).get('components', [])) for j in judgments) > LIMITS['components_per_payload']:
+    if sum(len(j.get('method', {}).get('components', [])) for j in judgments) > MAX_COMPONENTS_PER_PAYLOAD:
         failure('limit')
     for judgment in judgments:
         if 'method' in judgment:

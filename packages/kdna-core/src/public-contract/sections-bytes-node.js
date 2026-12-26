@@ -4,7 +4,7 @@ const C=require('./section-common.js');
 const {requests,snapshots,byteOrigins}=require('./section-native-state.js');
 const {openOwnedSectionCapture}=require('./section-capture-bytes.js');
 const {ownBytes}=require('./section-owned-bytes.js');
-const {parseSectionContainer,inflateRawStrict}=require('./section-container.js');
+const {parseSectionContainer,inflateRawStrict,LIMITS}=require('./section-container.js');
 const {restoreWholeFrames}=require('./section-frame-graph.js');
 const {reconstructPayload}=require('./section-reconstruct.js');
 const {observeWhole}=require('./section-digests.js');
@@ -84,6 +84,7 @@ async function admitSectionBytesNode(input,admitted,authority){
   owned=ownBytes(input);length=owned.length;
   capture=await openOwnedSectionCapture(owned,io);
   stage='metadata';const manifest=C.strict.parseJson(capture.manifestBytes);C.assertLoaderCompatible(manifest);C.validate('Manifest06Candidate',manifest);
+  if(manifest.payload.encoding==='strict-cbor-frames-compressed/1')C.need(length<=LIMITS.compressedContainer,'READ_CORE_INVALID');
   if(manifest.payload.encrypted||manifest.encryption||manifest.entitlement)return failure('unsupported','PROTECTION_BINDING_UNIMPLEMENTED');
   const {authorize,policy:signaturePolicy}=authorityRecord;
   const oldContext=signatures.authorizationContext({},capture,signaturePolicy);

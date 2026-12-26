@@ -11,7 +11,7 @@ const {buildFrames, normalizeCompressionOptions} = require('./source-route-frame
 const {RFC0024_TIER1_MIN_LOADER_VERSION, compareLoaderVersions} = require('../loader-compatibility.js');
 const metadataCodec = require('./section-metadata-codec.js');
 const {encodeStored} = require('./container-writer.js');
-const {parseSectionContainer, inflateRawStrict} = require('./section-container.js');
+const {parseSectionContainer, inflateRawStrict, LIMITS} = require('./section-container.js');
 const {restoreWholeFrames} = require('./section-frame-graph.js');
 const {reconstructPayload} = require('./section-reconstruct.js');
 const {observeWhole} = require('./section-digests.js');
@@ -116,7 +116,7 @@ function ownInput(value) {
     if (!row.name.startsWith('attachments/')) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'input');
     const bytes = copyBytes(row.bytes);
     total += bytes.length;
-    if (!Number.isSafeInteger(total) || total > 25165824) C.need(false, 'READ_CORE_INVALID');
+    if (!Number.isSafeInteger(total) || total > LIMITS.total) C.need(false, 'READ_CORE_INVALID');
     members.push({name: row.name, type: 'file', mode: row.mode, bytes});
   }
   const input = {
@@ -218,6 +218,7 @@ function construct(owned, current, outputStage, compressionCfg) {
       ? {compression: 'rfc0024-tier0', deflateLevel: compressionCfg.deflateLevel}
       : {};
   const bytes = encodeStored(members, containerEncodeOpts);
+  if (compressionCfg.tier1) C.need(bytes.length <= LIMITS.compressedContainer, 'READ_CORE_INVALID');
   current('output');
   return {bytes, manifest, payload, members, actions, ir, metadata};
 }
@@ -230,6 +231,7 @@ function admitCreatedBytes(bytes) {
   if (Object.hasOwn(entries, 'checksums.json') || Object.hasOwn(entries, 'signature.kdsig')) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
   const manifest = C.strict.parseJson(entries['kdna.json']);
   C.validate('Manifest06Candidate', manifest);
+  if (manifest.payload.encoding === 'strict-cbor-frames-compressed/1') C.need(bytes.length <= LIMITS.compressedContainer, 'READ_CORE_INVALID');
   if (manifest.payload.encrypted || manifest.encryption || manifest.entitlement) fail('SOURCE_CAPABILITY_UNAVAILABLE', 'output');
   const restored = restoreWholeFrames(entries, manifest);
   const payload = reconstructPayload(restored.ir);

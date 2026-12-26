@@ -99,7 +99,7 @@ def _parse_json_object_pairs(pairs):
     return result
 
 
-def parse_json(value):
+def parse_json(value, *, max_array_items=10000):
     if type(value) in (bytes, bytearray):
         if len(value) > 16 * 1024 * 1024:
             reject('READ_INPUT_INVALID')
@@ -152,7 +152,7 @@ def parse_json(value):
             reject('READ_INPUT_INVALID')
         if type(node) is list:
             nlen = len(node)
-            if nlen > 10000:
+            if nlen > max_array_items:
                 reject('READ_INPUT_INVALID')
             if nlen:
                 next_depth = depth + 1

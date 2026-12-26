@@ -36,6 +36,7 @@ const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 
 const MAX_GRAPH_BYTES = 256 * 1024 * 1024;
 const MAX_STRING_BYTES = 1024 * 1024;
+const MAX_ARRAY_LENGTH = 100000;
 
 function reject(reason = 'READ_INPUT_INVALID', diagnostic = null) {
   if (typeof process === 'object' && process !== null && process.env?.CX_TRACE_REJECT) console.error('DEBUG_REJECT ' + reason + ' :: ' + new Error().stack.split('\n').slice(1, 7).join(' | '));
@@ -192,7 +193,7 @@ function parseJson(input) {
       position++; whitespace(); const array = [];
       if (text[position] === ']') { position++; return array; }
       for (;;) {
-        if (array.length >= 10000) reject();
+        if (array.length >= MAX_ARRAY_LENGTH) reject();
         array.push(value(depth + 1)); whitespace(); const end = text[position++];
         if (end === ']') return array;
         if (end !== ',') reject();
@@ -224,7 +225,7 @@ function copyJson(input) {
     if (Object.getOwnPropertySymbols(value).length) reject();
     seen.add(value); const result = Array.isArray(value) ? [] : {};
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     charge(2);
     const keys = Object.keys(value);
     if (isArr) {
@@ -296,7 +297,7 @@ function assertStrictJson(input) {
     }
     active.add(value);
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     const beforeBytes = bytes;
     bytes += 2;
     const keys = Object.keys(value);
@@ -462,7 +463,7 @@ function freezeVerified(input) {
     }
     active.add(value);
     const isArr = Array.isArray(value);
-    if (isArr && value.length > 10000) reject();
+    if (isArr && value.length > MAX_ARRAY_LENGTH) reject();
     const beforeBytes = bytes;
     bytes += 2;
     const keys = Object.keys(value);
@@ -507,4 +508,4 @@ function freezeVerified(input) {
   return input;
 }
 
-module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, isVerifiedFrozen, verifiedFrozenHeight, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES };
+module.exports = { reject, scalarString, identifier, entryName, uint, utf8, compareUtf8, parseJson, copyJson, assertStrictJson, canonicalJson, freeze, freezeVerified, isVerifiedFrozen, verifiedFrozenHeight, validTimestamp, MAX_PAYLOAD_BYTES, MAX_GRAPH_BYTES, MAX_DEPTH, MAX_STRING_BYTES, MAX_ARRAY_LENGTH };

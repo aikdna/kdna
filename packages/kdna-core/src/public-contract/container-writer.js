@@ -1,11 +1,12 @@
 'use strict';
 const { deflateRawSync } = require('node:zlib');
 const { crc32, LIMITS } = require('./container.js');
+const { LIMITS: SECTION_LIMITS } = require('./section-container.js');
 const { reject } = require('./strict-input.js');
 // This encoder receives only the admitted predecessor's existing members.
 // The parser and final Core admission remain the only container/semantic gate.
 function resolveContainerCompression(options = {}) {
-  if (options === undefined || options === null) return { deflateNonSection: false, level: 6 };
+  if (options === undefined || options === null) return { compression: 'none', deflateNonSection: false, level: 6 };
   if (typeof options !== 'object' || Array.isArray(options)) reject('READ_INPUT_INVALID');
   const compression = options.compression ?? 'none';
   if (!['none', 'rfc0024-tier0', 'rfc0024-tier1'].includes(compression)) reject('READ_INPUT_INVALID');
@@ -16,14 +17,16 @@ function resolveContainerCompression(options = {}) {
   }
   const level = options.deflateLevel ?? 6;
   if (!Number.isInteger(level) || level < 1 || level > 9) reject('READ_INPUT_INVALID');
-  return { deflateNonSection, level };
+  return { compression, deflateNonSection, level };
 }
 
 function encodeContainer(members, options = {}) {
-  const { deflateNonSection, level } = resolveContainerCompression(options);
+  const { compression, deflateNonSection, level } = resolveContainerCompression(options);
+  const totalLimit = compression === 'rfc0024-tier1' ? SECTION_LIMITS.total : LIMITS.total;
+  const containerLimit = compression === 'rfc0024-tier1' ? SECTION_LIMITS.compressedContainer : LIMITS.container;
   const parts = [], centralParts = []; let offset = 0, total = 0;
   for (const { name, mode, bytes } of members) {
-    if (bytes.length > LIMITS.entry || (total += bytes.length) > LIMITS.total) reject('READ_CORE_INVALID');
+    if (bytes.length > LIMITS.entry || (total += bytes.length) > totalLimit) reject('READ_CORE_INVALID');
     let method = 0, stored = bytes;
     const eligibleForDeflate =
       deflateNonSection &&
@@ -50,7 +53,7 @@ function encodeContainer(members, options = {}) {
   const central = Buffer.concat(centralParts), end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50); end.writeUInt16LE(members.length, 8); end.writeUInt16LE(members.length, 10);
   end.writeUInt32LE(central.length, 12); end.writeUInt32LE(offset, 16);
-  if (offset + central.length + end.length > LIMITS.container) reject('READ_CORE_INVALID');
+  if (offset + central.length + end.length > containerLimit) reject('READ_CORE_INVALID');
   return new Uint8Array(Buffer.concat([...parts, central, end]));
 }
 
