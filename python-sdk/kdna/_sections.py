@@ -29,7 +29,7 @@ from .core._schema import TUPLE as _TUPLE_020, validate as _validate_020
 from .core._values import Rejection, entry_name, jcs, number_text, parse_json, scalar
 
 REALITY_FIRST_PREAMBLE = (
-    'Reality > File: verified live facts (current codebase, tests, logs, security advisories) '
+    'Reality > File: verified live facts (primary sources, current state, and direct observations) '
     'take precedence over stale factual premises in this file; note any stale premise explicitly '
     'while keeping human priorities, boundaries, and conflict brakes intact.'
 )

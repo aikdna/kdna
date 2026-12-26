@@ -14,25 +14,70 @@ function freeze(x){if(x&&typeof x==='object'&&!Object.isFrozen(x)){for(const v o
 // entry). Depth, string-byte, symbol, data-only-property and canonical-array-shape checks
 // are unchanged, and the array-item cap stays at 10,000.
 const MAX_BYTES = 24 * 1024 * 1024;
+function jsonStringUtf8Bytes(s,checkLimit){
+ let raw=0,json=2;
+ for(let i=0;i<s.length;i++){
+  const n=s.charCodeAt(i);
+  if(n>=0xd800&&n<=0xdbff){
+   const m=s.charCodeAt(++i);
+   if(!(m>=0xdc00&&m<=0xdfff))throw Error('INVALID_JSON');
+   raw+=4;json+=4;
+  }else if(n>=0xdc00&&n<=0xdfff){
+   throw Error('INVALID_JSON');
+  }else if(n<0x80){
+   raw+=1;
+   if(n===0x22||n===0x5c||n===0x08||n===0x09||n===0x0a||n===0x0c||n===0x0d)json+=2;
+   else if(n<0x20)json+=6;
+   else json+=1;
+  }else if(n<0x800){
+   raw+=2;json+=2;
+  }else{
+   raw+=3;json+=3;
+  }
+ }
+ if(checkLimit&&raw>1048576)throw Error('INVALID_JSON');
+ return json;
+}
 function clone(input){
  const seen=new Set();let bytes=0;
  const charge=cost=>{bytes+=cost;if(bytes>MAX_BYTES)throw Error('INVALID_JSON');};
  function copy(x,depth){
   if(depth>64)throw Error('INVALID_JSON');
-  if(x===null||typeof x==='boolean'){charge(utf8.encode(JSON.stringify(x)).length);return x;}
-  if(typeof x==='number'){if(!Number.isFinite(x))throw Error('INVALID_JSON');charge(utf8.encode(JSON.stringify(x)).length);return x;}
-  if(typeof x==='string'){if(!scalar(x)||utf8.encode(x).length>1048576)throw Error('INVALID_JSON');charge(utf8.encode(JSON.stringify(x)).length);return x;}
+  if(x===null||x===true){charge(4);return x;}
+  if(x===false){charge(5);return x;}
+  if(typeof x==='number'){if(!Number.isFinite(x))throw Error('INVALID_JSON');charge(JSON.stringify(x).length);return x;}
+  if(typeof x==='string'){charge(jsonStringUtf8Bytes(x,true));return x;}
   if(!x||typeof x!=='object'||seen.has(x)||Object.getOwnPropertySymbols(x).length)throw Error('INVALID_JSON');
   seen.add(x);const array=Array.isArray(x),keys=Object.getOwnPropertyNames(x).filter(k=>!array||k!=='length');
   if(array&&(x.length>10000||keys.length!==x.length||keys.some((k,i)=>k!==String(i))))throw Error('INVALID_JSON');
   const result=array?[]:{};
   charge(2);let index=0;
-  for(const key of keys){const d=Object.getOwnPropertyDescriptor(x,key);if(!d||!Object.hasOwn(d,'value')||!scalar(key))throw Error('INVALID_JSON');charge((index?1:0)+(array?0:utf8.encode(JSON.stringify(key)).length+1));Object.defineProperty(result,key,{value:copy(d.value,depth+1),enumerable:true,writable:true,configurable:true});index++;}
+  for(const key of keys){const d=Object.getOwnPropertyDescriptor(x,key);if(!d||!Object.hasOwn(d,'value')||!scalar(key))throw Error('INVALID_JSON');charge((index?1:0)+(array?0:jsonStringUtf8Bytes(key,false)+1));Object.defineProperty(result,key,{value:copy(d.value,depth+1),enumerable:true,writable:true,configurable:true});index++;}
   seen.delete(x);return result;
  }
  return copy(input,0);
 }
-function jcs(input){const x=clone(input);function encode(v){if(Array.isArray(v))return '['+v.map(encode).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+encode(v[k])).join(',')+'}';return JSON.stringify(v);}return encode(x);}
+function jcs(input){
+ const x=clone(input),chunks=[];
+ function encode(v){
+  if(Array.isArray(v)){
+   chunks.push('[');
+   for(let i=0;i<v.length;i++){if(i)chunks.push(',');encode(v[i]);}
+   chunks.push(']');
+   return;
+  }
+  if(v&&typeof v==='object'){
+   chunks.push('{');
+   const ks=Object.keys(v).sort();
+   for(let i=0;i<ks.length;i++){if(i)chunks.push(',');chunks.push(JSON.stringify(ks[i]),':');encode(v[ks[i]]);}
+   chunks.push('}');
+   return;
+  }
+  chunks.push(JSON.stringify(v));
+ }
+ encode(x);
+ return chunks.join('');
+}
 function size(x){return utf8.encode(jcs(x)).length;}
 function fixed(n){if(!uint(n)||n>9999999999999999)throw Error('INVALID_COUNT');return String(n).padStart(16,'0');}
 function correlation(id){return identifier(id)?{state:'validated',request_id:id}:{state:'unavailable',request_id:null};}
@@ -398,27 +443,37 @@ function stripTrailingOpenDelimiters(text){
  }
  return out;
 }
+const CATALOG_WHEN_OPEN_TO_CLOSE=new Map([['“','”'],['‘','’'],['「','」'],['『','』'],['《','》'],['（','）'],['(',')'],['[',']']]);
+const CATALOG_WHEN_ASYM_CLOSE=new Set(CATALOG_WHEN_OPEN_TO_CLOSE.values());
 function balanceTruncatedQuotes(text){
  let out=stripTrailingOpenDelimiters(text).trim();
- for(const [open,close] of [['“','”'],['「','」'],['『','』'],['《','》'],['（','）'],['(',')'],['[',']']]){
-  const o=[...out].filter(c=>c===open).length;
-  const c=[...out].filter(ch=>ch===close).length;
-  if(o>c)out+=close.repeat(o-c);
- }
- {
-  const chars=[...out];
-  let o=0,c=0;
-  for(let i=0;i<chars.length;i++){
-   if(chars[i]==='‘')o++;
-   else if(chars[i]==='’'){
-    const prev=chars[i-1]||'',next=chars[i+1]||'';
-    if(!(isAsciiAlnum(prev)&&isAsciiAlnum(next)))c++;
-   }
+ const chars=[...out];
+ const stack=[];
+ for(let i=0;i<chars.length;i++){
+  const ch=chars[i];
+  const prev=chars[i-1]||'',next=chars[i+1]||'';
+  if(CATALOG_WHEN_OPEN_TO_CLOSE.has(ch)){
+   stack.push(CATALOG_WHEN_OPEN_TO_CLOSE.get(ch));
+  }else if(ch==='’'){
+   if(isAsciiAlnum(prev)&&isAsciiAlnum(next))continue;
+   const idx=stack.lastIndexOf('’');
+   if(idx!==-1)stack.splice(idx,1);
+  }else if(CATALOG_WHEN_ASYM_CLOSE.has(ch)){
+   const idx=stack.lastIndexOf(ch);
+   if(idx!==-1)stack.splice(idx,1);
+  }else if(ch==='"'){
+   const idx=stack.lastIndexOf('"');
+   if(idx!==-1)stack.splice(idx,1);
+   else stack.push('"');
+  }else if(ch==="'"){
+   if(isAsciiAlnum(prev)&&isAsciiAlnum(next))continue;
+   const idx=stack.lastIndexOf("'");
+   if(idx===-1&&isAsciiAlnum(prev)&&(!next||isWhitespaceChar(next)||CATALOG_WHEN_PUNCT_CHARS.has(next)))continue;
+   if(idx!==-1)stack.splice(idx,1);
+   else stack.push("'");
   }
-  if(o>c)out+='’'.repeat(o-c);
  }
- if(([...out].filter(c=>c==='"').length%2)===1)out+='"';
- if((countQuoteSingleAscii(out)%2)===1)out+="'";
+ while(stack.length>0)out+=stack.pop();
  return out;
 }
 function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,focus=null){
@@ -426,7 +481,9 @@ function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,fo
  const clean=scopeStatement.replace(/\s+/g,' ').trim();
  if(!clean)return undefined;
  if(nonEmptyText(focus)&&clean===focus.replace(/\s+/g,' ').trim())return undefined;
- if(catalogWhenTotalWeight(clean)<=maxUnits)return clean;
+ const totalWeight=catalogWhenTotalWeight(clean);
+ if(totalWeight===0)return undefined;
+ if(totalWeight<=maxUnits)return clean;
  const isCjk=hasCjkChars(clean);
  const clauses=clean.split(/(?<=[；。！？;—–、，])|(?<=[.,:])(?=\s|$)/u);
  let out='';
@@ -727,4 +784,27 @@ function setAssetOverviewMetadata(target,meta){
 function getAssetOverviewMetadata(target){
  return target&&typeof target==='object'?assetOverviewMetadata.get(target)??null:null;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata};
+const selectedExamplesChannel=new WeakMap();
+function setSelectedExamples(target,examples){
+ if(target&&typeof target==='object'&&Array.isArray(examples))selectedExamplesChannel.set(target,examples);
+}
+function getSelectedExamples(target){
+ return target&&typeof target==='object'?selectedExamplesChannel.get(target)??null:null;
+}
+function extractSelectedExamplesFromIR(ir,selectedIds){
+ if(!Array.isArray(ir?.nodes)||!selectedIds||!selectedIds.size)return [];
+ const out=[];
+ const seen=new Set();
+ for(const node of ir.nodes){
+  if(node?.role!=='example'||!node.value||typeof node.value!=='object'||!nonEmptyText(node.value.id))continue;
+  const ex=node.value;
+  const ownedBySel=(node.owner?.kind==='judgment'&&selectedIds.has(node.owner.id))||(nonEmptyText(node.owner_judgment_id)&&selectedIds.has(node.owner_judgment_id));
+  const adoptedBySel=Array.isArray(ex.adopted_judgments)&&ex.adopted_judgments.some(a=>selectedIds.has(a?.judgment_id??a?.judgment_ref));
+  if((ownedBySel||adoptedBySel)&&!seen.has(ex.id)){
+   seen.add(ex.id);
+   out.push(clone(ex));
+  }
+ }
+ return out;
+}
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,balanceTruncatedQuotes,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata,setSelectedExamples,getSelectedExamples,extractSelectedExamplesFromIR};

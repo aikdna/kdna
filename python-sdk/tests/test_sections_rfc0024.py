@@ -1643,11 +1643,13 @@ const tier1 = createSectionAssetBytes(input, { compression: 'rfc0024-tier1' });
         from kdna._sections import SECTION_LIMITS
 
         expected_preamble = (
-            'Reality > File: verified live facts (current codebase, tests, logs, security advisories) '
+            'Reality > File: verified live facts (primary sources, current state, and direct observations) '
             'take precedence over stale factual premises in this file; note any stale premise explicitly '
             'while keeping human priorities, boundaries, and conflict brakes intact.'
         )
         self.assertEqual(REALITY_FIRST_PREAMBLE, expected_preamble)
+        self.assertNotIn('codebase', REALITY_FIRST_PREAMBLE.lower())
+        self.assertNotIn('security advisories', REALITY_FIRST_PREAMBLE.lower())
         self.assertEqual(SECTION_LIMITS['entry'], 16 * 1024 * 1024)
         self.assertEqual(SECTION_LIMITS['total'], 24 * 1024 * 1024)
 

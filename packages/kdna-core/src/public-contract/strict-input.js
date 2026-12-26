@@ -115,22 +115,51 @@ function compareUtf8(left, right) {
   return a.length - b.length;
 }
 
+const JSON_NUMBER_RE = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+
 // Parse tokens before JSON.parse can discard duplicate-key evidence.
 function parseJson(input) {
-  const text = typeof input === 'string' ? input : decoder.decode(input);
-  if (encoder.encode(text).length > MAX_PAYLOAD_BYTES) reject();
+  const fromBytes = typeof input !== 'string';
+  let text;
+  if (fromBytes) {
+    if (input && typeof input.byteLength === 'number' && input.byteLength > MAX_PAYLOAD_BYTES) reject();
+    text = decoder.decode(input);
+    if ((!input || typeof input.byteLength !== 'number') && encoder.encode(text).length > MAX_PAYLOAD_BYTES) reject();
+  } else {
+    text = input;
+    if (encoder.encode(text).length > MAX_PAYLOAD_BYTES) reject();
+  }
   let position = 0;
   // JSON whitespace is exactly space, tab, LF, and CR. This is a character
   // membership test, not a control-character regex.
-  function whitespace() { while (position < text.length && ' \t\n\r'.includes(text[position])) position++; }
+  function whitespace() {
+    while (position < text.length) {
+      const c = text.charCodeAt(position);
+      if (c === 32 || c === 9 || c === 10 || c === 13) position++;
+      else break;
+    }
+  }
   function string() {
     const start = position++;
+    let hasEscape = false;
     for (;;) {
       if (position >= text.length) reject();
-      const ch = text[position++];
-      if (ch === '"') break;
-      if (ch === '\\') position++;
-      else if (ch.charCodeAt(0) < 32) reject();
+      const code = text.charCodeAt(position++);
+      if (code === 34) break;
+      if (code === 92) { hasEscape = true; position++; }
+      else if (code < 32) reject();
+    }
+    if (!hasEscape) {
+      const value = text.slice(start + 1, position - 1);
+      if (fromBytes) {
+        if (value.length * 3 > MAX_STRING_BYTES) {
+          const byteLen = typeof Buffer === 'function' ? Buffer.byteLength(value, 'utf8') : encoder.encode(value).length;
+          if (byteLen > MAX_STRING_BYTES) reject();
+        }
+      } else if (!scalarString(value)) {
+        reject();
+      }
+      return value;
     }
     const value = JSON.parse(text.slice(start, position));
     if (!scalarString(value)) reject();
@@ -167,10 +196,11 @@ function parseJson(input) {
         if (end !== ',') reject();
       }
     }
-    for (const [token, result] of [['true', true], ['false', false], ['null', null]]) {
-      if (text.startsWith(token, position)) { position += token.length; return result; }
-    }
-    const token = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(text.slice(position));
+    if (ch === 't' && text.startsWith('true', position)) { position += 4; return true; }
+    if (ch === 'f' && text.startsWith('false', position)) { position += 5; return false; }
+    if (ch === 'n' && text.startsWith('null', position)) { position += 4; return null; }
+    JSON_NUMBER_RE.lastIndex = position;
+    const token = JSON_NUMBER_RE.exec(text);
     if (!token) reject();
     position += token[0].length; const number = Number(token[0]);
     if (!Number.isFinite(number)) reject(); return number;

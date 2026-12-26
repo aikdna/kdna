@@ -83,6 +83,13 @@ export interface CompactJudgment {
   readonly handle_id?: string;
   readonly body: Readonly<Record<string, unknown>>;
 }
+export interface DeferredSupportPeer {
+  readonly id: string;
+  readonly focus: string | null;
+  readonly relation: 'support';
+  readonly deferred: true;
+  readonly handle_id?: string;
+}
 export interface CompactSectionHeader {
   readonly id: string;
   readonly number: string;
@@ -95,6 +102,7 @@ export interface FoldedTransitiveJudgment {
   readonly focus: string | null;
   readonly hop: number;
   readonly handle_id?: string;
+  readonly conflict_warning?: string;
 }
 export interface CompactReadOptions {
   readonly maxBytes?: number;
@@ -102,12 +110,14 @@ export interface CompactReadOptions {
   readonly includeHandles?: boolean;
   readonly includeCatalogHints?: boolean;
   readonly includeCatalogSection?: boolean;
+  readonly includeExamples?: boolean;
   readonly maxInlineBrakeHops?: number;
   readonly target?: CompactTargetSelector;
   readonly envelope?: unknown;
   readonly orientation?: Readonly<Record<string, unknown>>;
 }
 export interface CompactReadView {
+  readonly precedence_notice: typeof REALITY_FIRST_PREAMBLE;
   readonly compact: typeof COMPACT_READ_CONTRACT;
   readonly view_contract: ModelViewBody['view_contract'];
   readonly view: 'body';
@@ -125,7 +135,7 @@ export interface CompactReadView {
   readonly value_order?: ReadonlyArray<string>;
   readonly sections?: ReadonlyArray<CompactSectionHeader | (Omit<ModelViewCatalogSection, 'range'> & { readonly range: string | null })>;
   readonly judgments?: ReadonlyArray<CompactJudgment>;
-  readonly related_judgments?: ReadonlyArray<CompactJudgment>;
+  readonly related_judgments?: ReadonlyArray<CompactJudgment | DeferredSupportPeer>;
   readonly folded_transitive_judgments?: ReadonlyArray<FoldedTransitiveJudgment>;
   readonly loaded_judgment_ids?: ReadonlyArray<string>;
   readonly declarations?: Readonly<Record<string, unknown>>;
@@ -138,9 +148,15 @@ export interface CompactReadView {
   readonly source_uses?: ReadonlyArray<unknown>;
   readonly dependencies?: ReadonlyArray<unknown>;
   readonly local_restrictions?: ReadonlyArray<unknown>;
-  readonly deferred_summary?: ModelViewDeferredSummary;
+  readonly deferred_summary?: ModelViewDeferredSummary & {
+    readonly revisions_omitted?: number;
+    readonly peer_examples_omitted?: number;
+  };
   readonly deferred_counts?: { readonly total: number; readonly examples: number; readonly revisions: number; };
   readonly missing?: ReadonlyArray<unknown>;
+  readonly truncated: boolean;
+  readonly omitted_fields: ReadonlyArray<string>;
+  readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
 }
 export interface OverviewBoundaryHeader {
@@ -202,6 +218,7 @@ export interface AssetOverviewOptions {
   readonly orientation?: Readonly<Record<string, unknown>>;
 }
 export interface AssetOverviewView {
+  readonly precedence_notice: typeof REALITY_FIRST_PREAMBLE;
   readonly overview: typeof OVERVIEW_READ_CONTRACT;
   readonly status: 'ready' | 'catalog_only';
   readonly request_id?: string;
@@ -231,9 +248,12 @@ export interface AssetOverviewView {
     readonly conflicts: number;
   };
   readonly deferred_counts?: { readonly total: number; readonly examples: number; readonly revisions: number; };
+  readonly truncated: boolean;
+  readonly omitted_fields: ReadonlyArray<string>;
+  readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
 }
-export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
 export declare function projectAssetOverview<T>(input: T, options?: AssetOverviewOptions): T extends ModelViewBody ? AssetOverviewView : AssetOverviewView | T;
 export declare function extractCatalogRoutingHints(input?: {
