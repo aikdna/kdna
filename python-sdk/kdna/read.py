@@ -10,6 +10,7 @@ import weakref
 from .core import admit_bytes, admit_file, inspect_snapshot
 from .core._schema import TUPLE
 from .core._values import copy_json, identifier, scalar, uint, jcs
+from ._sections import has_unresolved_read_dependencies
 
 __all__ = ['create_trusted_control_provider', 'create_trusted_host_provider',
            'admit_read_request', 'project', 'read_bytes', 'read_file', 'read_snapshot']
@@ -84,7 +85,7 @@ def _diagnostic(code):
         stage = 'selection'
     elif re.search('HANDLE_(?:UNTRUSTED|VERSION_MISMATCH|STALE|ASSET_MISMATCH|SCOPE_MISMATCH)', code):
         stage = 'handle'
-    elif code == 'READ_PROJECTION_INVALID':
+    elif code in ('READ_PROJECTION_INVALID', 'READ_UNRESOLVED_EXTERNAL'):
         stage = 'projection'
     elif code == 'READ_BUDGET_INSUFFICIENT':
         stage = 'budget'
@@ -295,6 +296,30 @@ def _body(request, view):
     return copy_json({'asset': view['asset'], 'tuple': view['tuple'], 'digests': view['digests'], 'snapshot_id': view['snapshot_id'], 'content': content, 'diagnostics': [], 'omissions': omissions, 'assessment': _assessment()})
 
 
+def _projection_failure(request, view):
+    ir = view['ir']
+    if request['mode'] == 'catalog':
+        return None
+    if request['mode'] == 'whole_asset':
+        supplied = ir['nodes']
+    else:
+        selected = request['selection']
+        mandatory = next((c for c in ir['mandatory_closures'] if c['selection'] == selected), None)
+        if mandatory is None:
+            return 'READ_PROJECTION_INVALID'
+        ids = mandatory['node_ids']
+        if request['mode'] == 'expand':
+            target = next((t for t in view['expansion_targets'] if t['target'] == request['handle']['target'] and t['selection'] == selected), None)
+            if target is None:
+                return 'READ_PROJECTION_INVALID'
+            ids = target['scope']
+        id_set = set(ids)
+        supplied = [n for n in ir['nodes'] if n['id'] in id_set]
+    if has_unresolved_read_dependencies(ir.get('unresolved_external'), supplied):
+        return 'READ_UNRESOLVED_EXTERNAL'
+    return None
+
+
 def project(admitted, snapshot):
     def failure(code):
         return {'status': 'rejected', 'body': None, 'diagnostics': [_diagnostic(code)]}
@@ -302,7 +327,7 @@ def project(admitted, snapshot):
         data = _projection_input(admitted, snapshot)
         if 'error' in data:
             return failure(data['error'])
-        error = _handle_fields(data['request'], data['view'])
+        error = _handle_fields(data['request'], data['view']) or _projection_failure(data['request'], data['view'])
         if error:
             return failure(error)
         body = _body(data['request'], data['view'])
@@ -440,6 +465,9 @@ async def _run(admit, input_value, candidate, control_provider, host):
             if first['error'] == 'READ_HOST_DENIED':
                 state['read_permission'] = 'denied'
             return failure(first['error'])
+        proj_error = _projection_failure(request, view)
+        if proj_error:
+            return failure(proj_error)
         body = _body(request, view)
         if body is None:
             return failure('READ_PROJECTION_INVALID')

@@ -25,6 +25,7 @@ from ._sections import (
     REALITY_FIRST_PREAMBLE,
     _build_relation_edges,
     _compute_mandatory_edges,
+    _external_asset_key,
     _extract_reading_sections,
     _fail,
     _is_nonempty_str,
@@ -171,6 +172,84 @@ def _normalize_judgment_ids_arg(judgment_ids):
             seen.add(item)
             out.append(item)
     return out
+
+
+def _protected_payload_has_unresolved_external(payload, closure_judgments, dependencies):
+    """Check mandatory external dependencies on a decrypted protected payload closure.
+
+    Mirrors JS `protected-payload-project.js` + `hasUnresolvedReadDependencies`:
+    external `lifecycle.superseded_by` remains a non-blocking historical coordinate,
+    while any other mandatory external reference on supplied nodes fails closed.
+    """
+    local_asset = _external_asset_key(payload.get('asset'))
+
+    def is_external(ref):
+        return (
+            type(ref) is dict
+            and type(ref.get('asset')) is dict
+            and _external_asset_key(ref.get('asset')) != local_asset
+        )
+
+    kernel = payload.get('kernel')
+    if type(kernel) is dict and type(kernel.get('foundation_refs')) is list:
+        if any(is_external(t) for t in kernel['foundation_refs']):
+            return True
+
+    closure_ids = {j.get('id') for j in closure_judgments if type(j) is dict}
+
+    for j in closure_judgments:
+        if type(j) is not dict:
+            continue
+        ce = j.get('core_expression')
+        if type(ce) is dict and type(ce.get('qualification_refs')) is list:
+            if any(is_external(t) for t in ce['qualification_refs']):
+                return True
+        if type(j.get('content_uses')) is list:
+            if any(type(u) is dict and is_external(u.get('target')) for u in j['content_uses']):
+                return True
+        fr = j.get('formation_rule')
+        if type(fr) is dict and type(fr.get('condition_refs')) is list:
+            if any(is_external(t) for t in fr['condition_refs']):
+                return True
+        for coll_key in ('inputs', 'ports'):
+            coll = j.get(coll_key)
+            if type(coll) is list:
+                if any(type(item) is dict and is_external(item.get('contract_ref')) for item in coll):
+                    return True
+        method = j.get('method')
+        if type(method) is dict:
+            if type(method.get('components')) is list:
+                for comp in method['components']:
+                    if type(comp) is not dict:
+                        continue
+                    if is_external(comp.get('content_ref')):
+                        return True
+                    if type(comp.get('material_refs')) is list and any(is_external(m) for m in comp['material_refs']):
+                        return True
+            if type(method.get('units')) is list:
+                for unit in method['units']:
+                    if type(unit) is not dict:
+                        continue
+                    for pkey in ('inputs', 'outputs'):
+                        plist = unit.get(pkey)
+                        if type(plist) is list and any(
+                            type(p) is dict and is_external(p.get('contract_ref')) for p in plist
+                        ):
+                            return True
+        excs = j.get('exceptions')
+        exc_list = excs.get('value') if (type(excs) is dict and excs.get('state') == 'provided') else excs
+        if type(exc_list) is list:
+            if any(type(e) is dict and is_external(e.get('when')) for e in exc_list):
+                return True
+
+    if type(dependencies) is list:
+        for dep in dependencies:
+            if type(dep) is not dict or dep.get('required', True) is False:
+                continue
+            if dep.get('consumer_judgment_ref') in closure_ids and is_external(dep.get('producer')):
+                return True
+
+    return False
 
 
 class Asset:
@@ -645,6 +724,14 @@ class Asset:
 
         selected_judgments = [copy.deepcopy(judgments_by_id[jid]) for jid in selected_jids]
         brake_judgments = [copy.deepcopy(judgments_by_id[jid]) for jid in brake_jids]
+        if _protected_payload_has_unresolved_external(
+            payload, selected_judgments + brake_judgments, dependencies
+        ):
+            _fail(
+                'READ_UNRESOLVED_EXTERNAL',
+                'Selected closure contains an unresolved mandatory external dependency',
+                stage='projection',
+            )
 
         all_reasons = payload.get('reasons', []) if type(payload.get('reasons')) is list else []
         reasons = [copy.deepcopy(r) for r in all_reasons if type(r) is dict and r.get('judgment_ref') in requested_set]

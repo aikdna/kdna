@@ -479,6 +479,23 @@ def _decode_representation_metadata(stored):
     raw_rels = stored.get('relationships', [])
     if type(raw_rels) is not list or any(type(r) is not dict for r in raw_rels):
         _fail('READ_CORE_INVALID', 'Invalid representation_metadata.relationships', stage='metadata')
+
+    raw_unresolved = stored.get('unresolved_external', [])
+    if type(raw_unresolved) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid representation_metadata.unresolved_external', stage='metadata')
+    for entry in raw_unresolved:
+        if (
+            type(entry) is not dict
+            or type(entry.get('source')) is not dict
+            or not _is_nonempty_str(entry['source'].get('kind'))
+            or not _is_nonempty_str(entry['source'].get('id'))
+            or type(entry.get('target')) is not dict
+            or not _is_nonempty_str(entry['target'].get('kind'))
+            or not _is_nonempty_str(entry['target'].get('id'))
+            or ('asset' in entry['target'] and entry['target']['asset'] is not None and type(entry['target']['asset']) is not dict)
+            or type(entry.get('mandatory')) is not bool
+        ):
+            _fail('READ_CORE_INVALID', 'Invalid representation_metadata.unresolved_external entry', stage='metadata')
     for rel in raw_rels:
         if not _is_nonempty_str(rel.get('id')):
             _fail('READ_CORE_INVALID', 'Invalid relationship id', stage='metadata')
@@ -2240,6 +2257,72 @@ def _compute_mandatory_edges(relationships, dependencies):
     return adj
 
 
+def _external_asset_key(asset):
+    if type(asset) is not dict:
+        return None
+    return (asset.get('asset_id'), asset.get('asset_version'), asset.get('judgment_version'))
+
+
+def _external_ref_key(ref):
+    if type(ref) is not dict:
+        return None
+    return (ref.get('kind'), ref.get('id'), _external_asset_key(ref.get('asset')))
+
+
+def has_unresolved_read_dependencies(references, supplied_nodes):
+    """Mirror JS `selected-context.mjs:hasUnresolvedReadDependencies` (commit 10b7d6c9).
+
+    Existing containers attest the original canonical IR where external
+    `lifecycle.superseded_by` carries `mandatory: true`. Classify lifecycle
+    replacement links at Read time after verifying those exact bytes: external
+    `superseded_by` remains non-blocking offline, while any other mandatory
+    unresolved external dependency fails closed (`READ_UNRESOLVED_EXTERNAL`).
+    """
+    if not references:
+        return False
+    if type(references) is not list:
+        _fail('READ_CORE_INVALID', 'Invalid unresolved_external list', stage='metadata')
+    if not any(type(ref) is dict and ref.get('mandatory') is True for ref in references):
+        return False
+
+    sources = {}
+    for node in supplied_nodes:
+        if type(node) is not dict:
+            continue
+        target = node.get('target')
+        if type(target) is dict:
+            sources[_external_ref_key(target)] = node
+
+    for ref in references:
+        if type(ref) is not dict or ref.get('mandatory') is not True:
+            continue
+        source = sources.get(_external_ref_key(ref.get('source')))
+        if source is None:
+            continue
+        tgt = ref.get('target')
+        if (
+            source.get('role') != 'judgment'
+            or type(tgt) is not dict
+            or tgt.get('kind') != 'judgment'
+            or type(tgt.get('asset')) is not dict
+        ):
+            return True
+        replacement = _external_ref_key(tgt)
+        src_val = source.get('value')
+        lifecycle = src_val.get('lifecycle') if type(src_val) is dict else None
+        superseded = lifecycle.get('superseded_by') if type(lifecycle) is dict else None
+        matched = type(superseded) is list and any(
+            type(t) is dict
+            and type(t.get('asset')) is dict
+            and _external_ref_key({'kind': 'judgment', 'id': t.get('judgment_id'), 'asset': t.get('asset')})
+            == replacement
+            for t in superseded
+        )
+        if not matched:
+            return True
+    return False
+
+
 def _select_from_020(obj, raw_ids):
     requested_set = set(raw_ids)
     view = obj['view']
@@ -2278,6 +2361,12 @@ def _select_from_020(obj, raw_ids):
     ordered_closure_jids = [jid for jid in catalog_order if jid in closure_jids]
     brake_jids = [jid for jid in ordered_closure_jids if jid not in requested_set]
     closure_nodes = [copy.deepcopy(n) for n in ir['nodes'] if n['id'] in closure_node_ids]
+    if has_unresolved_read_dependencies(ir.get('unresolved_external'), closure_nodes):
+        _fail(
+            'READ_UNRESOLVED_EXTERNAL',
+            'Selected closure contains an unresolved mandatory external dependency',
+            stage='projection',
+        )
     rel_ids_in_closure = {n['value']['id'] for n in closure_nodes if n['role'] == 'relationship'}
     closure_rels = [copy.deepcopy(r) for r in relationships if r['id'] in rel_ids_in_closure]
     closure_refs = [
@@ -2448,6 +2537,12 @@ def _select_from_session_06(session, raw_ids):
         for nid in meta['node_order']
         if nid in closure_node_ids and nid in loaded_nodes
     ]
+    if has_unresolved_read_dependencies(meta.get('unresolved_external'), closure_nodes):
+        _fail(
+            'READ_UNRESOLVED_EXTERNAL',
+            'Selected closure contains an unresolved mandatory external dependency',
+            stage='projection',
+        )
     rel_ids_in_closure = {
         n['value']['id']
         for n in closure_nodes
