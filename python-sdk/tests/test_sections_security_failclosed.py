@@ -1097,5 +1097,229 @@ const tier1Unsigned = createSectionAssetBytes(input, { compression: 'rfc0024-tie
         self.assertEqual(ctx.exception.code, 'SECTION_SIGNATURE_INVALID')
 
 
+class UnresolvedExternalCrossClientParityTests(unittest.TestCase):
+    """Cross-client parity with JS `kdna-read` (`commit 10b7d6c9` / UP-10):
+
+    - Historical judgments with external `lifecycle.superseded_by` stay readable offline
+      without modifying attested Container 0.6.0 `ir_digest` (`E`).
+    - All other mandatory unresolved external dependencies fail closed with
+      `READ_UNRESOLVED_EXTERNAL` (stage='projection') across plaintext & protected paths.
+    """
+
+    HISTORICAL_DIR = (
+        Path(__file__).resolve().parents[2]
+        / 'packages'
+        / 'kdna-read'
+        / 'test'
+        / 'fixtures'
+        / 'historical-sections'
+    )
+    HISTORIC_SHA256 = 'c606d3ed332db5856ab8ee0eb14613002d0aac893627d6436e94758a3c39e3fc'
+    HISTORIC_LOCKED_SHA256 = '87452a07a1ad5bfe673a56d13f4ff9211ca4d3ff0a8646b386001c84cfb9a810'
+    EXPECTED_REPLACEMENT = {
+        'asset': {
+            'asset_id': 'asset:other-edition',
+            'asset_version': '2.0.0',
+            'judgment_version': '2.0.0',
+        },
+        'judgment_id': 'update:new-order',
+    }
+
+    def test_has_unresolved_read_dependencies_unit_matrix(self):
+        from kdna._sections import has_unresolved_read_dependencies
+        from kdna._asset import _protected_payload_has_unresolved_external
+
+        ext_asset = {
+            'asset_id': 'asset:other-edition',
+            'asset_version': '2.0.0',
+            'judgment_version': '2.0.0',
+        }
+        order_node = {
+            'id': 'judgment:order',
+            'role': 'judgment',
+            'target': {'kind': 'judgment', 'id': 'update:order'},
+            'value': {
+                'id': 'update:order',
+                'lifecycle': {
+                    'status': 'superseded',
+                    'superseded_by': [{'asset': ext_asset, 'judgment_id': 'update:new-order'}],
+                },
+            },
+        }
+        evidence_node = {
+            'id': 'judgment:evidence',
+            'role': 'judgment',
+            'target': {'kind': 'judgment', 'id': 'update:evidence'},
+            'value': {'id': 'update:evidence'},
+        }
+        asset_node = {
+            'id': 'asset:root',
+            'role': 'asset_declaration',
+            'target': {'kind': 'asset', 'id': 'uid:root'},
+            'value': {},
+        }
+
+        superseded_ref = {
+            'source': {'kind': 'judgment', 'id': 'update:order'},
+            'target': {'kind': 'judgment', 'id': 'update:new-order', 'asset': ext_asset},
+            'mandatory': True,
+        }
+        mismatched_judgment_ref = {
+            'source': {'kind': 'judgment', 'id': 'update:order'},
+            'target': {'kind': 'judgment', 'id': 'update:unlisted', 'asset': ext_asset},
+            'mandatory': True,
+        }
+        material_ref = {
+            'source': {'kind': 'judgment', 'id': 'update:evidence'},
+            'target': {'kind': 'material', 'id': 'external:required-evidence', 'asset': ext_asset},
+            'mandatory': True,
+        }
+        optional_material_ref = {**material_ref, 'mandatory': False}
+        foundation_ref = {
+            'source': {'kind': 'asset', 'id': 'uid:root'},
+            'target': {'kind': 'material', 'id': 'external:foundation', 'asset': ext_asset},
+            'mandatory': True,
+        }
+
+        # 1. External lifecycle.superseded_by is non-blocking; unrelated mandatory ref is ignored
+        self.assertFalse(has_unresolved_read_dependencies([], [order_node]))
+        self.assertFalse(has_unresolved_read_dependencies([superseded_ref, material_ref], [order_node]))
+        self.assertFalse(has_unresolved_read_dependencies([optional_material_ref], [evidence_node]))
+
+        # 2. Any non-superseded mandatory external ref on a supplied node blocks
+        self.assertTrue(has_unresolved_read_dependencies([superseded_ref, material_ref], [evidence_node]))
+        self.assertTrue(has_unresolved_read_dependencies([superseded_ref, material_ref], [order_node, evidence_node]))
+        self.assertTrue(has_unresolved_read_dependencies([mismatched_judgment_ref], [order_node]))
+        self.assertTrue(has_unresolved_read_dependencies([foundation_ref], [asset_node, order_node]))
+
+        # 3. Protected payload parity helper covers external qualification_refs, content_uses,
+        #    foundation_refs, and allows external lifecycle.superseded_by
+        local_asset = {'asset_id': 'asset:team-update-format', 'asset_version': '1.0.0', 'judgment_version': '1.0.0'}
+        base_payload = {'asset': local_asset, 'kernel': {'foundation_refs': []}}
+        j_order = {
+            'id': 'update:order',
+            'core_expression': {'kind': 'authored', 'statement': 'Order.', 'qualification_refs': []},
+            'lifecycle': {
+                'status': 'superseded',
+                'superseded_by': [{'asset': ext_asset, 'judgment_id': 'update:new-order'}],
+            },
+        }
+        j_evidence = {
+            'id': 'update:evidence',
+            'core_expression': {
+                'kind': 'authored',
+                'statement': 'Verify first.',
+                'qualification_refs': [{'kind': 'material', 'id': 'external:required-evidence', 'asset': ext_asset}],
+            },
+        }
+        j_local_ref = {
+            'id': 'update:local',
+            'core_expression': {
+                'kind': 'authored',
+                'statement': 'Local ok.',
+                'qualification_refs': [{'kind': 'material', 'id': 'mat:local', 'asset': local_asset}],
+            },
+        }
+        self.assertFalse(_protected_payload_has_unresolved_external(base_payload, [j_order, j_local_ref], []))
+        self.assertTrue(_protected_payload_has_unresolved_external(base_payload, [j_evidence], []))
+        self.assertTrue(
+            _protected_payload_has_unresolved_external(
+                {'asset': local_asset, 'kernel': {'foundation_refs': [{'kind': 'material', 'id': 'ext:f', 'asset': ext_asset}]}},
+                [j_order],
+                [],
+            )
+        )
+
+    def test_historic_kdna_plaintext_cross_client_parity_with_js_read(self):
+        import kdna
+
+        historic_path = self.HISTORICAL_DIR / 'historic.kdna'
+        if not historic_path.is_file():
+            self.skipTest('JS historical-sections fixture historic.kdna not present in standalone sdist')
+        self.assertEqual(hashlib.sha256(historic_path.read_bytes()).hexdigest(), self.HISTORIC_SHA256)
+
+        asset = kdna.load(historic_path)
+
+        # Catalog succeeds and preserves external superseded_by coordinate in full catalog
+        compact_cat = asset.catalog(compact=True)
+        self.assertEqual([r['id'] for r in compact_cat['catalog']], ['update:order', 'update:evidence', 'update:rationale'])
+        full_cat = asset.catalog(compact=False)
+        order_row = next(r for r in full_cat['catalog'] if r['id'] == 'update:order')
+        self.assertEqual(order_row['lifecycle']['superseded_by'], [self.EXPECTED_REPLACEMENT])
+
+        # Historical judgment with external superseded_by stays readable offline (both Asset.select & read_selection)
+        sel_compact = asset.select(['update:order'], compact=True)
+        self.assertEqual(sel_compact['loaded_judgment_ids'], ['update:order'])
+        self.assertEqual(
+            sel_compact['judgments'][0]['body']['lifecycle']['superseded_by'],
+            [self.EXPECTED_REPLACEMENT],
+        )
+        sel_raw = read_selection(historic_path, ['update:order'])
+        self.assertEqual(sel_raw['closure_judgment_ids'], ['update:order'])
+        self.assertEqual(
+            sel_raw['selected_judgments'][0]['lifecycle']['superseded_by'],
+            [self.EXPECTED_REPLACEMENT],
+        )
+
+        # Unrelated healthy judgment remains readable
+        self.assertEqual(asset.select(['update:rationale'])['loaded_judgment_ids'], ['update:rationale'])
+
+        # Judgment with unresolved mandatory external material MUST fail closed with READ_UNRESOLVED_EXTERNAL
+        for api_name, call in (
+            ('Asset.select(update:evidence)', lambda: asset.select(['update:evidence'])),
+            ('Asset.select(mixed)', lambda: asset.select(['update:order', 'update:evidence'])),
+            ('read_selection(update:evidence)', lambda: read_selection(historic_path, ['update:evidence'])),
+        ):
+            with self.subTest(api=api_name):
+                with self.assertRaises(KdnaError) as ctx:
+                    call()
+                self.assertEqual(ctx.exception.code, 'READ_UNRESOLVED_EXTERNAL')
+                self.assertEqual(ctx.exception.stage, 'projection')
+
+    def test_historic_locked_kdna_protected_cross_client_parity(self):
+        import kdna
+
+        locked_path = self.HISTORICAL_DIR / 'historic-locked.kdna'
+        if not locked_path.is_file():
+            self.skipTest('JS historical-sections fixture historic-locked.kdna not present in standalone sdist')
+        self.assertEqual(hashlib.sha256(locked_path.read_bytes()).hexdigest(), self.HISTORIC_LOCKED_SHA256)
+
+        try:
+            import cryptography  # noqa: F401
+        except ModuleNotFoundError:
+            self.skipTest('Optional cryptography extra not installed in this Python interpreter')
+
+        asset = kdna.load(locked_path, password='synthetic record only')
+        self.assertEqual(
+            [r['id'] for r in asset.catalog(compact=True)['catalog']],
+            ['update:order', 'update:evidence', 'update:rationale'],
+        )
+        sel = asset.select(['update:order'])
+        self.assertEqual(sel['loaded_judgment_ids'], ['update:order'])
+        self.assertEqual(
+            sel['judgments'][0]['body']['lifecycle']['superseded_by'],
+            [self.EXPECTED_REPLACEMENT],
+        )
+        with self.assertRaises(KdnaError) as ctx:
+            asset.select(['update:evidence'])
+        self.assertEqual(ctx.exception.code, 'READ_UNRESOLVED_EXTERNAL')
+        self.assertEqual(ctx.exception.stage, 'projection')
+
+    def test_malformed_unresolved_external_metadata_fails_closed(self):
+        from kdna._sections import _decode_representation_metadata
+
+        bad_meta = {
+            'codec': 'node-order-index/1',
+            'node_order': ['judgment:1'],
+            'asset': {'asset_id': 'a:1', 'asset_version': '1.0.0', 'judgment_version': '1.0.0'},
+            'catalog': [{'judgment_id': 'j:1', 'node_ref': 'judgment:1'}],
+            'unresolved_external': [{'source': {'kind': 'judgment', 'id': 'j:1'}, 'target': {'kind': 'material', 'id': 'm:1'}, 'mandatory': 'yes'}],
+        }
+        with self.assertRaises(KdnaError) as ctx:
+            _decode_representation_metadata(bad_meta)
+        self.assertEqual(ctx.exception.code, 'READ_CORE_INVALID')
+        self.assertEqual(ctx.exception.stage, 'metadata')
+
+
 if __name__ == '__main__':
     unittest.main()

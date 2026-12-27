@@ -430,7 +430,7 @@ def _compact_judgment_entry(j_val, *, is_peer=False):
 
     if is_peer:
         slim = {}
-        for k in ('core_expression', 'boundaries', 'exceptions', 'misuse', 'markers', 'scope'):
+        for k in ('core_expression', 'boundaries', 'exceptions', 'misuse', 'markers', 'scope', 'lifecycle'):
             if k in body and body[k] is not None:
                 slim[k] = body[k]
         if type(slim.get('core_expression')) is dict:
