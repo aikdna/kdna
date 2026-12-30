@@ -639,10 +639,12 @@ test('2. Index cache functional parity (unsigned, checksummed, Ed25519-signed) a
       assert.equal(coldUnsigned.status, 'accepted');
       const idxFiles = fs.readdirSync(cacheDir).filter((f) => f.endsWith('.idx'));
       assert.equal(idxFiles.length, 1);
-      const dirMode = fs.statSync(cacheDir).mode & 0o777;
-      const fileMode = fs.statSync(path.join(cacheDir, idxFiles[0])).mode & 0o777;
-      assert.equal(dirMode, 0o700);
-      assert.equal(fileMode, 0o600);
+      if (process.platform !== 'win32') {
+        const dirMode = fs.statSync(cacheDir).mode & 0o777;
+        const fileMode = fs.statSync(path.join(cacheDir, idxFiles[0])).mode & 0o777;
+        assert.equal(dirMode, 0o700);
+        assert.equal(fileMode, 0o600);
+      }
 
       const warmUnsigned = await admitWholePath(unsignedPath, 'cache:u-warm');
       assert.equal(warmUnsigned.status, 'accepted');
@@ -743,7 +745,7 @@ test('2. Index cache functional parity (unsigned, checksummed, Ed25519-signed) a
     const realTargetDir = path.join(workDir, 'real-dir');
     const symlinkCacheDir = path.join(workDir, 'symlink-dir');
     fs.mkdirSync(realTargetDir, { mode: 0o700 });
-    fs.symlinkSync(realTargetDir, symlinkCacheDir);
+    fs.symlinkSync(realTargetDir, symlinkCacheDir, process.platform === 'win32' ? 'junction' : 'dir');
     await withCacheEnv({ KDNA_INDEX_CACHE_DIR: symlinkCacheDir, KDNA_NO_INDEX_CACHE: undefined }, async () => {
       const res = await admitWholePath(unsignedPath, 'cache:symlink-dir');
       assert.equal(res.status, 'accepted');
@@ -755,24 +757,36 @@ test('2. Index cache functional parity (unsigned, checksummed, Ed25519-signed) a
     const decoyTarget = path.join(workDir, 'decoy.txt');
     fs.writeFileSync(decoyTarget, 'DO_NOT_OVERWRITE');
     const unsignedShaHex = digest(created.bytes).slice(7);
-    fs.symlinkSync(decoyTarget, path.join(symlinkFileCacheDir, `${unsignedShaHex}.idx`));
-    await withCacheEnv({ KDNA_INDEX_CACHE_DIR: symlinkFileCacheDir, KDNA_NO_INDEX_CACHE: undefined }, async () => {
-      const res = await admitWholePath(unsignedPath, 'cache:symlink-file');
-      assert.equal(res.status, 'accepted');
-      assert.equal(fs.readFileSync(decoyTarget, 'utf8'), 'DO_NOT_OVERWRITE', 'symlinked .idx target must never be overwritten');
-    });
-
-    // 2g. Read-only (0o500) cache dir degrades gracefully without failing read
-    const roDir = path.join(workDir, 'readonly-cache');
-    fs.mkdirSync(roDir, { mode: 0o500 });
+    let createdFileSymlink = false;
     try {
-      await withCacheEnv({ KDNA_INDEX_CACHE_DIR: roDir, KDNA_NO_INDEX_CACHE: undefined }, async () => {
-        const res = await admitWholePath(unsignedPath, 'cache:readonly');
+      fs.symlinkSync(decoyTarget, path.join(symlinkFileCacheDir, `${unsignedShaHex}.idx`));
+      createdFileSymlink = true;
+    } catch (err) {
+      if (!(process.platform === 'win32' && (err.code === 'EPERM' || err.code === 'EACCES'))) {
+        throw err;
+      }
+    }
+    if (createdFileSymlink) {
+      await withCacheEnv({ KDNA_INDEX_CACHE_DIR: symlinkFileCacheDir, KDNA_NO_INDEX_CACHE: undefined }, async () => {
+        const res = await admitWholePath(unsignedPath, 'cache:symlink-file');
         assert.equal(res.status, 'accepted');
-        assert.equal(fs.readdirSync(roDir).length, 0);
+        assert.equal(fs.readFileSync(decoyTarget, 'utf8'), 'DO_NOT_OVERWRITE', 'symlinked .idx target must never be overwritten');
       });
-    } finally {
-      fs.chmodSync(roDir, 0o700);
+    }
+
+    // 2g. Read-only (0o500) cache dir degrades gracefully without failing read (POSIX mode semantics)
+    if (process.platform !== 'win32') {
+      const roDir = path.join(workDir, 'readonly-cache');
+      fs.mkdirSync(roDir, { mode: 0o500 });
+      try {
+        await withCacheEnv({ KDNA_INDEX_CACHE_DIR: roDir, KDNA_NO_INDEX_CACHE: undefined }, async () => {
+          const res = await admitWholePath(unsignedPath, 'cache:readonly');
+          assert.equal(res.status, 'accepted');
+          assert.equal(fs.readdirSync(roDir).length, 0);
+        });
+      } finally {
+        fs.chmodSync(roDir, 0o700);
+      }
     }
 
     // 2h. Protected/encrypted .kdna writes 0 .idx files
