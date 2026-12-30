@@ -7464,7 +7464,7 @@
               "type": "string"
             },
             "version": {
-              "const": "0.38.1",
+              "const": "0.39.0",
               "type": "string"
             }
           },
@@ -8722,7 +8722,7 @@
               "type": "string"
             },
             "version": {
-              "const": "0.38.1",
+              "const": "0.39.0",
               "type": "string"
             }
           },
