@@ -43,12 +43,12 @@
         {
           "path": "packages/kdna-core/package.json",
           "name": "@aikdna/kdna-core",
-          "version": "0.38.1"
+          "version": "0.39.0"
         },
         {
           "path": "packages/kdna-read/package.json",
           "name": "@aikdna/kdna-read",
-          "version": "0.14.1"
+          "version": "0.15.0"
         },
         {
           "path": "packages/kdna/package.json",
@@ -79,7 +79,7 @@
           "path": "packages/kdna-read/package.json",
           "section": "peerDependencies",
           "name": "@aikdna/kdna-core",
-          "declared": "0.38.1"
+          "declared": "0.39.0"
         },
         {
           "path": "packages/kdna/package.json",
@@ -102,7 +102,7 @@
         },
         {
           "path": "package-lock.json",
-          "sha256": "6c0fb5e27f497f80916f2ecb9f34eae453010297dac1a900af9cfef0af56a624",
+          "sha256": "a6d1ba6e773c69aed888aa04c25379833c839378fe2842bed0568ebdeacfb63a",
           "local_archives": []
         }
       ],
@@ -207,9 +207,9 @@
         {
           "directory": "packages/kdna-core",
           "name": "@aikdna/kdna-core",
-          "version": "0.38.1",
-          "member_count": 337,
-          "members_sha256": "7721356512d596ae45863999180998236f44eabac819612e1fa33b014d671c2e",
+          "version": "0.39.0",
+          "member_count": 338,
+          "members_sha256": "cf33f5f4991ebd612663a01bfdc455ac0cb4b93d7d6d349a6ccfbe80a11e3098",
           "paths": [
             "LICENSE",
             "NOTICE",
@@ -479,6 +479,7 @@
             "src/public-contract/section-expansion.js",
             "src/public-contract/section-fixedpoint.js",
             "src/public-contract/section-frame-graph.js",
+            "src/public-contract/section-index-cache-node.js",
             "src/public-contract/section-layout.js",
             "src/public-contract/section-loaded-validation.js",
             "src/public-contract/section-metadata-codec.js",
@@ -554,9 +555,9 @@
         {
           "directory": "packages/kdna-read",
           "name": "@aikdna/kdna-read",
-          "version": "0.14.1",
+          "version": "0.15.0",
           "member_count": 103,
-          "members_sha256": "4a85f9c972097715356faac744ca27a7f25e3e09475d64b948a288225612db09",
+          "members_sha256": "b0b1405ceeb133a3141ef609ba7394ee8d9046bf0351ea3f3af7859ec22697d2",
           "paths": [
             "LICENSE",
             "NOTICE",

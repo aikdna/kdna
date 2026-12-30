@@ -4,6 +4,30 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.39.0
+
+- Enables RFC-0024 Tier-1 `deflate-raw` framing by default on plaintext Container
+  `0.6.0` writes (with explicit `compression: 'none'` / `uncompressed: true`
+  opt-out while keeping protected containers uncompressed by default) and adds a
+  SHA-256-verified plaintext local read-only index cache
+  (`~/.cache/kdna/<sha256-A>.idx`) with symlink/traversal refusal, atomic
+  `0700`/`0600` writes, bounded LRU, and strict zero-cache protection for
+  encrypted assets.
+- Raises non-breaking capacity limits (`strict-input`/CBOR arrays `10k -> 100k`,
+  runtime `components_per_payload` `1024 -> 4096` preserving `definition_digest`,
+  `LIMITS.total` `24 MiB -> 64 MiB`) while enforcing the `16 MiB` compressed
+  container ceiling and `<=100x` ZIP-bomb fail-closed defense, and bumps
+  `schema/quality-contract.json` to `1.1.0` (`highest_question_form` and
+  `catalog_routing` thresholds). Pairs with exact Read `0.15.0`.
+
+## Read 0.15.0
+
+- Pairs with exact Core `0.39.0`, carrying full compatibility with default
+  RFC-0024 Tier-1 plaintext containers, the verified plaintext index cache, and
+  the raised `64 MiB` aggregate logical decoded cap / `100k` collection bounds
+  while keeping Container `0.6.0` A/C/E/`ir_digest`, mandatory closure brakes,
+  and `kdna.read/0.7.0-candidate` semantics unchanged.
+
 ## Core 0.38.1
 
 - Eliminates per-frame `fd.read` syscall loops on uncompressed STORED `0.6.0`

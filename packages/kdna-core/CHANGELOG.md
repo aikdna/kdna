@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.39.0 (2026-12-30)
+
+- Enables RFC-0024 Tier-1 `deflate-raw` framing by default on plaintext Container
+  `0.6.0` writes (with explicit `compression: 'none'` / `uncompressed: true`
+  opt-out while keeping protected containers uncompressed by default).
+- Adds SHA-256-verified plaintext local read-only index cache
+  (`section-index-cache-node.js`, `~/.cache/kdna/<sha256-A>.idx`) with
+  `KDNA_NO_INDEX_CACHE` / `KDNA_INDEX_CACHE_DIR`, symlink/traversal rejection,
+  atomic `0700`/`0600` writes, bounded LRU, and strict zero-cache guard for
+  protected assets.
+- Raises non-breaking capacity ceilings (`strict-input`/CBOR arrays `10k -> 100k`,
+  runtime `components_per_payload` `1024 -> 4096` preserving `definition_digest`,
+  `LIMITS.total` `24 MiB -> 64 MiB`) while enforcing the `16 MiB` compressed
+  container cap and `<=100x` ZIP-bomb fail-closed defense, and bumps
+  `schema/quality-contract.json` to `1.1.0` (`highest_question_form` and
+  `catalog_routing` thresholds). Pairs with exact `@aikdna/kdna-read@0.15.0`.
+
 ## 0.38.1 (2026-12-26)
 
 - Eliminates per-frame `fd.read` syscall loops on uncompressed STORED `0.6.0`
