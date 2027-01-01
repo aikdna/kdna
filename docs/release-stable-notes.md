@@ -4,6 +4,22 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.39.2
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.2`
+  while preserving identical Container `0.6.0` binary framing, A/C/E/`ir_digest`,
+  RFC-0018 encryption, and RFC-0024 Tier-1 semantics.
+
+## Read 0.15.2
+
+- Adds `F-10` unified multi-asset catalog composition (`composeMultiAssetCatalog`,
+  `MULTI_CATALOG_CONTRACT = "kdna.read.multi-catalog/1"`, `MULTI_ASSET_SAFETY_GATE`,
+  `sanitizeMultiAssetFileLabels`, and recursive `stripVolatileKeysFromAssetEntry`):
+  hoists a single `["request_id", "snapshot_ids"]` pair to the trailing tail (`>= 99.5%`
+  cross-turn prompt-cache shared prefix vs `~38.5%` naive concatenation), preserves honest
+  `compact: false` body views, and sanitizes host/OS-username paths without mutating
+  Container `0.6.0` bytes. Pairs with exact Core `0.39.2`.
+
 ## Core 0.39.1
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.1`

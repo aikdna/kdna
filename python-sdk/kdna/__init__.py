@@ -3,8 +3,8 @@
 Historical loader, pack and Plan APIs are removed.
 """
 from . import cli, tools
-from ._asset import Asset, load
-from ._compact import COMPACT_READ_CONTRACT
+from ._asset import Asset, load, read_multi_catalog
+from ._compact import COMPACT_READ_CONTRACT, MULTI_CATALOG_CONTRACT, compose_multi_asset_catalog
 from ._crypto import KdnaCryptoDependencyError
 from ._pull import pull
 from ._sections import (
@@ -34,6 +34,9 @@ __all__ = [
     'component_semantics_contract',
     'REALITY_FIRST_PREAMBLE',
     'COMPACT_READ_CONTRACT',
+    'MULTI_CATALOG_CONTRACT',
+    'compose_multi_asset_catalog',
+    'read_multi_catalog',
     'KdnaError',
     'KdnaCryptoDependencyError',
     'KdnaCliError',

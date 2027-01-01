@@ -90,7 +90,7 @@
     {
       "path": "specs/public-contract-decisions.json",
       "bytes": 50851,
-      "sha256": "ad5c3764b1d942b2f826842d6823b9d54b8367ad001bc435b32b7b1ee9e48670"
+      "sha256": "08b746369fae6db1e54f236248e8fb33c688b2f82714b79f36e43bea7de61f9c"
     },
     {
       "path": "specs/public-source-map.json",
@@ -100,12 +100,12 @@
     {
       "path": "specs/public-version-policy.md",
       "bytes": 13172,
-      "sha256": "7659b68d9435994f4345da7eae1c102af92198f7015d9bad991496a423091ad6"
+      "sha256": "2f35802e10c10c14083d913a2ddcc21e0def9bcebb91345e7e77962f757f00f1"
     },
     {
       "path": "specs/read-contract.md",
       "bytes": 11840,
-      "sha256": "fe270fe14ada83234f0fcc97028e20351c09b73c4891feb7cabaa9a429e1b186"
+      "sha256": "063549065f5fd039cf59af6258e9d30ce0bc7825034997418bb30f71c0bfe516"
     },
     {
       "path": "specs/execution-contract-0.3.md",
@@ -31449,8 +31449,8 @@
   },
   "engineering": {
     "package_versions": {
-      "core": "0.39.1",
-      "read": "0.15.1"
+      "core": "0.39.2",
+      "read": "0.15.2"
     },
     "adapter_bindings": {
       "ReadCallResult": "readNode/readBrowser",
@@ -32865,7 +32865,7 @@
   "transport_admission": {
     "authority": "READ-TRANSPORT-ADMISSION",
     "contract": "kdna.read-transport-admission/0.2.1",
-    "package_version": "0.15.1",
+    "package_version": "0.15.2",
     "public_subpath": "@aikdna/kdna-read/transport",
     "function": "admitReadTransportResponse",
     "schema_path": "specs/read-transport-admission-0.2.1.schema.json",
@@ -35921,7 +35921,7 @@
     "specification": {
       "path": "specs/protection-admission.md",
       "bytes": 38233,
-      "sha256": "26679e6f519070d29dcc40ad2dba1cfd4f79acdc41f1030d7686ddf03ba806ff"
+      "sha256": "a120077cb814e8011f8e99d3fb20ca92f2c25e75e1201c8464ef27350fee29d5"
     },
     "non_schema_rules": [
       {
@@ -36273,8 +36273,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.39.1",
-        "@aikdna/kdna-read": "0.15.1"
+        "@aikdna/kdna-core": "0.39.2",
+        "@aikdna/kdna-read": "0.15.2"
       }
     },
     "r2_interpretation": "Unknown critical semantics reject in all modes; no ProtectedAdmissionCatalogOnly result/observation arm.",
@@ -36748,8 +36748,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.39.1",
-        "@aikdna/kdna-read": "0.15.1"
+        "@aikdna/kdna-core": "0.39.2",
+        "@aikdna/kdna-read": "0.15.2"
       }
     }
   },
@@ -37570,8 +37570,8 @@
         "read": "kdna.read/0.6.4"
       },
       "package_versions": {
-        "@aikdna/kdna-core": "0.39.1",
-        "@aikdna/kdna-read": "0.15.1"
+        "@aikdna/kdna-core": "0.39.2",
+        "@aikdna/kdna-read": "0.15.2"
       }
     }
   },
@@ -40948,8 +40948,8 @@
     ],
     "specification": {
       "path": "specs/protection-admission.md",
-      "bytes": 38234,
-      "sha256": "a8874c2211dfecf7717aef7d24ca90fe0818e15031a0e4c62e356f27c8aa2a97"
+      "bytes": 38233,
+      "sha256": "a120077cb814e8011f8e99d3fb20ca92f2c25e75e1201c8464ef27350fee29d5"
     },
     "non_schema_rules": [
       {
@@ -41777,33 +41777,33 @@
       "accepted_designs": [
         {
           "path": "SPEC-INDEX.md",
-          "bytes": 5324,
-          "sha256": "06e92111ff2e5920397072545eb5047d628d8a6aa1a1d367ea54f8cb52a99289"
+          "bytes": 2150,
+          "sha256": "34d88e807a3fc8a88bff9fa52a2432e7f0cd14f7cff896f0e5701ae41519649e"
         },
         {
           "path": "conformance/public-contract-decision-vectors.json",
-          "bytes": 183385,
-          "sha256": "ba5ce42bf565ca8c232a19ae0f95a2ad89f4549ae4915c1bdf189a7d24170f11"
+          "bytes": 198940,
+          "sha256": "ddeb1ce30044575b6a22508716e95b4c8134c300fe2962d292011fed96595ad3"
         },
         {
           "path": "specs/public-contract-decisions.json",
-          "bytes": 50853,
-          "sha256": "ca2dda405a43f6fe527be756968d0c897aee4a3b573a35003b1ffc98e612cc37"
+          "bytes": 50851,
+          "sha256": "08b746369fae6db1e54f236248e8fb33c688b2f82714b79f36e43bea7de61f9c"
         },
         {
           "path": "specs/public-source-map.json",
-          "bytes": 11770,
-          "sha256": "ca31b1d316b74d4384c5843e3fa245dc1bba87d3be9e4922a0d4ff754e102cbf"
+          "bytes": 17230,
+          "sha256": "15f4ff4c2d3ddc3f48af2e4683fbe7b32e72a57e20a8a68dfa3c1b6af6284cf5"
         },
         {
           "path": "specs/public-version-policy.md",
-          "bytes": 13173,
-          "sha256": "6872fba03ccac31e5419d4548439954ff1c77dfe62aaa7543d5967f059175954"
+          "bytes": 13172,
+          "sha256": "2f35802e10c10c14083d913a2ddcc21e0def9bcebb91345e7e77962f757f00f1"
         },
         {
           "path": "specs/read-contract.md",
-          "bytes": 11841,
-          "sha256": "7d690e1bf82d01c480bc260764245ce1fcfb150a8cff466d6f142e70899c55dd"
+          "bytes": 11840,
+          "sha256": "063549065f5fd039cf59af6258e9d30ce0bc7825034997418bb30f71c0bfe516"
         }
       ],
       "preservation": "Recorded here so that opening the grammar.1 target line does not replace this line's coordinates, package versions or accepted-design digests. Its generated artifacts are regenerated in place for the new line; this record is the surviving description of the superseded line."
@@ -41831,33 +41831,33 @@
       "accepted_designs": [
         {
           "path": "SPEC-INDEX.md",
-          "bytes": 6141,
-          "sha256": "984b55a0a78b78ccbc845b14000ab2cd75ceac09a41a55b3522ad5df053497ce"
+          "bytes": 2150,
+          "sha256": "34d88e807a3fc8a88bff9fa52a2432e7f0cd14f7cff896f0e5701ae41519649e"
         },
         {
           "path": "conformance/public-contract-decision-vectors.json",
-          "bytes": 183385,
-          "sha256": "ba5ce42bf565ca8c232a19ae0f95a2ad89f4549ae4915c1bdf189a7d24170f11"
+          "bytes": 198940,
+          "sha256": "ddeb1ce30044575b6a22508716e95b4c8134c300fe2962d292011fed96595ad3"
         },
         {
           "path": "specs/public-contract-decisions.json",
-          "bytes": 50853,
-          "sha256": "ca2dda405a43f6fe527be756968d0c897aee4a3b573a35003b1ffc98e612cc37"
+          "bytes": 50851,
+          "sha256": "08b746369fae6db1e54f236248e8fb33c688b2f82714b79f36e43bea7de61f9c"
         },
         {
           "path": "specs/public-source-map.json",
-          "bytes": 11770,
-          "sha256": "ca31b1d316b74d4384c5843e3fa245dc1bba87d3be9e4922a0d4ff754e102cbf"
+          "bytes": 17230,
+          "sha256": "15f4ff4c2d3ddc3f48af2e4683fbe7b32e72a57e20a8a68dfa3c1b6af6284cf5"
         },
         {
           "path": "specs/public-version-policy.md",
-          "bytes": 13173,
-          "sha256": "6872fba03ccac31e5419d4548439954ff1c77dfe62aaa7543d5967f059175954"
+          "bytes": 13172,
+          "sha256": "2f35802e10c10c14083d913a2ddcc21e0def9bcebb91345e7e77962f757f00f1"
         },
         {
           "path": "specs/read-contract.md",
-          "bytes": 11841,
-          "sha256": "7d690e1bf82d01c480bc260764245ce1fcfb150a8cff466d6f142e70899c55dd"
+          "bytes": 11840,
+          "sha256": "063549065f5fd039cf59af6258e9d30ce0bc7825034997418bb30f71c0bfe516"
         }
       ],
       "preservation": "Grammar.1 is superseded by grammar.2 because the single-entry container limit changed. Its coordinates, package versions and accepted-design digests are kept here; nothing about it is rewritten."
@@ -41884,33 +41884,33 @@
       "accepted_designs": [
         {
           "path": "SPEC-INDEX.md",
-          "bytes": 6697,
-          "sha256": "6ffe0f8fb04599b9ea8c1a606cb6575adc6073d4560c31d0c3b4b20e893cdbd2"
+          "bytes": 2150,
+          "sha256": "34d88e807a3fc8a88bff9fa52a2432e7f0cd14f7cff896f0e5701ae41519649e"
         },
         {
           "path": "conformance/public-contract-decision-vectors.json",
-          "bytes": 183875,
-          "sha256": "398d8d7eb14c30762973b4b9f2e3526ddb5709e733c209b2f96eb7d0c467521a"
+          "bytes": 198940,
+          "sha256": "ddeb1ce30044575b6a22508716e95b4c8134c300fe2962d292011fed96595ad3"
         },
         {
           "path": "specs/public-contract-decisions.json",
-          "bytes": 50853,
-          "sha256": "ca2dda405a43f6fe527be756968d0c897aee4a3b573a35003b1ffc98e612cc37"
+          "bytes": 50851,
+          "sha256": "08b746369fae6db1e54f236248e8fb33c688b2f82714b79f36e43bea7de61f9c"
         },
         {
           "path": "specs/public-source-map.json",
-          "bytes": 11997,
-          "sha256": "20b315044645842d0888d9e416ac3021f7721f5a99f7e4e4c016a62f52b8e802"
+          "bytes": 17230,
+          "sha256": "15f4ff4c2d3ddc3f48af2e4683fbe7b32e72a57e20a8a68dfa3c1b6af6284cf5"
         },
         {
           "path": "specs/public-version-policy.md",
-          "bytes": 13173,
-          "sha256": "6872fba03ccac31e5419d4548439954ff1c77dfe62aaa7543d5967f059175954"
+          "bytes": 13172,
+          "sha256": "2f35802e10c10c14083d913a2ddcc21e0def9bcebb91345e7e77962f757f00f1"
         },
         {
           "path": "specs/read-contract.md",
-          "bytes": 11841,
-          "sha256": "7d690e1bf82d01c480bc260764245ce1fcfb150a8cff466d6f142e70899c55dd"
+          "bytes": 11840,
+          "sha256": "063549065f5fd039cf59af6258e9d30ce0bc7825034997418bb30f71c0bfe516"
         }
       ],
       "superseded_by": "grammar.3",
@@ -42101,8 +42101,8 @@
       },
       "package_versions": [
         {
-          "core": "0.39.1",
-          "read": "0.15.1"
+          "core": "0.39.2",
+          "read": "0.15.2"
         }
       ],
       "preservation": "The released Core 0.37.0 / Read 0.11.1 pair and its three binding-7 schemas remain unchanged historical coordinates. This candidate adds retained browser protected projection and independent lifecycle; registry, consumer acceptance and publication are separate evidence."
@@ -43304,8 +43304,8 @@
           "truth": "Integrity fields record original browser admission checksums/signature and A/C/E; retained projection does not claim AEAD/password authentication, new digest/domain/signature validation or physical IO. Read contract is independently kdna.protected-browser-read/0.1.0-candidate with ordinary projected content fields plus explicit browser verification."
         },
         "package_versions": {
-          "core": "0.39.1",
-          "read": "0.15.1"
+          "core": "0.39.2",
+          "read": "0.15.2"
         },
         "candidateVersionTuple06": {
           "container": "0.6.0",

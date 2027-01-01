@@ -782,6 +782,154 @@ class ConsumerSdk10Tests(unittest.TestCase):
             load(over_16_compressed)
         self.assertEqual(octx.exception.code, 'READ_CORE_INVALID')
 
+    def test_f10_multi_asset_catalog_prefix_cache_and_concurrency(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from kdna import MULTI_CATALOG_CONTRACT, read_multi_catalog
+        from kdna._compact import MULTI_ASSET_SAFETY_GATE, render_prompt
+
+        def shared_prefix_bytes(a_str, b_str):
+            ba = a_str.encode('utf-8')
+            bb = b_str.encode('utf-8')
+            limit = min(len(ba), len(bb))
+            idx = 0
+            while idx < limit and ba[idx] == bb[idx]:
+                idx += 1
+            return idx
+
+        raw_a, _, _ = _build_synthetic_06_container(judgment_count=44, tier1=True)
+        raw_b, _, _ = _build_synthetic_06_container(judgment_count=34, tier1=True)
+        raw_c, _, _ = _build_synthetic_06_container(judgment_count=22, tier1=True)
+        sources = [raw_a, raw_b, raw_c]
+
+        # 1. Unified multi-asset catalog across 2 turns
+        m1 = read_multi_catalog(sources, compact=True)
+        m2 = read_multi_catalog(sources, compact=True)
+        s1 = json.dumps(m1, ensure_ascii=False, separators=(',', ':'))
+        s2 = json.dumps(m2, ensure_ascii=False, separators=(',', ':'))
+
+        self.assertEqual(m1['multi_asset'], MULTI_CATALOG_CONTRACT)
+        self.assertEqual(m1['asset_count'], 3)
+        self.assertEqual(m1['routing_summary']['counts']['judgments'], 100)
+        self.assertEqual(
+            m1['routing_summary']['routing_guidance']['multi_asset_safety_gate'],
+            MULTI_ASSET_SAFETY_GATE,
+        )
+        self.assertEqual(list(m1.keys())[-2:], ['request_id', 'snapshot_ids'])
+        self.assertEqual(len(m1['snapshot_ids']), 3)
+        self.assertNotEqual(m1['request_id'], m2['request_id'])
+        for entry in m1['assets']:
+            self.assertNotIn('request_id', entry)
+            self.assertNotIn('snapshot_id', entry)
+            self.assertNotIn('precedence_notice', entry)
+
+        prefix = shared_prefix_bytes(s1, s2)
+        total = len(s1.encode('utf-8'))
+        ratio = prefix / total
+        self.assertGreaterEqual(ratio, 0.99, f'Expected >=99% shared prefix, got {ratio:.4%} ({prefix}/{total})')
+
+        # 2. Negative control: naive concatenation of 3 separate Asset.catalog() calls collapses < 50%
+        naive1 = '\n'.join(
+            json.dumps(load(src).catalog(compact=True), ensure_ascii=False, separators=(',', ':'))
+            for src in sources
+        )
+        naive2 = '\n'.join(
+            json.dumps(load(src).catalog(compact=True), ensure_ascii=False, separators=(',', ':'))
+            for src in sources
+        )
+        naive_ratio = shared_prefix_bytes(naive1, naive2) / len(naive1.encode('utf-8'))
+        self.assertLess(naive_ratio, 0.50, f'Expected naive concat < 50%, got {naive_ratio:.4%}')
+
+        # 3. render_prompt supports multi-asset catalog dicts cleanly (including routing gate & artifact_digest)
+        prompt_text = render_prompt(m1)
+        self.assertIn('--- Asset 1 ---', prompt_text)
+        self.assertIn('--- Asset 3 ---', prompt_text)
+        self.assertIn('Multi-Asset Routing Gate:', prompt_text)
+        self.assertIn(MULTI_ASSET_SAFETY_GATE, prompt_text)
+        self.assertIn('Artifact Digest: sha256:', prompt_text)
+
+        # 4. 16-way concurrent read stress test (zero errors, zero cross-bleed, >=99% prefix)
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            futs = [pool.submit(read_multi_catalog, sources, compact=True) for _ in range(16)]
+            results = [f.result() for f in futs]
+        req_ids = set()
+        for res in results:
+            req_ids.add(res['request_id'])
+            self.assertEqual(res['asset_count'], 3)
+            self.assertEqual([len(a['catalog']) for a in res['assets']], [44, 34, 22])
+            s_cur = json.dumps(res, ensure_ascii=False, separators=(',', ':'))
+            self.assertGreaterEqual(shared_prefix_bytes(s1, s_cur) / total, 0.99)
+        self.assertEqual(len(req_ids), 16)
+
+        # 5. P0-5 compact=False, order='deterministic', passwords, Path inputs, and zero host absolute path leak
+        from kdna._compact import FULL_READ_CONTRACT
+
+        dir_one = self.tmp / 'tenant_alpha'
+        dir_two = self.tmp / 'tenant_beta'
+        dir_one.mkdir()
+        dir_two.mkdir()
+        path_a = dir_one / 'shared-name.kdna'
+        path_b = dir_two / 'shared-name.kdna'
+        path_c = dir_one / 'unique-gamma.kdna'
+        path_a.write_bytes(raw_a)
+        path_b.write_bytes(raw_b)
+        path_c.write_bytes(raw_c)
+
+        m_full = read_multi_catalog(
+            [path_a, path_b, path_c],
+            compact=False,
+            order='deterministic',
+            passwords=[None, None, None],
+        )
+        self.assertEqual(m_full['format'], FULL_READ_CONTRACT)
+        for entry in m_full['assets']:
+            self.assertEqual(entry['format'], FULL_READ_CONTRACT)
+            self.assertNotIn(str(self.tmp), entry['file'], 'absolute host temp directory must never leak into file label')
+            self.assertFalse(os.path.isabs(entry['file']), f"file label must not be absolute: {entry['file']}")
+        labels = sorted(entry['file'] for entry in m_full['assets'])
+        self.assertEqual(labels, ['tenant_alpha/shared-name.kdna', 'tenant_beta/shared-name.kdna', 'unique-gamma.kdna'])
+
+        # Deterministic ordering sorts stably by (asset_id, version, digest, file)
+        m_full_rev = read_multi_catalog([path_c, path_b, path_a], compact=False, order='deterministic')
+        self.assertEqual(
+            [e['artifact_digest'] for e in m_full['assets']],
+            [e['artifact_digest'] for e in m_full_rev['assets']],
+        )
+
+        # Mismatched passwords sequence length fails closed
+        with self.assertRaises(KdnaError) as pw_ctx:
+            read_multi_catalog([path_a, path_b], passwords=[None])
+        self.assertEqual(pw_ctx.exception.code, 'READ_INPUT_INVALID')
+
+        # 6. P0-A direct compose_multi_asset_catalog sanitization (duplicate identical paths keep plain basename;
+        #    cross-username / ~/ / /var/folders collisions NEVER leak OS usernames or temp roots) + __all__ exports
+        from kdna import _compact as compact_mod
+        from kdna._compact import compose_multi_asset_catalog, safe_display_file_labels
+
+        for sym in ('MULTI_CATALOG_CONTRACT', 'MULTI_ASSET_SAFETY_GATE', 'compose_multi_asset_catalog', 'safe_display_file_labels'):
+            self.assertIn(sym, compact_mod.__all__)
+
+        base_cat = load(raw_c).catalog(compact=True)
+        direct_composed = compose_multi_asset_catalog([
+            {**base_cat, 'file': '/Users/alice/foo.kdna'},
+            {**base_cat, 'file': '/Users/bob/foo.kdna'},
+            {**base_cat, 'file': '/Users/alice/proj/dup.kdna'},
+            {**base_cat, 'file': '/Users/alice/proj/dup.kdna'},
+            {**base_cat, 'file': '~/shallow.kdna'},
+            {**base_cat, 'file': '/private/var/folders/xx/yy/T/shallow.kdna'},
+        ])
+        self.assertEqual(
+            [a['file'] for a in direct_composed['assets']],
+            ['foo.kdna#1', 'foo.kdna#2', 'dup.kdna', 'dup.kdna', 'shallow.kdna#1', 'shallow.kdna#2'],
+        )
+        direct_json = json.dumps(direct_composed, ensure_ascii=False)
+        for forbidden in ('alice', 'bob', '/Users/', '/var/folders', '~/'):
+            self.assertNotIn(forbidden, direct_json)
+        self.assertEqual(
+            safe_display_file_labels(['/home/carol/sub/x.kdna', '/home/carol/sub/x.kdna']),
+            ['x.kdna', 'x.kdna'],
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
