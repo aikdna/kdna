@@ -10,11 +10,11 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 
 | Package | Version | npm tag | Runtime | Role |
 | --- | --- | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.39.1` | `latest` | Node `>=20` | Container `0.6.0` & `0.5.0` admission, Canonical IR, packing, local encryption |
-| `@aikdna/kdna-read` | `0.15.1` | `latest` | Node `>=20` | Selective Read protocol (`catalog`, `exact_selection`, `expand`, unlock) |
-| `@aikdna/kdna-cli` | `0.49.1` | `latest` | Node `>=22` | Official CLI (`pull`, `init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
-| `@aikdna/kdna-mcp-server` | `0.10.3` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
-| `aikdna` (PyPI) | `1.0.1` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
+| `@aikdna/kdna-core` | `0.39.2` | `latest` | Node `>=20` | Container `0.6.0` & `0.5.0` admission, Canonical IR, packing, local encryption |
+| `@aikdna/kdna-read` | `0.15.2` | `latest` | Node `>=20` | Selective Read protocol (`catalog`, `exact_selection`, `expand`, unlock) |
+| `@aikdna/kdna-cli` | `0.49.2` | `latest` | Node `>=22` | Official CLI (`pull`, `init`, `create`, `review`, `protect`, `unprotect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
+| `@aikdna/kdna-mcp-server` | `0.11.0` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
+| `aikdna` (PyPI) | `1.0.2` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
 
 **Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.4.0` (Build 40)** (DMG `8052307c…` · ZIP `abe0cbfe…`), **KDNA Work `v0.3.0`** (`Public preview`, `Apache-2.0`, DMG `9b8f1ddb…`), and ***AIKDNA Whitepaper* `2.2.2`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `983dc6dd…` · EN `1f9caa07…`).
 
@@ -23,11 +23,11 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | Package | Version | npm tag | Status |
 | --- | --- | --- | --- |
 | `@aikdna/kdna-studio-core` | `4.1.0` | `latest` | Archived Container `0.5.0` Studio session SDK (not used for `0.6.0`) |
-| `@aikdna/kdna-studio-cli` | `0.14.0` | `latest` | Archived Container `0.5.0` Studio CLI (use `@aikdna/kdna-cli@0.49.1` instead) |
+| `@aikdna/kdna-studio-cli` | `0.14.0` | `latest` | Archived Container `0.5.0` Studio CLI (use `@aikdna/kdna-cli@0.49.2` instead) |
 | `@aikdna/kdna-conformance` | `0.2.0` | `latest` | Archived `0.1.0`/`0.36.1` `planLoad` conformance package (for Container `0.6.0` use `npm run conformance:container-0.6`; for the `kdna.core/0.8.2` / `0.5.1` / base `0.5.0` public semantic contract use `npm run conformance:public-obligations` and the 94-vector suite) |
 | `@aikdna/kdna` | `0.14.0` | `latest` | Legacy compatibility alias (`0.36.1` line) |
 
-Retired private packages kept in source history only (not published to npm): `@aikdna/agent`, `@aikdna/kdna-artifact-engine`, and `@aikdna/kdna-fidelity-core`. Use `@aikdna/kdna-core@0.39.1` and `@aikdna/kdna-read@0.15.1` for all current integrations.
+Retired private packages kept in source history only (not published to npm): `@aikdna/agent`, `@aikdna/kdna-artifact-engine`, and `@aikdna/kdna-fidelity-core`. Use `@aikdna/kdna-core@0.39.2` and `@aikdna/kdna-read@0.15.2` for all current integrations.
 
 ## Published channel history
 
