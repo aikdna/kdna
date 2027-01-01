@@ -4,6 +4,24 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.39.1
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.1`
+  and updates single-source `schema/quality-contract.json` (`when_cjk_char_weight: 0.5`)
+  while preserving identical Container `0.6.0` binary framing, A/C/E/`ir_digest`,
+  RFC-0018 encryption, and RFC-0024 Tier-1 semantics.
+
+## Read 0.15.1
+
+- Sets CJK character weighting (`CATALOG_WHEN_CJK_WEIGHT = 0.5`, 24 CJK chars
+  per 12-unit `when` window) in `extractCatalogWhenCue` / `catalogWhenTotalWeight`
+  to eliminate false-positive Chinese catalog cue truncation on real bilingual
+  assets while staying byte-identical with `kdna lint --catalog-preview`.
+- Adds F-01/F-02 machine routing invariants in `catalog_routing_summary`
+  (`routing_guidance.abstain_safety_gate`, `zero_selection_states`, and bounded
+  `asset_boundaries` without mutating human `asset.scope` or Container `0.6.0`
+  bytes). Pairs with exact Core `0.39.1`.
+
 ## Core 0.39.0
 
 - Enables RFC-0024 Tier-1 `deflate-raw` framing by default on plaintext Container

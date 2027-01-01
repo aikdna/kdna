@@ -3,6 +3,13 @@ import type { ModelViewBody, ModelViewCatalogSection, ModelViewDeferredSummary }
 export declare const COMPACT_READ_CONTRACT: 'kdna.read.compact/1.2.0';
 export declare const OVERVIEW_READ_CONTRACT: 'kdna.read.overview/1.0.0';
 export declare const CATALOG_WHEN_MAX_UNITS: 12;
+export declare const CATALOG_WHEN_CJK_WEIGHT: 0.5;
+export interface CatalogRoutingGuidance {
+  readonly abstain_safety_gate: string;
+  readonly zero_selection_states: ReadonlyArray<'out_of_domain' | 'asset_metadata_only'>;
+}
+export declare const CATALOG_ROUTING_GUIDANCE: CatalogRoutingGuidance;
+export declare function catalogWhenTotalWeight(text: string): number;
 export interface CatalogRoutingHint {
   readonly when?: string;
   readonly section?: string;
@@ -13,6 +20,7 @@ export interface CatalogRoutingHint {
 }
 export interface CatalogRoutingSummary {
   readonly cue_source: 'scope';
+  readonly when_cjk_char_weight?: number;
   readonly all_have_boundary?: true;
   readonly counts: {
     readonly judgments: number;
@@ -21,6 +29,8 @@ export interface CatalogRoutingSummary {
     readonly boundary: number;
     readonly exception: number;
   };
+  readonly routing_guidance?: CatalogRoutingGuidance;
+  readonly asset_boundaries?: ReadonlyArray<string>;
 }
 export interface CompactCatalogEntry extends CatalogRoutingHint {
   readonly judgment_id: string;

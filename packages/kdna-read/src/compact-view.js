@@ -3,6 +3,8 @@
 const { MODEL_VIEW_CONTRACT } = require('./model-view.js');
 const {
   CATALOG_WHEN_MAX_UNITS,
+  CATALOG_WHEN_CJK_WEIGHT,
+  catalogWhenTotalWeight,
   extractReadingSections,
   extractTrustSummary,
   extractAssetOrientationFields,
@@ -21,6 +23,12 @@ const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
 const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
 const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+const CATALOG_ROUTING_GUIDANCE = Object.freeze({
+  abstain_safety_gate: 'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry instead of returning [].',
+  zero_selection_states: Object.freeze(['out_of_domain', 'asset_metadata_only']),
+});
+const CATALOG_ASSET_BOUNDARIES_MAX_ITEMS = 3;
+const CATALOG_ASSET_BOUNDARIES_MAX_BYTES = 360;
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
 const CORE_REL_DEFAULTS = Object.freeze({
   conflict: Object.freeze({ direction: 'undirected', operator: 'conflicts_with', effect: 'preserves_disagreement' }),
@@ -379,6 +387,10 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
     if (target.asset?.history?.statement !== undefined) {
       delete target.asset.history.statement;
       removed.push('asset.history.statement');
+    }
+    if (target.catalog_routing_summary?.asset_boundaries !== undefined) {
+      delete target.catalog_routing_summary.asset_boundaries;
+      removed.push('catalog_routing_summary.asset_boundaries');
     }
     return removed;
   });
@@ -899,7 +911,50 @@ function toDeferredStub(targetKind, item, { handleMap, includeHandles, kindField
   return stub;
 }
 
-function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints = true, hasSections = false, includeCatalogSection = false } = {}) {
+function summarizeCatalogAssetBoundaries(overviewMeta, declaration, assetBoundaries) {
+  const candidates = [];
+  const push = item => {
+    const raw = isNonEmptyText(item) ? item : (isNonEmptyText(item?.statement) ? item.statement : null);
+    if (!raw) return;
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (clean) candidates.push(clean);
+  };
+  for (const b of overviewMeta?.boundaries ?? []) push(b);
+  for (const b of assetBoundaries ?? []) push(b);
+  if (declaration?.declarations?.boundaries?.state === 'provided' && Array.isArray(declaration.declarations.boundaries.value)) {
+    for (const b of declaration.declarations.boundaries.value) push(b);
+  }
+  if (!candidates.length) return undefined;
+  const out = [];
+  const seen = new Set();
+  let usedBytes = 0;
+  for (const text of candidates) {
+    if (out.length >= CATALOG_ASSET_BOUNDARIES_MAX_ITEMS) break;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    const remaining = CATALOG_ASSET_BOUNDARIES_MAX_BYTES - usedBytes;
+    if (remaining < 24) break;
+    let entry = text;
+    if (utf8.encode(entry).length > remaining) {
+      const budget = Math.max(12, remaining - 3);
+      let clipped = '';
+      for (const ch of [...entry]) {
+        if (utf8.encode(clipped + ch).length > budget) break;
+        clipped += ch;
+      }
+      entry = clipped.trimEnd();
+      if (!entry) break;
+      entry += '…';
+    }
+    const len = utf8.encode(entry).length;
+    if (usedBytes + len > CATALOG_ASSET_BOUNDARIES_MAX_BYTES) break;
+    out.push(entry);
+    usedBytes += len;
+  }
+  return out.length ? out : undefined;
+}
+
+function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints = true, hasSections = false, includeCatalogSection = false, assetBoundaries = undefined } = {}) {
   const hasHints = includeCatalogHints && isObject(routingHints) && Object.keys(routingHints).length > 0;
   let boundedCount = 0;
   let conflictCount = 0;
@@ -938,6 +993,7 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
   const summary = hasHints
     ? {
         cue_source: 'scope',
+        when_cjk_char_weight: CATALOG_WHEN_CJK_WEIGHT,
         ...(allHaveBoundary ? { all_have_boundary: true } : {}),
         counts: {
           judgments: rawCatalog.length,
@@ -946,6 +1002,11 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
           boundary: boundedCount,
           exception: exceptionCount,
         },
+        routing_guidance: {
+          abstain_safety_gate: CATALOG_ROUTING_GUIDANCE.abstain_safety_gate,
+          zero_selection_states: [...CATALOG_ROUTING_GUIDANCE.zero_selection_states],
+        },
+        ...(Array.isArray(assetBoundaries) && assetBoundaries.length ? { asset_boundaries: [...assetBoundaries] } : {}),
       }
     : null;
   return { catalog, summary };
@@ -1399,10 +1460,17 @@ function compactReadResult(view, options = {}) {
     const valueOrder = overview?.value_order ?? oriented.value_order ?? sideOrientation.value_order;
     if (Array.isArray(valueOrder) && valueOrder.length) compact.value_order = valueOrder;
     const routingHints = includeCatalogHints ? resolveCatalogRoutingHints(view, envelope, overview) : null;
+    const overviewMeta =
+      getAssetOverviewMetadata(view) ??
+      getAssetOverviewMetadata(view?.content) ??
+      getAssetOverviewMetadata(envelope?.content) ??
+      null;
+    const catalogAssetBoundaries = summarizeCatalogAssetBoundaries(overviewMeta, declaration, assetBoundaries);
     const projectedCatalog = buildCatalogProjection(content.catalog, routingHints, {
       includeCatalogHints,
       hasSections: sections.length > 0,
       includeCatalogSection,
+      assetBoundaries: catalogAssetBoundaries,
     });
     compact.catalog = projectedCatalog.catalog;
     if (projectedCatalog.summary) compact.catalog_routing_summary = projectedCatalog.summary;
@@ -1935,6 +2003,9 @@ module.exports = {
   OVERVIEW_READ_CONTRACT,
   REALITY_FIRST_PREAMBLE,
   CATALOG_WHEN_MAX_UNITS,
+  CATALOG_WHEN_CJK_WEIGHT,
+  CATALOG_ROUTING_GUIDANCE,
+  catalogWhenTotalWeight,
   extractCatalogRoutingHints,
   getCatalogRoutingHints,
 };

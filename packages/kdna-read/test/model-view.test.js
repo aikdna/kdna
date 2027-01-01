@@ -1284,7 +1284,7 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
   const bn = req('@aikdna/kdna-core/sections-bytes-node');
   const rnCore = req('@aikdna/kdna-core/retained-sections-node');
   const rnRead = req('@aikdna/kdna-read/retained-sections-node');
-  const { CATALOG_WHEN_MAX_UNITS, extractCatalogRoutingHints, getCatalogRoutingHints } = req('@aikdna/kdna-read/compact-view');
+  const { CATALOG_WHEN_MAX_UNITS, CATALOG_WHEN_CJK_WEIGHT, CATALOG_ROUTING_GUIDANCE, catalogWhenTotalWeight, extractCatalogRoutingHints, getCatalogRoutingHints } = req('@aikdna/kdna-read/compact-view');
   const nativeTuple = require(path.join(coreDir, 'src/public-contract/sections/contract.json')).module.versionTuple;
 
   const { asset, bytes } = prepared('complex', a => {
@@ -1369,9 +1369,12 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
   assert.ok(e3.when && e3.when.endsWith('…'), `>12-word English scope truncates cleanly: ${e3.when}`);
   assert.ok(e3.when.split(/\s+/).length >= 8, `truncated English cue must preserve meaningful phrase, not 1-3 word stub: ${e3.when}`);
   assert.equal(compact.catalog_routing_summary?.all_have_boundary, undefined);
+  assert.equal(compact.catalog_routing_summary?.when_cjk_char_weight, CATALOG_WHEN_CJK_WEIGHT);
   assert.equal(compact.catalog_routing_summary?.counts.conflict, 2);
   assert.equal(compact.catalog_routing_summary?.counts.qualify, 1);
   assert.equal(compact.catalog_routing_summary?.counts.exception, 1);
+  assert.equal(compact.catalog_routing_summary?.routing_guidance?.abstain_safety_gate, CATALOG_ROUTING_GUIDANCE.abstain_safety_gate);
+  assert.deepEqual(compact.catalog_routing_summary?.routing_guidance?.zero_selection_states, ['out_of_domain', 'asset_metadata_only']);
 
   // Opt-out produces legacy bare catalog entries.
   const bare = compactReadResult(body, { includeCatalogHints: false });
@@ -1381,17 +1384,40 @@ test('catalog routing hints enrich compact.catalog without mutating wire catalog
   // ESM export parity check.
   const esmMod = await import('../src/compact-view.mjs');
   assert.equal(esmMod.CATALOG_WHEN_MAX_UNITS, CATALOG_WHEN_MAX_UNITS);
+  assert.equal(esmMod.CATALOG_WHEN_CJK_WEIGHT, CATALOG_WHEN_CJK_WEIGHT);
+  assert.deepEqual(esmMod.CATALOG_ROUTING_GUIDANCE, CATALOG_ROUTING_GUIDANCE);
+  assert.equal(esmMod.catalogWhenTotalWeight('测试中文'), 2);
   assert.equal(typeof esmMod.extractCatalogRoutingHints, 'function');
   assert.equal(typeof esmMod.getCatalogRoutingHints, 'function');
   assert.deepEqual(extractCatalogRoutingHints({ ir: null }), {});
 });
 
-test('extractCatalogWhenCue preserves Chinese word boundaries and strips dangling function words', () => {
-  const { extractCatalogWhenCue } = require('../src/util.js');
+test('extractCatalogWhenCue uses 0.5 CJK char weight so <=24-char Chinese scopes stay intact while >24-char scopes preserve word boundaries', () => {
+  const { extractCatalogWhenCue, catalogWhenTotalWeight } = require('../src/util.js');
+  // 0.5 weighted units per CJK character: 24 CJK chars == 12 weighted units == 12 English words.
+  assert.equal(catalogWhenTotalWeight('高压交谈现场需要收束杂乱思绪、事前准备时使用。'), 10.5);
+  assert.equal(catalogWhenTotalWeight('事后复盘一次重要谈话是否真正落地。'), 8);
+  assert.equal(catalogWhenTotalWeight('追问 AI 时代为何仍需亲身修炼沟通。'), 8);
+
+  // Concise <=24-CJK-char scopes (<=12 weighted units) stay 100% intact instead of being truncated.
+  const intactZhCases = [
+    '高压交谈现场需要收束杂乱思绪、事前准备时使用。',
+    '追问 AI 时代为何仍需亲身修炼沟通。',
+    '事后复盘一次重要谈话是否真正落地。',
+    '阐明在执行力无限充裕的世界里如何决策。',
+    '事后复盘一次艰难谈话的结果与取舍。',
+    '正面回答“.kdna 不就是”个文件吗。',
+    '系统阐明容器 0.6.0 与未来演进边界。',
+    '回应“人类判断和选择是否值得单独成文件”的根本问题。',
+  ];
+  for (const stmt of intactZhCases) {
+    assert.equal(extractCatalogWhenCue(stmt), stmt, `<=24 CJK char scope must stay intact: ${stmt}`);
+  }
+
+  // >12 weighted-unit Chinese scopes (>24 CJK chars) still truncate cleanly with balanced quotes and no dangling function words.
   const elite = extractCatalogWhenCue('回应“只有顶尖专家或学者才配拥有判断文件”的精英化误区。');
   assert.ok(elite && elite.endsWith('…'));
-  assert.ok(!/专家或学[”’」』》）)]*…$/.test(elite), `must not chop 学者 mid-word: ${elite}`);
-  assert.ok(!elite.endsWith('或”…') && !elite.endsWith('或…'), `must strip dangling 或: ${elite}`);
+  assert.ok(!elite.endsWith('的…') && !elite.endsWith('或”…') && !elite.endsWith('或…'), `must strip dangling tail: ${elite}`);
   assert.equal([...elite].filter(c => c === '“').length, [...elite].filter(c => c === '”').length, `quotes balanced: ${elite}`);
 
   const danglingOr = extractCatalogWhenCue('回应“只有顶尖专家、权威或学者才配拥有判断文件”的精英化误区。');
@@ -1399,30 +1425,91 @@ test('extractCatalogWhenCue preserves Chinese word boundaries and strips danglin
   assert.ok(!danglingOr.endsWith('或”…') && !danglingOr.endsWith('或…'), `must strip dangling 或 at boundary: ${danglingOr}`);
   assert.equal([...danglingOr].filter(c => c === '“').length, [...danglingOr].filter(c => c === '”').length, `quotes balanced: ${danglingOr}`);
 
-  const clutter = extractCatalogWhenCue('高压交谈现场需要收束杂乱思绪、事前准备时使用。');
-  assert.ok(clutter && clutter.endsWith('…'));
-  assert.ok(!clutter.includes('收束杂'), `must not chop 杂乱 mid-word: ${clutter}`);
+  // Tight-budget Chinese word-boundary preservation stress tests (explicit maxUnits = 6 => 12 CJK chars).
+  const eliteTight = extractCatalogWhenCue('回应“只有顶尖专家或学者才配拥有判断文件”的精英化误区。', 6);
+  assert.ok(eliteTight && eliteTight.endsWith('…'));
+  assert.ok(!/专家或学[”’」』》）)]*…$/.test(eliteTight), `must not chop 学者 mid-word: ${eliteTight}`);
+  assert.ok(!eliteTight.endsWith('或”…') && !eliteTight.endsWith('或…'), `must strip dangling 或: ${eliteTight}`);
 
-  const aiEra = extractCatalogWhenCue('追问 AI 时代为何仍需亲身修炼沟通。');
-  assert.ok(aiEra && aiEra.endsWith('…'));
-  assert.ok(!/仍需亲…$/.test(aiEra), `must not chop 亲身 mid-word: ${aiEra}`);
+  const clutterTight = extractCatalogWhenCue('高压交谈现场需要收束杂乱思绪、事前准备时使用。', 6);
+  assert.ok(clutterTight && clutterTight.endsWith('…'));
+  assert.ok(!clutterTight.includes('收束杂'), `must not chop 杂乱 mid-word: ${clutterTight}`);
 
-  const landing = extractCatalogWhenCue('事后复盘一次重要谈话是否真正落地。');
-  assert.ok(landing && landing.endsWith('…'));
-  assert.ok(!landing.includes('谈话是'), `must not chop 是否 mid-word: ${landing}`);
+  const aiEraTight = extractCatalogWhenCue('追问 AI 时代为何仍需亲身修炼沟通。', 6);
+  assert.ok(aiEraTight && aiEraTight.endsWith('…'));
+  assert.ok(!/仍需亲…$/.test(aiEraTight), `must not chop 亲身 mid-word: ${aiEraTight}`);
 
-  const abund = extractCatalogWhenCue('阐明在执行力无限充裕的世界里如何决策。');
-  assert.ok(abund && !abund.endsWith('的…'), `must strip dangling 的: ${abund}`);
+  const landingTight = extractCatalogWhenCue('事后复盘一次重要谈话是否真正落地。', 6);
+  assert.ok(landingTight && landingTight.endsWith('…'));
+  assert.ok(!landingTight.includes('谈话是'), `must not chop 是否 mid-word: ${landingTight}`);
 
-  const hardTalk = extractCatalogWhenCue('事后复盘一次艰难谈话的结果与取舍。');
-  assert.ok(hardTalk && !hardTalk.endsWith('的…'), `must strip dangling 的: ${hardTalk}`);
+  const abundTight = extractCatalogWhenCue('阐明在执行力无限充裕的世界里如何决策。', 6);
+  assert.ok(abundTight && !abundTight.endsWith('的…'), `must strip dangling 的: ${abundTight}`);
 
-  const justIs = extractCatalogWhenCue('正面回答“.kdna 不就是”个文件吗。');
-  assert.ok(justIs && !justIs.includes('不就”'), `must not slice 是 out of 就是: ${justIs}`);
-  assert.equal([...justIs].filter(c => c === '“').length, [...justIs].filter(c => c === '”').length, `quotes balanced: ${justIs}`);
+  const hardTalkTight = extractCatalogWhenCue('事后复盘一次艰难谈话的结果与取舍。', 6);
+  assert.ok(hardTalkTight && !hardTalkTight.endsWith('的…'), `must strip dangling 的: ${hardTalkTight}`);
 
-  const ver = extractCatalogWhenCue('系统阐明容器 0.6.0 与未来演进边界。');
-  assert.ok(ver && !/0\.6…$/.test(ver), `must not truncate version token to 0.6…: ${ver}`);
+  const justIsTight = extractCatalogWhenCue('正面回答“.kdna 不就是”个文件吗。', 5);
+  assert.ok(justIsTight && !justIsTight.includes('不就”'), `must not slice 是 out of 就是: ${justIsTight}`);
+  assert.equal([...justIsTight].filter(c => c === '“').length, [...justIsTight].filter(c => c === '”').length, `quotes balanced: ${justIsTight}`);
+
+  const verTight = extractCatalogWhenCue('系统阐明容器 0.6.0 与未来演进边界。', 5);
+  assert.ok(verTight && !/0\.6…$/.test(verTight), `must not truncate version token to 0.6…: ${verTight}`);
+});
+
+test('F-01/F-02 catalog_routing_summary surfaces routing_guidance and strictly bounded asset_boundaries without mutating asset.scope', async () => {
+  const crypto = require('node:crypto');
+  const migration = req('@aikdna/kdna-core/source-migration-node');
+  const bn = req('@aikdna/kdna-core/sections-bytes-node');
+  const rnCore = req('@aikdna/kdna-core/retained-sections-node');
+  const rnRead = req('@aikdna/kdna-read/retained-sections-node');
+  const nativeTuple = require(path.join(coreDir, 'src/public-contract/sections/contract.json')).module.versionTuple;
+
+  const { bytes } = prepared('complex', a => {
+    a.payload.scope = { statement: 'Human authored scope text that must never be polluted by machine routing text.' };
+    a.payload.declarations.boundaries = {
+      state: 'provided',
+      value: [
+        { id: 'b-a1', effect: 'limit', statement: 'Never disclose raw credentials or private keys.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'asset' }, exception_refs: [] },
+        { id: 'b-a2', effect: 'limit', statement: 'Stop and confirm with a human before destructive writes or public pushes.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'asset' }, exception_refs: [] },
+        { id: 'b-a3', effect: 'limit', statement: 'Do not fabricate citations or benchmark numbers.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'asset' }, exception_refs: [] },
+        { id: 'b-a4', effect: 'limit', statement: 'Fourth boundary must be capped to keep catalog compact.', declared_by: a.payload.actors[0].id, applies_to: { kind: 'asset' }, exception_refs: [] },
+      ],
+    };
+  });
+
+  const expectedA = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  const migReq = migration.admitSourceMigrationRequest({
+    request_id: 'mig:f01-f02', tuple: structuredClone(nativeTuple), operation: 'migrate_public_source',
+    source_expected_A: expectedA, timeout_ms: 60000, signature_policy: { requireSignature: false, expectedPublicKeyHex: null },
+  });
+  const migrated = await migration.migratePublicSourceNode(bytes, migReq.request, migration.createNativeSourceMigrationAuthority(() => true));
+  const bytes06 = new Uint8Array(migrated.bytes);
+  const wholeCand = { request_id: 'admit:f01', tuple: nativeTuple, budget_bytes: 8000000, mode: 'whole_asset', selection: null, handle: null };
+  const nodeAdm = await bn.admitSectionBytesNode(bytes06, req('@aikdna/kdna-core/sections-node').admitSectionRequest(wholeCand), bn.createNativeSectionByteReadAuthority(() => true));
+  const catCand = { request_id: 'cat:f01', tuple: nativeTuple, budget_bytes: 8000000, mode: 'catalog', selection: null, handle: null };
+  const catPrep = await rnCore.prepareRetainedSectionRead(nodeAdm.snapshot, rnCore.admitRetainedSectionRequest(catCand).request, rnCore.createRetainedSectionReadAuthority(() => true));
+  const catHost = rnRead.createTrustedHostReadProvider({
+    observe: ({ request: reqObj, preparation }) => ({
+      host_id: 'host:f01', host_epoch: 'epoch:1', decision_id: 'dec:f01',
+      operation_id: preparation.intent.operation_id, request_id: reqObj.request_id,
+      request_digest: preparation.request_digest, origin: preparation.origin,
+      intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+      scope: [...new Set([...preparation.intent.projection_node_ids, ...preparation.intent.descriptor_node_ids])].sort(),
+      issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:f01',
+    }),
+    deliver: () => true,
+  });
+  const catRaw = await rnRead.readRetainedSection(catPrep.prepared, catHost);
+  const body = projectModelView(catRaw, { mode: 'catalog' });
+  const compact = compactReadResult(body);
+  assert.equal(compact.asset.scope, 'Human authored scope text that must never be polluted by machine routing text.');
+  assert.ok(compact.catalog_routing_summary?.routing_guidance?.abstain_safety_gate.includes('selected_ids: []'));
+  assert.deepEqual(compact.catalog_routing_summary?.routing_guidance?.zero_selection_states, ['out_of_domain', 'asset_metadata_only']);
+  const abs = compact.catalog_routing_summary?.asset_boundaries;
+  assert.ok(Array.isArray(abs) && abs.length >= 1 && abs.length <= 3, `expected 1..3 asset_boundaries, got ${JSON.stringify(abs)}`);
+  const totalBytes = abs.reduce((sum, s) => sum + Buffer.byteLength(s, 'utf8'), 0);
+  assert.ok(totalBytes <= 360, `asset_boundaries must stay <= 360 UTF-8 bytes, got ${totalBytes}`);
 });
 
 test('extractCatalogWhenCue uses quality-contract word weighting for English and mixed CJK/English without stubbing or dangling function words', () => {

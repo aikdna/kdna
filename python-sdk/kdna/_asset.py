@@ -9,6 +9,8 @@ import os
 import uuid
 
 from ._compact import (
+    CATALOG_ROUTING_GUIDANCE,
+    CATALOG_WHEN_CJK_WEIGHT,
     CATALOG_WHEN_MAX_UNITS,
     COMPACT_READ_CONTRACT,
     FULL_READ_CONTRACT,
@@ -19,6 +21,7 @@ from ._compact import (
     pin_volatile_keys_to_tail,
     prune_empty,
     render_prompt,
+    summarize_catalog_asset_boundaries,
 )
 from ._crypto import unlock_protected_bytes
 from ._sections import (
@@ -661,11 +664,20 @@ class Asset:
         if data['reading_sections']:
             result['reading_sections'] = copy.deepcopy(data['reading_sections'])
         result['catalog'] = catalog_rows
-        result['catalog_routing_summary'] = {
+        routing_summary = {
             'cue_source': 'scope',
             'when_max_units': CATALOG_WHEN_MAX_UNITS,
+            'when_cjk_char_weight': CATALOG_WHEN_CJK_WEIGHT,
             'counts': counts,
+            'routing_guidance': {
+                'abstain_safety_gate': CATALOG_ROUTING_GUIDANCE['abstain_safety_gate'],
+                'zero_selection_states': list(CATALOG_ROUTING_GUIDANCE['zero_selection_states']),
+            },
         }
+        bounded_asset_boundaries = summarize_catalog_asset_boundaries(data.get('asset_boundaries'))
+        if bounded_asset_boundaries:
+            routing_summary['asset_boundaries'] = bounded_asset_boundaries
+        result['catalog_routing_summary'] = routing_summary
         # Bug 3A Prompt-Cache Discipline: volatile keys strictly at trailing tail!
         result['request_id'] = _new_request_id()
         result['snapshot_id'] = self._snapshot_id

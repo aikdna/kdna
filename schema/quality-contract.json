@@ -59,12 +59,13 @@
   },
   "catalog_routing": {
     "when_max_weighted_units": 12,
+    "when_cjk_char_weight": 0.5,
     "catalog_array_target_budget_bytes": 8192,
     "cue_source": "scope.statement",
     "focus_role": "human_question",
     "when_truncated_trigger_warn": true,
     "when_duplicate_prefix_min_units": 6,
-    "notes": "Trigger cues (`when`) and sparse brake flags (`has_conflict`, `has_qualify`, `has_boundary`, `has_exception`) decouple Agent routing from human `focus` wording."
+    "notes": "Trigger cues (`when`) charge 0.5 weighted units per CJK character and 1.0 per ASCII word token (12 units = ~24 CJK chars or 12 English words), alongside sparse brake flags (`has_conflict`, `has_qualify`, `has_boundary`, `has_exception`), decoupling Agent routing from human `focus` wording."
   },
   "craft_rules": [
     {

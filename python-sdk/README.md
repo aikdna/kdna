@@ -1,4 +1,4 @@
-# KDNA Python SDK (`aikdna` 1.0.0)
+# KDNA Python SDK (`aikdna` 1.0.1)
 
 Pure-Python standard-library SDK supporting **Native Container `0.6.0`** (`sections/pack-*.kdnab` + **RFC-0024** Tier-0 and Tier-1 `strict-cbor-frames-compressed/1`), optional constant-time **`kdna.envelope.aead/0.1.0`** decryption (`pip install 'aikdna[crypto]'`), and the historical **Container `0.2.0`** Core and Read contract.
 
