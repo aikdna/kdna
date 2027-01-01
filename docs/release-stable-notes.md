@@ -12,7 +12,7 @@ record. Registry acquisition and downstream adoption are separate observations.
 
 ## Read 0.15.2
 
-- Adds `F-10` unified multi-asset catalog composition (`composeMultiAssetCatalog`,
+- Adds unified multi-asset catalog composition (`composeMultiAssetCatalog`,
   `MULTI_CATALOG_CONTRACT = "kdna.read.multi-catalog/1"`, `MULTI_ASSET_SAFETY_GATE`,
   `sanitizeMultiAssetFileLabels`, and recursive `stripVolatileKeysFromAssetEntry`):
   hoists a single `["request_id", "snapshot_ids"]` pair to the trailing tail (`>= 99.5%`
@@ -33,7 +33,7 @@ record. Registry acquisition and downstream adoption are separate observations.
   per 12-unit `when` window) in `extractCatalogWhenCue` / `catalogWhenTotalWeight`
   to eliminate false-positive Chinese catalog cue truncation on real bilingual
   assets while staying byte-identical with `kdna lint --catalog-preview`.
-- Adds F-01/F-02 machine routing invariants in `catalog_routing_summary`
+- Adds safety-brake abstention and zero-selection state machine routing invariants in `catalog_routing_summary`
   (`routing_guidance.abstain_safety_gate`, `zero_selection_states`, and bounded
   `asset_boundaries` without mutating human `asset.scope` or Container `0.6.0`
   bytes). Pairs with exact Core `0.39.1`.
