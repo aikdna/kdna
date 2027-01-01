@@ -2131,7 +2131,10 @@ function isAbsOrHostPath(raw) {
 }
 
 function extractSafePathParts(raw) {
-  const norm = raw.replace(/\\/g, '/').replace(/\/+$/u, '');
+  const slashed = raw.replaceAll('\\', '/');
+  let end = slashed.length;
+  while (end > 0 && slashed.charCodeAt(end - 1) === 47) end -= 1;
+  const norm = slashed.slice(0, end);
   const rawParts = norm.split('/').filter(Boolean);
   const parts = rawParts.filter((p, idx) => !(idx === 0 && /^[A-Za-z]:$/u.test(p)));
   if (parts.length === 0) return { norm, basename: raw, safeDirs: [] };
