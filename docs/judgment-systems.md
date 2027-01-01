@@ -18,7 +18,7 @@ The real question in AI collaboration is no longer *“Can the model reason?”*
 
 ## 1. Judgment vs. Information
 
-Give the exact same 500-page book to two thoughtful readers. They hold identical information, yet they walk away with different **attention, taste, and priorities**: what core variable each watches first, which trade-offs each is willing to accept, and where each draws a stop line. You do not need to be a grand expert to have a judgment system—anyone living with real consequences makes choices and holds boundaries worth keeping clear.
+Give the exact same 500-page book to two thoughtful readers. They hold identical information, yet they walk away with different **attention, taste, and priorities**: what core variable each watches first, which trade-offs each is willing to accept, and where each draws a stop line. You do not need to be a grand expert to have a judgment system—anyone steering their own work and life through real trade-offs makes choices, develops taste, and holds boundaries worth keeping clear.
 
 Documents and knowledge bases store facts and explanations. A **judgment system** captures how a person or team weighs those facts:
 

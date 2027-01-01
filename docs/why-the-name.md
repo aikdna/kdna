@@ -2,7 +2,7 @@
 
 **KDNA** is the name of the open file format and protocol for expressible judgment and judgment systems.
 
-The four letters originally drew on the metaphor of **“Knowledge DNA”** (no longer used as an expanded acronym because KDNA specifically preserves active, bounded **judgment** rather than static facts): just as DNA encodes structured instructions that copy cleanly and express reliably in different cells, a `.kdna` file encodes structured human thinking, judgment, trade-offs, and taste so it can be kept intact, read by humans, versioned explicitly, and carried across any compatible AI tool.
+The four letters originally drew on the metaphor of **“Knowledge DNA”** (no longer used as an expanded acronym because KDNA specifically preserves active, bounded **judgment** rather than static facts): just as DNA encodes structured instructions that copy cleanly and express reliably in different cells, a `.kdna` file encodes structured human choices, taste, judgment, and trade-offs so it can be kept intact, read by humans, versioned explicitly, and carried across any compatible AI tool.
 
 ## Why judgment, not just knowledge
 

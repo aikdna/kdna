@@ -10,11 +10,11 @@
     <a href="./SPEC.md"><img src="https://img.shields.io/badge/Container-0.6.0-111318.svg" alt="Container 0.6.0" /></a>
     <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.49.2-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.49.2" /></a>
     <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.11.0-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.11.0" /></a>
-    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_1.0.0-E85D26.svg" alt="PyPI aikdna 1.0.0" /></a>
+    <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_1.0.2-E85D26.svg" alt="PyPI aikdna 1.0.2" /></a>
   </p>
 
   <p>
-    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.3.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.4.0</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
+    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.3.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.4.1</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
   </p>
 </div>
 
@@ -57,7 +57,7 @@ npx -y @aikdna/kdna-cli@0.49.2 read code-review-system.en.kdna \
 pip install aikdna==1.0.2
 
 # macOS Desktop Apps (Homebrew Cask)
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.4.0 (3D helix viewer)
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.4.1 (3D helix viewer)
 brew install --cask kdna-work                             # KDNA Work v0.3.0 (Apache-2.0 workstation)
 ```
 
@@ -89,7 +89,7 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.2`** (*《AIKDNA
 | **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.49.2` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
 | **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.11.0` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
 | **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.3.0` (`Public preview` · `Apache-2.0`) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
-| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.4.0` (macOS Apple Silicon, Apple-notarized) | Free local `.kdna` reader & 3D judgment helix inspector |
+| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.4.1` (macOS Apple Silicon, Apple-notarized) | Free local `.kdna` reader & 3D judgment helix inspector |
 | **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.2` + 5 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
 | **Homebrew Tap** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | Official macOS Homebrew Cask formulas |
 
@@ -174,18 +174,17 @@ Exact source commits, release runs, preserved preview
 tags and per-package release identities are in [release-coordinates.json](./docs/release-coordinates.json);
 earlier `latest` values stay in the
 [distribution history](./docs/current-release-support.md#published-channel-history).
-This wave keeps every already-published preview tag unchanged, and **R2** remains a live channel label rather than a relabeled generation.
 <!-- release-coordinates:end -->
 
 #### Additional Live Coordinates, Desktop Apps &amp; Whitepaper `2.2.2` SHA-256
 
 - **MCP Server (`@aikdna/kdna-mcp-server@0.11.0`):** SHA-256 `627e7527b0a90959de4c9b076269c492be31b4325db54297daebaaac89c1b1f9`
 - **Python SDK (`aikdna==1.0.2` on PyPI):**
-  - Wheel (`aikdna-1.0.0-py3-none-any.whl`): `b4103afa4f72995eff5f000f2e98b5872c4a46030bdadbfac8c03b730fc7f9f0`
-  - Source (`aikdna-1.0.0.tar.gz`): `9e8915c6951db9852cccc9c73b91c5bf48c123742b85293967834a2b212874d1`
-- **KDNA Reader `v0.4.0` (Build 40 · macOS Apple Silicon):**
-  - `KDNA-Reader-0.4.0-build40-arm64.dmg` (`8,596,644` B): `8052307c29aa42265a7a3ac69ec0f1dad06cd6f444b7c6031c6924f052aa679e`
-  - `KDNA-Reader-0.4.0-build40-arm64.zip` (`7,851,945` B): `abe0cbfef51330ddd85d5c0168c29291c09dbc20d1081d5ac0fed7648a2ca43e`
+  - Wheel (`aikdna-1.0.2-py3-none-any.whl`): `7bc89180c5ac042a663c1bbed3a057c7ce42c00091d55e4687fafd9cc1427cc8`
+  - Source (`aikdna-1.0.2.tar.gz`): `7a306dbaf8f986d390385f205b4144d4a8078c6989fd61c5080f26ef17927748`
+- **KDNA Reader `v0.4.1` (Build 41 · macOS Apple Silicon):**
+  - `KDNA-Reader-0.4.1-build41-arm64.dmg` (`8,601,568` B): `8745708705b70f15484d59553dca7a7bec67662536af34852f008733ed68d94c`
+  - `KDNA-Reader-0.4.1-build41-arm64.zip` (`7,858,297` B): `0071997482f6b0bb5b7e88b4a32b22d164b7db87be2f9e09320cc13b2583d10a`
 - **KDNA Work `v0.3.0` (`Public preview` · macOS Apple Silicon):**
   - `kdna-work-macos-arm64.dmg` (`160,593,331` B): `9b8f1ddbbbc660bcbad91ca95cec62b03b46860bfdcba8ef05d21761475c235d`
 - ***AIKDNA Whitepaper* `2.2.2` (`CC BY 4.0`, Container `0.6.0`, `44` judgments / `7` conflict brakes):**

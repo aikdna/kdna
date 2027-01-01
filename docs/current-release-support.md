@@ -16,7 +16,7 @@ Use these exact coordinates for all new `.kdna` works, CLI workflows, and SDK in
 | `@aikdna/kdna-mcp-server` | `0.11.0` | `latest` | Node `>=22` | Optional local stdio MCP adapter in [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) |
 | `aikdna` (PyPI) | `1.0.2` | PyPI | Python `>=3.10` | Pure-Python Container `0.6.0` & RFC-0024 SDK ([`../packages/AUXILIARY-SUPPORT.md`](../packages/AUXILIARY-SUPPORT.md)) |
 
-**Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.4.0` (Build 40)** (DMG `8052307c…` · ZIP `abe0cbfe…`), **KDNA Work `v0.3.0`** (`Public preview`, `Apache-2.0`, DMG `9b8f1ddb…`), and ***AIKDNA Whitepaper* `2.2.2`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `983dc6dd…` · EN `1f9caa07…`).
+**Desktop apps & official works.** Published coordinates aligned alongside this line in [`release-coordinates.json`](./release-coordinates.json): **KDNA Reader `v0.4.1` (Build 41)** (DMG `87457087…` · ZIP `00719974…`), **KDNA Work `v0.3.0`** (`Public preview`, `Apache-2.0`, DMG `9b8f1ddb…`), and ***AIKDNA Whitepaper* `2.2.2`** (`44` judgments · `7` conflict brakes, Container `0.6.0`, ZH `983dc6dd…` · EN `1f9caa07…`).
 
 ## Preserved Legacy Packages (Container `0.5.0` & Compatibility)
 
