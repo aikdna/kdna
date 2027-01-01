@@ -2,9 +2,9 @@
 
 Prose has documents (`.md`, `.pdf`). Numbers and models have spreadsheets. Talks have slide decks. Linked pages have HTML, and deterministic logic has code. Every enduring form of human work eventually earned a file format shaped around what it actually carries.
 
-Human **thinking, judgment, trade-offs, boundaries, and taste** have lacked that independent form. People already work with AI every day to write, design, plan, code, and decide—yet the real judgment behind good outcomes stays scattered across chat transcripts, one-off instructions, and half-remembered habits. Open a new session and the reasoning disappears. Switch tools and you start explaining your taste from scratch. Share a conclusion with a teammate and the conditions that made it safe get left behind.
+Human **choices, taste, judgment, trade-offs, and boundaries** have lacked that independent form. People already work with AI every day to write, design, plan, code, and decide—yet the real judgment behind good outcomes stays scattered across chat transcripts, one-off instructions, and half-remembered habits. Open a new session and the reasoning disappears. Switch tools and you start explaining your taste from scratch. Share a conclusion with a teammate and the conditions that made it safe get left behind.
 
-As AI makes finished prose, layouts, and code effortless to produce, what remains rare—and truly defines the quality of the outcome—is the upstream thinking, judgment, and taste behind them. KDNA (`.kdna`) gives that judgment its own open file format so it can be kept, read by humans, shared, carried across AI tools, and evolved over time as a **“work”** in its own right.
+As AI makes finished prose, layouts, and code effortless to produce, what remains rare—and truly defines the quality of the outcome—is the upstream choices, taste, and judgment behind them. KDNA (`.kdna`) gives that judgment its own open file format so it can be kept, read by humans, shared, carried across AI tools, and evolved over time as a **“work”** in its own right.
 
 ## Smooth answers can quietly erase real judgment
 
