@@ -37,7 +37,7 @@ Earlier published versions and preview tags remain immutable on npm with their o
 | --- | --- | --- | --- |
 | `@aikdna/kdna-core` | `browser-preview` | `0.37.1-rc.browser.1` | `0.37.0` |
 | `@aikdna/kdna-read` | `browser-preview` | `0.11.2-rc.browser.1` | `0.11.1` |
-| `@aikdna/kdna-cli` | `native-preview` | `0.39.1-rc.native-sections.3` | `0.36.1` |
+| `@aikdna/kdna-cli` | `native-preview` | `0.39.0-rc.native-sections.3` | `0.36.1` |
 | `@aikdna/kdna-studio-core` | `components-preview` | `4.0.0-rc.components.2` | `3.0.0` |
 | `@aikdna/kdna-studio-cli` | `components-preview` | `0.13.0-rc.components.2` | `0.11.0` |
 
