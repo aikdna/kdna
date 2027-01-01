@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `F-10` unified multi-asset catalog composition (`kdna.read.multi-catalog/1`) in `@aikdna/kdna-read` (`composeMultiAssetCatalog`, `stripVolatileKeysFromAssetEntry`, `MULTI_CATALOG_CONTRACT`, `MULTI_ASSET_SAFETY_GATE`) and the Python SDK (`kdna.read_multi_catalog`, `compose_multi_asset_catalog`, multi-asset `render_prompt`): recursively strips per-asset volatile keys (`request_id`, `snapshot_id`, `handle_id`, duplicate `precedence_notice`) and sanitizes absolute host paths to basenames, hoisting a single `("request_id", "snapshot_ids")` pair to the trailing tail (`>= 99.5%` cross-turn prompt-cache shared prefix) with honest `compact=false` contract headers and cross-asset F-01 safety-brake routing guidance.
 - Implement the RFC-0021 M1 asset signature track (`kdsig.ed25519`,
   pre-release candidate): an optional top-level `signature.kdsig` bundle whose
   Ed25519 signature covers the canonical content digest

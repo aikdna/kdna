@@ -24,7 +24,7 @@ const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
 const MULTI_CATALOG_CONTRACT = 'kdna.read.multi-catalog/1';
 const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
 const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
-const MULTI_ASSET_SAFETY_GATE = 'Before returning selected_ids: [] across bound assets, scan every asset\'s catalog[] and catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry by (asset_id, artifact_digest, judgment_id) instead of returning [].';
+const MULTI_ASSET_SAFETY_GATE = 'Before returning selected_ids: [] across bound assets, scan every asset\'s catalog[] and catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry by (asset_id, judgment_id) — plus artifact_digest when multiple bound assets share the same asset_id — instead of returning [].';
 const CATALOG_ROUTING_GUIDANCE = Object.freeze({
   abstain_safety_gate: 'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry instead of returning [].',
   zero_selection_states: Object.freeze(['out_of_domain', 'asset_metadata_only']),
@@ -313,36 +313,37 @@ function pinVolatileKeysToTail(obj) {
   return obj;
 }
 
+const STRIPPED_VOLATILE_KEYS = new Set([
+  'request_id',
+  'snapshot_id',
+  'snapshot_ids',
+  'precedence_notice',
+  'decision_id',
+  'operation_id',
+  'host_epoch',
+  'handle_id',
+]);
+
+function stripVolatileDeep(value, extracted) {
+  if (Array.isArray(value)) {
+    return value.map(item => stripVolatileDeep(item, extracted));
+  }
+  if (!isObject(value)) return value;
+  if (!extracted.requestId && isNonEmptyText(value.request_id)) extracted.requestId = value.request_id;
+  if (!extracted.snapshotId && isNonEmptyText(value.snapshot_id)) extracted.snapshotId = value.snapshot_id;
+  const cleaned = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (STRIPPED_VOLATILE_KEYS.has(k)) continue;
+    cleaned[k] = stripVolatileDeep(v, extracted);
+  }
+  return cleaned;
+}
+
 function stripVolatileKeysFromAssetEntry(entry) {
   if (!isObject(entry)) return { cleaned: entry, requestId: null, snapshotId: null };
-  let requestId = isNonEmptyText(entry.request_id) ? entry.request_id : null;
-  let snapshotId = isNonEmptyText(entry.snapshot_id) ? entry.snapshot_id : null;
-  const cleaned = {};
-  for (const [k, v] of Object.entries(entry)) {
-    if (k === 'request_id' || k === 'snapshot_id' || k === 'snapshot_ids' || k === 'precedence_notice') {
-      continue;
-    }
-    if ((k === 'catalog' || k === 'overview') && isObject(v)) {
-      const inner = stripVolatileKeysFromAssetEntry(v);
-      if (!requestId && inner.requestId) requestId = inner.requestId;
-      if (!snapshotId && inner.snapshotId) snapshotId = inner.snapshotId;
-      cleaned[k] = inner.cleaned;
-    } else if (k === 'deferred_summary' && isObject(v)) {
-      const ds = deepCopy(v);
-      if (Array.isArray(ds.items)) {
-        ds.items = ds.items.map(item => {
-          if (!isObject(item)) return item;
-          const copy = { ...item };
-          delete copy.handle_id;
-          return copy;
-        });
-      }
-      cleaned[k] = ds;
-    } else {
-      cleaned[k] = deepCopy(v);
-    }
-  }
-  return { cleaned, requestId, snapshotId };
+  const extracted = { requestId: null, snapshotId: null };
+  const cleaned = stripVolatileDeep(entry, extracted);
+  return { cleaned, requestId: extracted.requestId, snapshotId: extracted.snapshotId };
 }
 
 function measureWithDiagnostic(obj, diagBase) {
@@ -2150,24 +2151,28 @@ function composeMultiAssetCatalog(entries, options = {}) {
     let extractedSnapId = isNonEmptyText(rawEntry.snapshot_id) ? rawEntry.snapshot_id : null;
 
     if (rawEntry.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view === 'body') {
-      const compacted = compactReadResult(rawEntry, {
-        includeHandles,
-        includeCatalogHints,
-        includeCatalogSection,
-      });
-      const stripped = stripVolatileKeysFromAssetEntry(compacted);
+      const projected = compact
+        ? compactReadResult(rawEntry, {
+            includeHandles,
+            includeCatalogHints,
+            includeCatalogSection,
+          })
+        : rawEntry;
+      const stripped = stripVolatileKeysFromAssetEntry(projected);
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = stripped.cleaned;
     } else if (isObject(rawEntry.view) && rawEntry.view.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view.view === 'body') {
-      const compacted = compactReadResult(rawEntry.view, {
-        includeHandles,
-        includeCatalogHints,
-        includeCatalogSection,
-        envelope: rawEntry.envelope,
-        orientation: rawEntry.orientation,
-      });
-      const stripped = stripVolatileKeysFromAssetEntry(compacted);
+      const projected = compact
+        ? compactReadResult(rawEntry.view, {
+            includeHandles,
+            includeCatalogHints,
+            includeCatalogSection,
+            envelope: rawEntry.envelope,
+            orientation: rawEntry.orientation,
+          })
+        : rawEntry.view;
+      const stripped = stripVolatileKeysFromAssetEntry(projected);
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = {
@@ -2198,16 +2203,17 @@ function composeMultiAssetCatalog(entries, options = {}) {
     }
 
     if (!extractedSnapId) {
-      const envSnap = rawEntry.envelope?.envelope?.snapshot_id ?? rawEntry.envelope?.snapshot_id ?? rawEntry.view?.snapshot_id ?? null;
+      const envSnap = rawEntry.envelope?.envelope?.snapshot_id ?? rawEntry.envelope?.snapshot_id ?? rawEntry.view?.snapshot_id ?? rawEntry.view?.fingerprint?.snapshot_id ?? rawEntry.fingerprint?.snapshot_id ?? null;
       if (isNonEmptyText(envSnap)) extractedSnapId = envSnap;
     }
     if (!firstInnerRequestId && extractedReqId) firstInnerRequestId = extractedReqId;
 
     const payloadRef = isObject(item?.catalog) ? item.catalog : item;
+    const assetObj = payloadRef?.asset ?? payloadRef?.fingerprint?.asset ?? null;
     const sortKey = [
-      String(payloadRef?.asset?.asset_id ?? item?.asset_id ?? ''),
-      String(payloadRef?.asset?.asset_version ?? item?.asset_version ?? ''),
-      String(item?.artifact_digest ?? payloadRef?.attested?.A ?? ''),
+      String(assetObj?.asset_id ?? item?.asset_id ?? ''),
+      String(assetObj?.asset_version ?? item?.asset_version ?? ''),
+      String(item?.artifact_digest ?? payloadRef?.attested?.A ?? payloadRef?.fingerprint?.attested?.A ?? ''),
       String(item?.file ?? item?.file_name ?? ''),
     ];
     return { origIndex, sortKey, item, snapshotId: extractedSnapId };
@@ -2248,15 +2254,19 @@ function composeMultiAssetCatalog(entries, options = {}) {
       continue;
     }
     readyAssets++;
-    const rows = Array.isArray(payloadRef?.catalog) ? payloadRef.catalog : [];
-    const rs = payloadRef?.catalog_routing_summary;
+    const rows = Array.isArray(payloadRef?.catalog)
+      ? payloadRef.catalog
+      : Array.isArray(payloadRef?.content?.catalog)
+        ? payloadRef.content.catalog
+        : [];
+    const rs = payloadRef?.catalog_routing_summary ?? payloadRef?.content?.catalog_routing_summary;
     totalJudgments += Number.isSafeInteger(rs?.counts?.judgments) ? rs.counts.judgments : rows.length;
     totalConflicts += Number.isSafeInteger(rs?.counts?.conflict) ? rs.counts.conflict : rows.filter(r => r?.has_conflict === true).length;
     totalQualifies += Number.isSafeInteger(rs?.counts?.qualify) ? rs.counts.qualify : rows.filter(r => r?.has_qualify === true).length;
     totalBoundaries += Number.isSafeInteger(rs?.counts?.boundary) ? rs.counts.boundary : rows.filter(r => r?.has_boundary === true).length;
     totalExceptions += Number.isSafeInteger(rs?.counts?.exception) ? rs.counts.exception : rows.filter(r => r?.has_exception === true).length;
 
-    const aid = payloadRef?.asset?.asset_id ?? item?.asset_id ?? null;
+    const aid = payloadRef?.asset?.asset_id ?? payloadRef?.fingerprint?.asset?.asset_id ?? item?.asset_id ?? null;
     if (Array.isArray(rs?.asset_boundaries) && rs.asset_boundaries.length) {
       assetBoundariesSummary.push({
         ...(isNonEmptyText(aid) ? { asset_id: aid } : {}),

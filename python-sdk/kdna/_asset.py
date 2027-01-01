@@ -1146,6 +1146,54 @@ def load(
     )
 
 
+def _is_abs_or_host_path(raw_path):
+    if not raw_path:
+        return False
+    if os.path.isabs(raw_path) or raw_path.startswith('/') or raw_path.startswith('\\') or raw_path.startswith('~'):
+        return True
+    return len(raw_path) >= 2 and raw_path[1] == ':' and raw_path[0].isalpha()
+
+
+def _safe_display_file_labels(raw_paths):
+    """Sanitize absolute host paths to basenames (minimal distinguishing suffix on collision)."""
+    labels = []
+    abs_indices = []
+    for idx, raw in enumerate(raw_paths):
+        if raw is None:
+            labels.append(None)
+            continue
+        norm = raw.replace('\\', '/')
+        if _is_abs_or_host_path(raw):
+            parts = [p for p in norm.split('/') if p and not (len(p) == 2 and p[1] == ':')]
+            labels.append(parts[-1] if parts else os.path.basename(raw))
+            abs_indices.append((idx, parts))
+        else:
+            labels.append(raw)
+
+    # Disambiguate colliding basenames with minimal trailing parent segments (never emitting root/home dirs)
+    _SENSITIVE_ROOTS = frozenset(('users', 'home', 'private', 'var', 'tmp', 'root'))
+    depth = 1
+    while abs_indices and depth < 6:
+        counts = {}
+        for idx, _ in abs_indices:
+            lbl = labels[idx]
+            counts[lbl] = counts.get(lbl, 0) + 1
+        colliding = [(idx, parts) for idx, parts in abs_indices if counts.get(labels[idx], 0) > 1]
+        if not colliding:
+            break
+        depth += 1
+        progressed = False
+        for idx, parts in colliding:
+            if len(parts) >= depth:
+                candidate_parts = parts[-depth:]
+                if candidate_parts[0].lower() not in _SENSITIVE_ROOTS:
+                    labels[idx] = '/'.join(candidate_parts)
+                    progressed = True
+        if not progressed:
+            break
+    return labels
+
+
 def read_multi_catalog(
     sources,
     *,
@@ -1160,22 +1208,29 @@ def read_multi_catalog(
     """Read and compose multiple KDNA assets into one prefix-cache-safe unified catalog.
 
     Each item in `sources` may be an already-loaded `Asset`, a file path (`str`/`os.PathLike`),
-    or raw `.kdna` bytes. Volatile per-call keys (`request_id`, `snapshot_ids`) are emitted
-    once at the trailing tail so cross-turn prompt-cache prefix sharing stays >= 99%.
+    or raw `.kdna` bytes. Absolute paths are sanitized to safe basenames (with minimal parent
+    disambiguation on collision) so host directory prefixes never enter model prompts. Volatile
+    per-call keys (`request_id`, `snapshot_ids`) are emitted once at the trailing tail so
+    cross-turn prompt-cache prefix sharing stays >= 99%.
     """
     if not isinstance(sources, (list, tuple)) or len(sources) == 0:
         _fail('READ_INPUT_INVALID', 'sources must be a non-empty list or tuple of paths, bytes, or Asset instances', stage='input')
     if passwords is not None and (not isinstance(passwords, (list, tuple)) or len(passwords) != len(sources)):
         _fail('READ_INPUT_INVALID', 'passwords must be a sequence matching len(sources)', stage='input')
 
+    raw_paths = [
+        os.fspath(src) if (not isinstance(src, Asset) and isinstance(src, (str, os.PathLike))) else None
+        for src in sources
+    ]
+    safe_labels = _safe_display_file_labels(raw_paths)
+
     per_asset = []
     for idx, src in enumerate(sources):
         pw = passwords[idx] if passwords is not None else password
+        file_label = safe_labels[idx]
         if isinstance(src, Asset):
             asset = src
-            file_label = None
         else:
-            file_label = os.fspath(src) if isinstance(src, (str, os.PathLike)) else None
             asset = load(
                 src,
                 password=pw,
@@ -1195,6 +1250,7 @@ def read_multi_catalog(
         request_id=_new_request_id(),
         order=order,
         include_precedence_notice=True,
+        compact=compact,
     )
 
 

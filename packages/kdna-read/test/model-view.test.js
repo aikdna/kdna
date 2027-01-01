@@ -2470,4 +2470,46 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
     assert.ok(ratio >= 0.99, `Concurrent slot ${i} shared prefix dropped to ${(ratio * 100).toFixed(2)}%`);
   }
   assert.equal(reqIds.size, 16);
+
+  // 6. P0-5 compact: false preserves body view shape without forcing compaction or emitting compact header,
+  //    and recursively strips deep volatile keys (fingerprint.request_id, control.correlation.request_id, handle_id).
+  const bodyInput1 = {
+    view_contract: 'kdna.read.model-view/0.2.0',
+    view: 'body',
+    status: 'catalog_only',
+    fingerprint: {
+      request_id: 'cli:inner-body-1',
+      snapshot_id: 'section-snapshot:inner-body-1',
+      asset: { asset_id: 'asset:body-alpha', asset_version: '1.0.0', judgment_version: '1.0.0' },
+      attested: { A: 'sha256:' + 'd'.repeat(64) },
+    },
+    content: {
+      catalog: [{ judgment_id: 'j:alpha', focus: 'What holds for alpha?' }],
+      deferred_summary: { items: [{ kind: 'example', id: 'ex:1', handle_id: 'retained-handle:random-1' }] },
+    },
+  };
+  const bodyInput2 = {
+    status: 'rejected',
+    control: {
+      code: 'READ_RESPONSE_BUDGET_TOO_SMALL',
+      correlation: { state: 'validated', request_id: 'cli:inner-err-2' },
+    },
+  };
+  const nonCompact = composeMultiAssetCatalog(
+    [
+      { file: 'alpha.kdna', view: bodyInput1 },
+      { file: 'failed.kdna', ...bodyInput2 },
+    ],
+    { requestId: 'cli:outer-nc-1', compact: false },
+  );
+  assert.equal(Object.hasOwn(nonCompact, 'compact'), false, 'compact: false must omit top-level compact contract');
+  assert.equal(nonCompact.status, 'partial');
+  assert.equal(nonCompact.assets[0].view_contract, 'kdna.read.model-view/0.2.0');
+  assert.equal(Object.hasOwn(nonCompact.assets[0], 'compact'), false, 'compact: false must not force-compact body views');
+  assert.equal(Object.hasOwn(nonCompact.assets[0].fingerprint, 'request_id'), false);
+  assert.equal(Object.hasOwn(nonCompact.assets[0].fingerprint, 'snapshot_id'), false);
+  assert.equal(Object.hasOwn(nonCompact.assets[0].content.deferred_summary.items[0], 'handle_id'), false);
+  assert.equal(Object.hasOwn(nonCompact.assets[1].control.correlation, 'request_id'), false);
+  assert.deepEqual(Object.keys(nonCompact).slice(-2), ['request_id', 'snapshot_ids']);
+  assert.deepEqual(nonCompact.snapshot_ids, ['section-snapshot:inner-body-1', null]);
 });

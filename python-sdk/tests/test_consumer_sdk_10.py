@@ -840,10 +840,13 @@ class ConsumerSdk10Tests(unittest.TestCase):
         naive_ratio = shared_prefix_bytes(naive1, naive2) / len(naive1.encode('utf-8'))
         self.assertLess(naive_ratio, 0.50, f'Expected naive concat < 50%, got {naive_ratio:.4%}')
 
-        # 3. render_prompt supports multi-asset catalog dicts cleanly
+        # 3. render_prompt supports multi-asset catalog dicts cleanly (including routing gate & artifact_digest)
         prompt_text = render_prompt(m1)
         self.assertIn('--- Asset 1 ---', prompt_text)
         self.assertIn('--- Asset 3 ---', prompt_text)
+        self.assertIn('Multi-Asset Routing Gate:', prompt_text)
+        self.assertIn(MULTI_ASSET_SAFETY_GATE, prompt_text)
+        self.assertIn('Artifact Digest: sha256:', prompt_text)
 
         # 4. 16-way concurrent read stress test (zero errors, zero cross-bleed, >=99% prefix)
         with ThreadPoolExecutor(max_workers=16) as pool:
@@ -857,6 +860,46 @@ class ConsumerSdk10Tests(unittest.TestCase):
             s_cur = json.dumps(res, ensure_ascii=False, separators=(',', ':'))
             self.assertGreaterEqual(shared_prefix_bytes(s1, s_cur) / total, 0.99)
         self.assertEqual(len(req_ids), 16)
+
+        # 5. P0-5 compact=False, order='deterministic', passwords, Path inputs, and zero host absolute path leak
+        from kdna._compact import FULL_READ_CONTRACT
+
+        dir_one = self.tmp / 'tenant_alpha'
+        dir_two = self.tmp / 'tenant_beta'
+        dir_one.mkdir()
+        dir_two.mkdir()
+        path_a = dir_one / 'shared-name.kdna'
+        path_b = dir_two / 'shared-name.kdna'
+        path_c = dir_one / 'unique-gamma.kdna'
+        path_a.write_bytes(raw_a)
+        path_b.write_bytes(raw_b)
+        path_c.write_bytes(raw_c)
+
+        m_full = read_multi_catalog(
+            [path_a, path_b, path_c],
+            compact=False,
+            order='deterministic',
+            passwords=[None, None, None],
+        )
+        self.assertEqual(m_full['format'], FULL_READ_CONTRACT)
+        for entry in m_full['assets']:
+            self.assertEqual(entry['format'], FULL_READ_CONTRACT)
+            self.assertNotIn(str(self.tmp), entry['file'], 'absolute host temp directory must never leak into file label')
+            self.assertFalse(os.path.isabs(entry['file']), f"file label must not be absolute: {entry['file']}")
+        labels = sorted(entry['file'] for entry in m_full['assets'])
+        self.assertEqual(labels, ['tenant_alpha/shared-name.kdna', 'tenant_beta/shared-name.kdna', 'unique-gamma.kdna'])
+
+        # Deterministic ordering sorts stably by (asset_id, version, digest, file)
+        m_full_rev = read_multi_catalog([path_c, path_b, path_a], compact=False, order='deterministic')
+        self.assertEqual(
+            [e['artifact_digest'] for e in m_full['assets']],
+            [e['artifact_digest'] for e in m_full_rev['assets']],
+        )
+
+        # Mismatched passwords sequence length fails closed
+        with self.assertRaises(KdnaError) as pw_ctx:
+            read_multi_catalog([path_a, path_b], passwords=[None])
+        self.assertEqual(pw_ctx.exception.code, 'READ_INPUT_INVALID')
 
 
 if __name__ == '__main__':
