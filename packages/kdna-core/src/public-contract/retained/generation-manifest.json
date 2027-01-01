@@ -4,13 +4,13 @@
   "source": {
     "path": "specs/public-semantic-source.json",
     "bytes": 1565064,
-    "sha256": "de4494342bf4868bfaffab8716e63da134047278ba6fb85e72f8c38454e93ba2"
+    "sha256": "277212f1505b8a82a70ce38b42df6f5b7bfee5444303799a41c7b35bbdf483b3"
   },
   "producer": {
     "recipe": {
       "path": "scripts/public-contract/native-output-recipe.json",
       "bytes": 168574,
-      "sha256": "19ba4f818ab82ff2be9ca73c1a1e1755ec0aa8f1bb9be3173e05abd7bb079ecd"
+      "sha256": "a0a6cbbf25fd577df6290ec2d84190f54729462adc9bb26f9dd32ce3ba3ad520"
     },
     "scripts": [
       {
@@ -623,7 +623,7 @@
     {
       "path": "packages/kdna-core/src/public-contract/retained/contract.json",
       "bytes": 28204,
-      "sha256": "e0d724fa64786bcbd0639d753a123272fcbc398c692b14358e3e31e9176f5321"
+      "sha256": "cf9afd36f61075f6251c861b2a03dba0a3ff58ee8c7326f163c5531fe1d5d0d2"
     },
     {
       "path": "packages/kdna-core/src/public-contract/retained/api.d.ts",

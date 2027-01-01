@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.39.2 (2027-01-01)
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.2`
+  (`F-10` unified multi-asset catalog with trailing volatile tail and safe file label
+  sanitization) while keeping Container `0.6.0` binary framing, A/C/E/`ir_digest`,
+  RFC-0018 encryption, and RFC-0024 Tier-1 semantics identical.
+
 ## 0.39.1 (2027-01-01)
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.1`

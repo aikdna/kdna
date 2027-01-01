@@ -2380,13 +2380,13 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
 
   const runTurn = (turnIdx, order = 'preserve') => {
     const c1 = makeSyntheticCompactCatalog('whitepaper-demo', 'AIKDNA Whitepaper', 44, `cli:wp-${turnIdx}-1111`, `section-snapshot:wp-${turnIdx}-aaaa`);
-    const c2 = makeSyntheticCompactCatalog('atomspeak-demo', 'Atomspeak System', 34, `cli:as-${turnIdx}-2222`, `section-snapshot:as-${turnIdx}-bbbb`);
+    const c2 = makeSyntheticCompactCatalog('dialogue-demo', 'Dialogue System', 34, `cli:dl-${turnIdx}-2222`, `section-snapshot:dl-${turnIdx}-bbbb`);
     const c3 = makeSyntheticCompactCatalog('code-review-demo', 'Code Review System', 22, `cli:cr-${turnIdx}-3333`, `section-snapshot:cr-${turnIdx}-cccc`);
     const naiveConcat = [c1, c2, c3].map(c => JSON.stringify(c)).join('\n');
     const unified = composeMultiAssetCatalog(
       [
         { file: 'whitepaper.kdna', artifact_digest: 'sha256:' + 'a'.repeat(64), compact: c1 },
-        { file: 'atomspeak.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: c2 },
+        { file: 'dialogue.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: c2 },
         { file: 'code-review.kdna', artifact_digest: 'sha256:' + 'c'.repeat(64), compact: c3 },
       ],
       { requestId: `cli:batch-${turnIdx}-9999-xxxx`, order },
@@ -2434,18 +2434,18 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
   const det = runTurn(1, 'deterministic').unified;
   assert.deepEqual(
     det.assets.map(a => a.asset.asset_id),
-    ['asset:atomspeak-demo', 'asset:code-review-demo', 'asset:whitepaper-demo'],
+    ['asset:code-review-demo', 'asset:dialogue-demo', 'asset:whitepaper-demo'],
   );
   assert.deepEqual(det.snapshot_ids, [
-    'section-snapshot:as-1-bbbb',
     'section-snapshot:cr-1-cccc',
+    'section-snapshot:dl-1-bbbb',
     'section-snapshot:wp-1-aaaa',
   ]);
 
   // 4. Budget degrade keeps trailing volatile keys and safety routing summary intact
   const degInputs = [
     { file: 'whitepaper.kdna', artifact_digest: 'sha256:' + 'a'.repeat(64), compact: makeSyntheticCompactCatalog('whitepaper-demo', 'AIKDNA Whitepaper', 44, 'cli:r1', 'section-snapshot:s1') },
-    { file: 'atomspeak.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: makeSyntheticCompactCatalog('atomspeak-demo', 'Atomspeak System', 34, 'cli:r2', 'section-snapshot:s2') },
+    { file: 'dialogue.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: makeSyntheticCompactCatalog('dialogue-demo', 'Dialogue System', 34, 'cli:r2', 'section-snapshot:s2') },
     { file: 'code-review.kdna', artifact_digest: 'sha256:' + 'c'.repeat(64), compact: makeSyntheticCompactCatalog('code-review-demo', 'Code Review System', 22, 'cli:r3', 'section-snapshot:s3') },
   ];
   const degBaseBytes = Buffer.byteLength(JSON.stringify(composeMultiAssetCatalog(degInputs, { requestId: 'cli:deg-1' })), 'utf8');
@@ -2464,7 +2464,7 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
     const u = results[i].unified;
     reqIds.add(u.request_id);
     assert.equal(u.asset_count, 3);
-    assert.deepEqual(u.assets.map(a => a.asset.asset_id), ['asset:whitepaper-demo', 'asset:atomspeak-demo', 'asset:code-review-demo']);
+    assert.deepEqual(u.assets.map(a => a.asset.asset_id), ['asset:whitepaper-demo', 'asset:dialogue-demo', 'asset:code-review-demo']);
     const str = JSON.stringify(u);
     const ratio = sharedPrefixBytes(baseStr, str) / Buffer.byteLength(baseStr, 'utf8');
     assert.ok(ratio >= 0.99, `Concurrent slot ${i} shared prefix dropped to ${(ratio * 100).toFixed(2)}%`);
