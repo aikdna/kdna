@@ -901,6 +901,35 @@ class ConsumerSdk10Tests(unittest.TestCase):
             read_multi_catalog([path_a, path_b], passwords=[None])
         self.assertEqual(pw_ctx.exception.code, 'READ_INPUT_INVALID')
 
+        # 6. P0-A direct compose_multi_asset_catalog sanitization (duplicate identical paths keep plain basename;
+        #    cross-username / ~/ / /var/folders collisions NEVER leak OS usernames or temp roots) + __all__ exports
+        from kdna import _compact as compact_mod
+        from kdna._compact import compose_multi_asset_catalog, safe_display_file_labels
+
+        for sym in ('MULTI_CATALOG_CONTRACT', 'MULTI_ASSET_SAFETY_GATE', 'compose_multi_asset_catalog', 'safe_display_file_labels'):
+            self.assertIn(sym, compact_mod.__all__)
+
+        base_cat = load(raw_c).catalog(compact=True)
+        direct_composed = compose_multi_asset_catalog([
+            {**base_cat, 'file': '/Users/alice/foo.kdna'},
+            {**base_cat, 'file': '/Users/bob/foo.kdna'},
+            {**base_cat, 'file': '/Users/alice/proj/dup.kdna'},
+            {**base_cat, 'file': '/Users/alice/proj/dup.kdna'},
+            {**base_cat, 'file': '~/shallow.kdna'},
+            {**base_cat, 'file': '/private/var/folders/xx/yy/T/shallow.kdna'},
+        ])
+        self.assertEqual(
+            [a['file'] for a in direct_composed['assets']],
+            ['foo.kdna#1', 'foo.kdna#2', 'dup.kdna', 'dup.kdna', 'shallow.kdna#1', 'shallow.kdna#2'],
+        )
+        direct_json = json.dumps(direct_composed, ensure_ascii=False)
+        for forbidden in ('alice', 'bob', '/Users/', '/var/folders', '~/'):
+            self.assertNotIn(forbidden, direct_json)
+        self.assertEqual(
+            safe_display_file_labels(['/home/carol/sub/x.kdna', '/home/carol/sub/x.kdna']),
+            ['x.kdna', 'x.kdna'],
+        )
+
 
 if __name__ == '__main__':
     unittest.main()

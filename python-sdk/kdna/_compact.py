@@ -398,6 +398,103 @@ def _strip_volatile_from_asset_catalog(entry):
     return cleaned, extracted['request_id'], extracted['snapshot_id']
 
 
+_SENSITIVE_SINGLE_ROOTS = frozenset((
+    'tmp', 'var', 'root', 'etc', 'opt', 'usr', 'system', 'library', 'volumes', 'mnt', 'proc', 'sys', 'dev',
+))
+
+
+def _is_abs_or_host_path(raw_path):
+    if not _is_nonempty_str(raw_path):
+        return False
+    if raw_path.startswith('/') or raw_path.startswith('\\') or raw_path.startswith('~'):
+        return True
+    return len(raw_path) >= 2 and raw_path[1] == ':' and raw_path[0].isalpha()
+
+
+def _extract_safe_path_parts(raw):
+    norm = raw.replace('\\', '/').rstrip('/')
+    raw_parts = [p for p in norm.split('/') if p]
+    parts = [p for idx, p in enumerate(raw_parts) if not (idx == 0 and len(p) == 2 and p[1] == ':' and p[0].isalpha())]
+    if not parts:
+        return norm, raw, []
+    basename = parts[-1]
+    start = 0
+    if parts[0].startswith('~'):
+        start = 1
+    else:
+        if parts[start].lower() == 'private' and len(parts) - start > 1:
+            start += 1
+        head = parts[start].lower() if start < len(parts) else ''
+        if head in ('users', 'home', 'documents and settings'):
+            start += 2
+        elif head == 'var' and start + 1 < len(parts) and parts[start + 1].lower() == 'folders':
+            start += 2
+            skipped = 0
+            while start < len(parts) - 1 and skipped < 3:
+                cur = parts[start]
+                start += 1
+                skipped += 1
+                if cur in ('T', 'C', '0'):
+                    break
+        elif head == 'var' and start + 1 < len(parts) and parts[start + 1].lower() == 'tmp':
+            start += 2
+        elif head in _SENSITIVE_SINGLE_ROOTS:
+            start += 1
+    dir_end = len(parts) - 1
+    safe_dirs = parts[start:dir_end] if start < dir_end else []
+    return norm, basename, safe_dirs
+
+
+def safe_display_file_labels(raw_paths):
+    """Sanitize absolute/host paths to safe basenames without leaking OS usernames or /var/folders.
+
+    Duplicate identical paths keep plain basename. Distinct colliding paths disambiguate via
+    non-sensitive parent segments when available, falling back to deterministic `#1`, `#2`, ...
+    """
+    labels = []
+    abs_entries = []
+    for idx, raw in enumerate(raw_paths):
+        if not _is_nonempty_str(raw) or not _is_abs_or_host_path(raw):
+            labels.append(raw)
+            continue
+        norm, basename, safe_dirs = _extract_safe_path_parts(raw)
+        labels.append(basename)
+        abs_entries.append({'idx': idx, 'norm': norm, 'basename': basename, 'safe_dirs': safe_dirs})
+
+    if not abs_entries:
+        return labels
+
+    for step in range(1, 5):
+        by_label = {}
+        for e in abs_entries:
+            by_label.setdefault(labels[e['idx']], []).append(e)
+        progressed = False
+        for group in by_label.values():
+            if len({e['norm'] for e in group}) <= 1:
+                continue
+            for e in group:
+                if len(e['safe_dirs']) >= step:
+                    labels[e['idx']] = '/'.join(e['safe_dirs'][-step:] + [e['basename']])
+                    progressed = True
+        if not progressed:
+            break
+
+    final_by_label = {}
+    for e in abs_entries:
+        final_by_label.setdefault(labels[e['idx']], []).append(e)
+    for lbl, group in final_by_label.items():
+        distinct_norms = []
+        for e in group:
+            if e['norm'] not in distinct_norms:
+                distinct_norms.append(e['norm'])
+        if len(distinct_norms) <= 1:
+            continue
+        for e in group:
+            ordinal = distinct_norms.index(e['norm']) + 1
+            labels[e['idx']] = f'{lbl}#{ordinal}'
+    return labels
+
+
 def compose_multi_asset_catalog(
     catalogs,
     *,
@@ -422,12 +519,20 @@ def compose_multi_asset_catalog(
     if compact is not None and type(compact) is not bool:
         _fail('READ_INPUT_INVALID', 'compact must be a bool or None', stage='input')
 
+    raw_file_labels = [
+        entry.get('file') if type(entry) is dict and _is_nonempty_str(entry.get('file')) else None
+        for entry in catalogs
+    ]
+    safe_file_labels = safe_display_file_labels(raw_file_labels)
+
     first_req_id = None
     prepared = []
     for idx, entry in enumerate(catalogs):
         if type(entry) is not dict:
             _fail('READ_INPUT_INVALID', f'catalogs[{idx}] must be a dict', stage='input')
         cleaned, inner_req, inner_snap = _strip_volatile_from_asset_catalog(entry)
+        if safe_file_labels[idx] is not None:
+            cleaned['file'] = safe_file_labels[idx]
         if first_req_id is None and inner_req is not None:
             first_req_id = inner_req
         asset_info = cleaned.get('asset') if type(cleaned.get('asset')) is dict else {}
@@ -1069,14 +1174,18 @@ __all__ = [
     'CATALOG_WHEN_MAX_UNITS',
     'COMPACT_READ_CONTRACT',
     'FULL_READ_CONTRACT',
+    'MULTI_ASSET_SAFETY_GATE',
+    'MULTI_CATALOG_CONTRACT',
     '_compact_judgment_entry',
     'apply_selection_budget',
     'catalog_when_total_weight',
     'compact_relationship',
+    'compose_multi_asset_catalog',
     'extract_when_cue',
     'json_utf8_bytes',
     'pin_volatile_keys_to_tail',
     'prune_empty',
     'render_prompt',
+    'safe_display_file_labels',
     'summarize_catalog_asset_boundaries',
 ]

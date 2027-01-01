@@ -329,6 +329,7 @@ export interface MultiAssetCatalogView {
 export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
 export declare function composeMultiAssetCatalog(entries: ReadonlyArray<ModelViewBody | MultiAssetCatalogInput>, options?: MultiAssetCatalogOptions): MultiAssetCatalogView;
+export declare function sanitizeMultiAssetFileLabels(rawPaths: ReadonlyArray<string | null | undefined>): ReadonlyArray<string | null | undefined>;
 export declare function stripVolatileKeysFromAssetEntry<T extends Readonly<Record<string, unknown>>>(entry: T): {
   readonly cleaned: Readonly<Record<string, unknown>>;
   readonly requestId: string | null;

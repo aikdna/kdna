@@ -2512,4 +2512,31 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
   assert.equal(Object.hasOwn(nonCompact.assets[1].control.correlation, 'request_id'), false);
   assert.deepEqual(Object.keys(nonCompact).slice(-2), ['request_id', 'snapshot_ids']);
   assert.deepEqual(nonCompact.snapshot_ids, ['section-snapshot:inner-body-1', null]);
+
+  // 7. P0-A direct composeMultiAssetCatalog file sanitization: duplicate identical paths keep plain basename,
+  //    cross-username & ~/ & /var/folders collisions NEVER leak usernames or OS temp roots!
+  const directSanitized = composeMultiAssetCatalog(
+    [
+      { file: '/Users/alice/foo.kdna', view: bodyInput1 },
+      { file: '/Users/bob/foo.kdna', view: bodyInput1 },
+      { file: '/Users/alice/proj/dup.kdna', view: bodyInput1 },
+      { file: '/Users/alice/proj/dup.kdna', view: bodyInput1 },
+      { file: '~/shallow.kdna', view: bodyInput1 },
+      { file: '/private/var/folders/xx/yy/T/shallow.kdna', view: bodyInput1 },
+    ],
+    { requestId: 'cli:outer-p0a', compact: false },
+  );
+  const directFiles = directSanitized.assets.map(a => a.file);
+  assert.deepEqual(directFiles, [
+    'foo.kdna#1',
+    'foo.kdna#2',
+    'dup.kdna',
+    'dup.kdna',
+    'shallow.kdna#1',
+    'shallow.kdna#2',
+  ]);
+  const directStr = JSON.stringify(directSanitized);
+  for (const forbidden of ['alice', 'bob', '/Users/', '/var/folders', '~/']) {
+    assert.equal(directStr.includes(forbidden), false, `direct composeMultiAssetCatalog leaked ${forbidden}`);
+  }
 });

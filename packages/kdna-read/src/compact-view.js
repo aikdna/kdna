@@ -2109,6 +2109,125 @@ function applyMultiCatalogBudget(batchObj, maxBytes, budgetStrategy) {
   });
 }
 
+const SENSITIVE_SINGLE_ROOTS = new Set([
+  'tmp',
+  'var',
+  'root',
+  'etc',
+  'opt',
+  'usr',
+  'system',
+  'library',
+  'volumes',
+  'mnt',
+  'proc',
+  'sys',
+  'dev',
+]);
+
+function isAbsOrHostPath(raw) {
+  if (typeof raw !== 'string' || raw.length === 0) return false;
+  return raw.startsWith('/') || raw.startsWith('\\') || raw.startsWith('~') || /^[A-Za-z]:[\\/]/.test(raw);
+}
+
+function extractSafePathParts(raw) {
+  const norm = raw.replace(/\\/g, '/').replace(/\/+$/u, '');
+  const rawParts = norm.split('/').filter(Boolean);
+  const parts = rawParts.filter((p, idx) => !(idx === 0 && /^[A-Za-z]:$/u.test(p)));
+  if (parts.length === 0) return { norm, basename: raw, safeDirs: [] };
+  const basename = parts[parts.length - 1];
+  let start = 0;
+  if (parts[0].startsWith('~')) {
+    start = 1;
+  } else {
+    if (parts[start]?.toLowerCase() === 'private' && parts.length - start > 1) start += 1;
+    const head = parts[start]?.toLowerCase();
+    if (head === 'users' || head === 'home' || head === 'documents and settings') {
+      // Skip both users/home AND the immediately following OS username segment
+      start += 2;
+    } else if (head === 'var' && parts[start + 1]?.toLowerCase() === 'folders') {
+      // Skip /var/folders/<bucket>/<hash>/<T|C|0>
+      start += 2;
+      let skipped = 0;
+      while (start < parts.length - 1 && skipped < 3) {
+        const cur = parts[start];
+        start += 1;
+        skipped += 1;
+        if (cur === 'T' || cur === 'C' || cur === '0') break;
+      }
+    } else if (head === 'var' && parts[start + 1]?.toLowerCase() === 'tmp') {
+      start += 2;
+    } else if (SENSITIVE_SINGLE_ROOTS.has(head)) {
+      start += 1;
+    }
+  }
+  const dirEnd = parts.length - 1;
+  const safeDirs = start < dirEnd ? parts.slice(start, dirEnd) : [];
+  return { norm, basename, safeDirs };
+}
+
+function sanitizeMultiAssetFileLabels(rawPaths) {
+  const labels = [];
+  const absEntries = [];
+  for (let i = 0; i < rawPaths.length; i++) {
+    const raw = rawPaths[i];
+    if (!isNonEmptyText(raw) || !isAbsOrHostPath(raw)) {
+      labels.push(raw);
+      continue;
+    }
+    const { norm, basename, safeDirs } = extractSafePathParts(raw);
+    labels.push(basename);
+    absEntries.push({ idx: i, norm, basename, safeDirs, depth: 0 });
+  }
+  if (absEntries.length === 0) return labels;
+
+  // Disambiguate ONLY colliding entries whose normalized full paths are actually distinct
+  // (duplicate identical paths keep plain basename without walking up parent directories).
+  const maxSafeDepth = 4;
+  for (let step = 1; step <= maxSafeDepth; step++) {
+    const byLabel = new Map();
+    for (const e of absEntries) {
+      const lbl = labels[e.idx];
+      if (!byLabel.has(lbl)) byLabel.set(lbl, []);
+      byLabel.get(lbl).push(e);
+    }
+    let progressed = false;
+    for (const group of byLabel.values()) {
+      const distinctNorms = new Set(group.map(e => e.norm));
+      if (distinctNorms.size <= 1) continue;
+      for (const e of group) {
+        if (e.safeDirs.length >= step) {
+          labels[e.idx] = [...e.safeDirs.slice(-step), e.basename].join('/');
+          e.depth = step;
+          progressed = true;
+        }
+      }
+    }
+    if (!progressed) break;
+  }
+
+  // Fallback for distinct paths that only differed in stripped OS/username roots
+  // (e.g. /Users/alice/foo.kdna vs /Users/bob/foo.kdna): deterministic non-sensitive suffix #1, #2...
+  const finalByLabel = new Map();
+  for (const e of absEntries) {
+    const lbl = labels[e.idx];
+    if (!finalByLabel.has(lbl)) finalByLabel.set(lbl, []);
+    finalByLabel.get(lbl).push(e);
+  }
+  for (const [lbl, group] of finalByLabel.entries()) {
+    const distinctNorms = [];
+    for (const e of group) {
+      if (!distinctNorms.includes(e.norm)) distinctNorms.push(e.norm);
+    }
+    if (distinctNorms.length <= 1) continue;
+    for (const e of group) {
+      const ordinal = distinctNorms.indexOf(e.norm) + 1;
+      labels[e.idx] = `${lbl}#${ordinal}`;
+    }
+  }
+  return labels;
+}
+
 function composeMultiAssetCatalog(entries, options = {}) {
   if (!Array.isArray(entries)) {
     throw new TypeError('entries must be an array');
@@ -2141,11 +2260,15 @@ function composeMultiAssetCatalog(entries, options = {}) {
     throw new TypeError('compact must be a boolean');
   }
 
+  const rawFileLabels = entries.map(rawEntry => (isObject(rawEntry) && isNonEmptyText(rawEntry.file) ? rawEntry.file : null));
+  const safeFileLabels = sanitizeMultiAssetFileLabels(rawFileLabels);
+
   let firstInnerRequestId = null;
   const prepared = entries.map((rawEntry, origIndex) => {
     if (!isObject(rawEntry)) {
       throw new TypeError(`entries[${origIndex}] must be an object`);
     }
+    const safeFile = safeFileLabels[origIndex];
     let item;
     let extractedReqId = isNonEmptyText(rawEntry.request_id) ? rawEntry.request_id : null;
     let extractedSnapId = isNonEmptyText(rawEntry.snapshot_id) ? rawEntry.snapshot_id : null;
@@ -2176,7 +2299,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = {
-        ...(isNonEmptyText(rawEntry.file) ? { file: rawEntry.file } : {}),
+        ...(isNonEmptyText(safeFile) ? { file: safeFile } : {}),
         ...(Number.isSafeInteger(rawEntry.index) ? { index: rawEntry.index } : {}),
         ...(isNonEmptyText(rawEntry.file_name) ? { file_name: rawEntry.file_name } : {}),
         ...(isNonEmptyText(rawEntry.local_binding_digest) ? { local_binding_digest: rawEntry.local_binding_digest } : {}),
@@ -2188,7 +2311,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = {
-        ...(isNonEmptyText(rawEntry.file) ? { file: rawEntry.file } : {}),
+        ...(isNonEmptyText(safeFile) ? { file: safeFile } : {}),
         ...(Number.isSafeInteger(rawEntry.index) ? { index: rawEntry.index } : {}),
         ...(isNonEmptyText(rawEntry.file_name) ? { file_name: rawEntry.file_name } : {}),
         ...(isNonEmptyText(rawEntry.local_binding_digest) ? { local_binding_digest: rawEntry.local_binding_digest } : {}),
@@ -2200,6 +2323,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = stripped.cleaned;
+      if (isNonEmptyText(safeFile)) item.file = safeFile;
     }
 
     if (!extractedSnapId) {
@@ -2329,6 +2453,7 @@ module.exports = {
   composeMultiAssetCatalog,
   MULTI_CATALOG_CONTRACT,
   MULTI_ASSET_SAFETY_GATE,
+  sanitizeMultiAssetFileLabels,
   stripVolatileKeysFromAssetEntry,
   projectAssetOverview,
   OVERVIEW_READ_CONTRACT,
