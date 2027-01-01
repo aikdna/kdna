@@ -253,6 +253,7 @@ function getCatalogOrientation(target){
  return target&&typeof target==='object'?sharedWeakMap(CATALOG_ORIENTATIONS_KEY).get(target)??null:null;
 }
 const CATALOG_WHEN_MAX_UNITS=12;
+const CATALOG_WHEN_CJK_WEIGHT=0.5;
 const CATALOG_WHEN_PUNCT_CHARS=new Set([...'；。！？;,.—–、，:!?']);
 const CATALOG_WHEN_OPEN_BRACKETS=new Set([...'“‘「『《（([']);
 const CATALOG_WHEN_DANGLING_ZH_CHARS=new Set([...'的或与及并是在向对为']);
@@ -292,10 +293,11 @@ function getGraphemeSegmenter(){
  }
  return graphemeSegmenter;
 }
-// Weighted unit counter aligned with schema/quality-contract.json (focus_limits.weighting):
-// count each non-ASCII letter/CJK character as 1 unit and each contiguous ASCII word token
-// (including internal [._-] and word-internal apostrophes ['’]) as 1 unit; exclude punctuation
-// and whitespace.
+// Weighted unit counter aligned with schema/quality-contract.json (catalog_routing):
+// count each CJK character as 0.5 unit (CATALOG_WHEN_CJK_WEIGHT), each non-CJK non-ASCII
+// letter/number as 1 unit, and each contiguous ASCII word token (including internal [._-]
+// and word-internal apostrophes ['’]) as 1 unit; exclude punctuation and whitespace.
+// Thus 12 weighted units == 12 English words == 24 CJK characters with smooth mixed scaling.
 function catalogWhenTotalWeight(text){
  const normalized=String(text||'').normalize('NFC');
  const seg=getGraphemeSegmenter();
@@ -319,6 +321,11 @@ function catalogWhenTotalWeight(text){
     units+=1;
     inAsciiWord=true;
    }
+   continue;
+  }
+  if(CATALOG_WHEN_CJK_RE.test(stripped)){
+   inAsciiWord=false;
+   units+=CATALOG_WHEN_CJK_WEIGHT;
    continue;
   }
   if(/^[\p{Letter}\p{Number}]/u.test(stripped)){
@@ -414,7 +421,7 @@ function stripCatalogWhenTail(text,isCjk,maxUnits=CATALOG_WHEN_MAX_UNITS){
  const base=stripTrailingCatalogPunct(text).trim();
  if(!base)return '';
  const tokens=tokenizeCatalogWhen(base,isCjk);
- const minFloor=isCjk?4:Math.min(3,Math.max(2,Math.floor(maxUnits*0.25)));
+ const minFloor=isCjk?Math.min(3,Math.max(1.5,maxUnits*0.25)):Math.min(3,Math.max(2,Math.floor(maxUnits*0.25)));
  let end=tokens.length;
  let weight=catalogWhenTotalWeight(base);
  while(end>0){
@@ -504,7 +511,7 @@ function extractCatalogWhenCue(scopeStatement,maxUnits=CATALOG_WHEN_MAX_UNITS,fo
  const tokens=tokenizeCatalogWhen(clean,isCjk);
  const kept=[];
  let w=0;
- const tokenBudget=Math.max(1,maxUnits-1);
+ const tokenBudget=isCjk?Math.max(CATALOG_WHEN_CJK_WEIGHT,maxUnits-CATALOG_WHEN_CJK_WEIGHT):Math.max(1,maxUnits-1);
  for(const tok of tokens){
   const tw=catalogWhenTotalWeight(tok);
   if(w+tw>tokenBudget){
@@ -814,4 +821,4 @@ function extractSelectedExamplesFromIR(ir,selectedIds){
  }
  return out;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,balanceTruncatedQuotes,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata,setSelectedExamples,getSelectedExamples,extractSelectedExamplesFromIR};
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,CATALOG_WHEN_CJK_WEIGHT,catalogWhenTotalWeight,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,balanceTruncatedQuotes,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata,setSelectedExamples,getSelectedExamples,extractSelectedExamplesFromIR};

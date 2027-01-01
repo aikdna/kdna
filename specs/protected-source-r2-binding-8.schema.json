@@ -1419,7 +1419,7 @@
               "type": "string"
             },
             "version": {
-              "const": "0.39.0",
+              "const": "0.39.1",
               "type": "string"
             }
           },

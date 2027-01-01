@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.2.2</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.3.12</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
+    <strong>English</strong> · <a href="./README.zh.md">简体中文</a> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.3.0</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/en/explore/systems">Benchmarks &amp; Cases</a> · <a href="https://aikdna.com/en/downloads">KDNA Reader <code>v0.4.0</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.md">Docs</a> · <a href="https://aikdna.com">Website</a>
   </p>
 </div>
 
@@ -57,8 +57,8 @@ npx -y @aikdna/kdna-cli@0.49.0 read code-review-system.en.kdna \
 pip install aikdna==1.0.0
 
 # macOS Desktop Apps (Homebrew Cask)
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.3.12 (3D helix viewer)
-brew install --cask kdna-work                             # KDNA Work v0.2.2 (Apache-2.0 workstation)
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.4.0 (3D helix viewer)
+brew install --cask kdna-work                             # KDNA Work v0.3.0 (Apache-2.0 workstation)
 ```
 
 ---
@@ -77,7 +77,7 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.2`** (*《AIKDNA
 
 1. **Validation checks structure, not human taste.** `kdna validate` and `kdna lint` verify container integrity, digests, and graph closure—never grading whether a person's choices are "correct." Verifiable live facts always outrank cached file premises.
 2. **Reading is never action permission.** Reading a `.kdna` file delivers structured judgment text only; filesystem, network, and execution permissions always remain with the user and Host.
-3. **Explicit versions and offline privacy.** Revisions advance cleanly (`1.0.0` → `1.1.0`) and compare in plain text via `kdna diff --format human`. Private works encrypt locally via `kdna protect` (`RFC-0018` AEAD) with zero account required.
+3. **Explicit versions, offline privacy & unified capacity limits.** Revisions advance cleanly (`1.0.0` → `1.1.0`) and compare in plain text via `kdna diff --format human`. Private works encrypt locally via `kdna protect` (`RFC-0018` AEAD) with zero account required. Capacity ceilings are explicit across layers: **`16 MiB`** unified single-file limit for desktop/mobile clients, **`24 MiB`** max encrypted/logical container archive ceiling in Core/Read, and **`64 MiB`** internal decompressed ZIP safety cap.
 
 ---
 
@@ -88,8 +88,8 @@ Our reference public judgment work—***AIKDNA Whitepaper* `2.2.2`** (*《AIKDNA
 | **Protocol, Core, Read & Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *(this repo)* | Core `0.39.0` · Read `0.15.0` · PyPI `aikdna==1.0.0` | Container `0.6.0` specs, conformance vectors, JS & Python SDKs |
 | **Official CLI** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.49.0` | Offline `pull`, `init`, `create`, `validate`, `read`, `diff`, `protect` |
 | **Agent Skills & Local MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.10.2` | `kdna-creator` & `kdna-loader` skills + local stdio MCP server |
-| **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.2.2` (`Public preview` · `Apache-2.0`) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
-| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.3.12` (macOS Apple Silicon, Apple-notarized) | Free local `.kdna` reader & 3D judgment helix inspector |
+| **Desktop Workstation** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.3.0` (`Public preview` · `Apache-2.0`) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
+| **Desktop Reader** | [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [Downloads](https://aikdna.com/en/downloads) | `v0.4.0` (macOS Apple Silicon, Apple-notarized) | Free local `.kdna` reader & 3D judgment helix inspector |
 | **Open Registry & Official Works** | [KDNA Hub](https://kdnahub.com) ([`kdna-hub`](https://github.com/aikdna/kdna-hub)) · [`kdna-assets`](https://github.com/aikdna/kdna-assets) | Whitepaper `2.2.2` + 5 public exemplars | Zero-login `.kdna` discovery, structural verification & official works |
 | **Homebrew Tap** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | Official macOS Homebrew Cask formulas |
 
@@ -183,11 +183,11 @@ This wave keeps every already-published preview tag unchanged, and **R2** remain
 - **Python SDK (`aikdna==1.0.0` on PyPI):**
   - Wheel (`aikdna-1.0.0-py3-none-any.whl`): `b4103afa4f72995eff5f000f2e98b5872c4a46030bdadbfac8c03b730fc7f9f0`
   - Source (`aikdna-1.0.0.tar.gz`): `9e8915c6951db9852cccc9c73b91c5bf48c123742b85293967834a2b212874d1`
-- **KDNA Reader `v0.3.12` (Build 39 · macOS Apple Silicon):**
-  - `KDNA-Reader-0.3.12-build39-arm64.dmg` (`7,584,660` B): `eac739d9eb9c56f6edf97ae986a5b4cd585edc64d7c5366cec5035d94e22d53a`
-  - `KDNA-Reader-0.3.12-build39-arm64.zip` (`6,901,103` B): `1833c6e65a240ff88261aab07d2cdd4ad494bb9cc1429f8366e70d400467faa4`
-- **KDNA Work `v0.2.2` (`Public preview` · macOS Apple Silicon):**
-  - `kdna-work-macos-arm64.dmg` (`159,068,719` B): `e48d9e0945a3dab38bbe0d5ae6f1c2793f12a0d1c60f7cfde3e3f83023345d35`
+- **KDNA Reader `v0.4.0` (Build 40 · macOS Apple Silicon):**
+  - `KDNA-Reader-0.4.0-build40-arm64.dmg` (`8,596,644` B): `8052307c29aa42265a7a3ac69ec0f1dad06cd6f444b7c6031c6924f052aa679e`
+  - `KDNA-Reader-0.4.0-build40-arm64.zip` (`7,851,945` B): `abe0cbfef51330ddd85d5c0168c29291c09dbc20d1081d5ac0fed7648a2ca43e`
+- **KDNA Work `v0.3.0` (`Public preview` · macOS Apple Silicon):**
+  - `kdna-work-macos-arm64.dmg` (`160,593,331` B): `9b8f1ddbbbc660bcbad91ca95cec62b03b46860bfdcba8ef05d21761475c235d`
 - ***AIKDNA Whitepaper* `2.2.2` (`CC BY 4.0`, Container `0.6.0`, `44` judgments / `7` conflict brakes):**
   - `kdna-whitepaper-2.2.2.en.kdna` (`5,600,956` B): `1f9caa0702b67da0ba107886b41e8086cb26b95edfe443b003684e621d2f0dc4`
   - `kdna-whitepaper-2.2.2.zh-CN.kdna` (`5,385,169` B): `983dc6dde119cd71c23f4155b574f2ae766147090c4c2729de58ecdb18ce12f4`

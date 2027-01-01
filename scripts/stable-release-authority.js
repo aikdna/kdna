@@ -3,8 +3,8 @@
 const { createAuthority } = require('./release-channel-authority.js');
 const authority = createAuthority({
   channel: 'stable',
-  base_commit: 'a6949e044c51cc4754347aef018924eeea8b51d7',
-  versions: { core: '0.39.0', read: '0.15.0' },
+  base_commit: 'cda1acb2d9cdecec0cd0a00e985e5b2ffbfab6db',
+  versions: { core: '0.39.1', read: '0.15.1' },
 });
 if (require.main === module) {
   try {

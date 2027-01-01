@@ -17,6 +17,16 @@ from ._sections import REALITY_FIRST_PREAMBLE, _fail, _is_nonempty_str, _relatio
 COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0'
 FULL_READ_CONTRACT = 'kdna.read.full/1.0.0'
 CATALOG_WHEN_MAX_UNITS = 12
+CATALOG_WHEN_CJK_WEIGHT = 0.5
+CATALOG_ROUTING_GUIDANCE = {
+    'abstain_safety_gate': (
+        'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, '
+        'or circuit-breaker entries; route any triggered safety entry instead of returning [].'
+    ),
+    'zero_selection_states': ['out_of_domain', 'asset_metadata_only'],
+}
+CATALOG_ASSET_BOUNDARIES_MAX_ITEMS = 3
+CATALOG_ASSET_BOUNDARIES_MAX_BYTES = 360
 
 _PUNCT_CHARS = frozenset('；。！？;,.—–、，:!?')
 _OPEN_BRACKETS = frozenset('“‘「『《（([')
@@ -93,11 +103,12 @@ def _strip_trailing_punct(text):
 def catalog_when_total_weight(text):
     """Weighted unit counter aligned with `schema/quality-contract.json` and JS `util.js`.
 
-    Counts each non-ASCII letter/number/CJK character as 1 unit and each contiguous ASCII
-    word token (including internal `[._-'’]`) as 1 unit; excludes punctuation and whitespace.
+    Counts each CJK character as 0.5 unit (`CATALOG_WHEN_CJK_WEIGHT`), each non-CJK
+    non-ASCII letter/number as 1 unit, and each contiguous ASCII word token (including
+    internal `[._-'’]`) as 1 unit; excludes punctuation and whitespace.
     """
     normalized = unicodedata.normalize('NFC', str(text or ''))
-    units = 0
+    units = 0.0
     in_ascii_word = False
     n = len(normalized)
     for i, ch in enumerate(normalized):
@@ -114,15 +125,19 @@ def catalog_when_total_weight(text):
             continue
         if _is_ascii_alnum(ch):
             if not in_ascii_word:
-                units += 1
+                units += 1.0
                 in_ascii_word = True
+            continue
+        if _is_cjk_char(ch):
+            in_ascii_word = False
+            units += CATALOG_WHEN_CJK_WEIGHT
             continue
         if cat[0] in ('L', 'N'):
             in_ascii_word = False
-            units += 1
+            units += 1.0
             continue
         in_ascii_word = False
-    return units
+    return int(units) if units.is_integer() else units
 
 
 def _tokenize_catalog_when(text):
@@ -195,7 +210,7 @@ def _strip_catalog_when_tail(text, is_cjk, max_units=CATALOG_WHEN_MAX_UNITS):
     if not base:
         return ''
     tokens = _tokenize_catalog_when(base)
-    min_floor = 4 if is_cjk else min(3, max(2, int(max_units * 0.25)))
+    min_floor = min(3, max(1.5, max_units * 0.25)) if is_cjk else min(3, max(2, int(max_units * 0.25)))
     end = len(tokens)
     weight = catalog_when_total_weight(base)
     while end > 0:
@@ -301,7 +316,7 @@ def extract_when_cue(scope_statement, max_units=CATALOG_WHEN_MAX_UNITS, focus=No
     tokens = _tokenize_catalog_when(clean)
     kept = []
     w = 0
-    token_budget = max(1, max_units - 1)
+    token_budget = max(CATALOG_WHEN_CJK_WEIGHT, max_units - CATALOG_WHEN_CJK_WEIGHT) if is_cjk else max(1, max_units - 1)
     for tok in tokens:
         tw = catalog_when_total_weight(tok)
         if w + tw > token_budget:
@@ -807,7 +822,49 @@ def render_prompt(selection_or_catalog, *, reality_first=True):
     return '\n'.join(lines).strip() + '\n'
 
 
+def summarize_catalog_asset_boundaries(asset_boundaries):
+    """Return a strictly bounded list of asset-level boundary statements for catalog routing."""
+    if not isinstance(asset_boundaries, list) or not asset_boundaries:
+        return None
+    out = []
+    seen = set()
+    used_bytes = 0
+    for item in asset_boundaries:
+        raw = item if _is_nonempty_str(item) else (item.get('statement') if isinstance(item, dict) and _is_nonempty_str(item.get('statement')) else None)
+        if not raw:
+            continue
+        clean = re.sub(r'\s+', ' ', raw).strip()
+        if not clean or clean in seen:
+            continue
+        if len(out) >= CATALOG_ASSET_BOUNDARIES_MAX_ITEMS:
+            break
+        seen.add(clean)
+        remaining = CATALOG_ASSET_BOUNDARIES_MAX_BYTES - used_bytes
+        if remaining < 24:
+            break
+        entry = clean
+        if len(entry.encode('utf-8')) > remaining:
+            budget = max(12, remaining - 3)
+            clipped = ''
+            for ch in entry:
+                if len((clipped + ch).encode('utf-8')) > budget:
+                    break
+                clipped += ch
+            entry = clipped.rstrip()
+            if not entry:
+                break
+            entry += '…'
+        entry_len = len(entry.encode('utf-8'))
+        if used_bytes + entry_len > CATALOG_ASSET_BOUNDARIES_MAX_BYTES:
+            break
+        out.append(entry)
+        used_bytes += entry_len
+    return out if out else None
+
+
 __all__ = [
+    'CATALOG_ROUTING_GUIDANCE',
+    'CATALOG_WHEN_CJK_WEIGHT',
     'CATALOG_WHEN_MAX_UNITS',
     'COMPACT_READ_CONTRACT',
     'FULL_READ_CONTRACT',
@@ -820,4 +877,5 @@ __all__ = [
     'pin_volatile_keys_to_tail',
     'prune_empty',
     'render_prompt',
+    'summarize_catalog_asset_boundaries',
 ]

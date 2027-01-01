@@ -338,11 +338,24 @@ class ConsumerSdk10Tests(unittest.TestCase):
         prefix2 = raw2.split(',"request_id":')[0]
         self.assertEqual(prefix1, prefix2)
 
-        # Also test Chinese 12-weighted-unit when cue extraction
+        # Also test Chinese 0.5-CJK-weight 12-unit when cue extraction (<=24 CJK chars intact; >24 CJK chars truncated)
+        zh_intact = '高压交谈现场需要收束杂乱思绪、事前准备时使用。'
+        self.assertEqual(catalog_when_total_weight(zh_intact), 10.5)
+        self.assertEqual(extract_when_cue(zh_intact), zh_intact)
+
         zh_cue = extract_when_cue('在生产环境发布变更并修改共享契约或权限边界之前进行高风险复核。')
         self.assertIsNotNone(zh_cue)
         self.assertLessEqual(catalog_when_total_weight(zh_cue), CATALOG_WHEN_MAX_UNITS)
         self.assertTrue(zh_cue.endswith('…'))
+
+        # Verify F-01 / F-02 catalog_routing_summary fields and bounded asset_boundaries
+        crs = c1['catalog_routing_summary']
+        self.assertEqual(crs['when_cjk_char_weight'], 0.5)
+        self.assertIn('selected_ids: []', crs['routing_guidance']['abstain_safety_gate'])
+        self.assertEqual(crs['routing_guidance']['zero_selection_states'], ['out_of_domain', 'asset_metadata_only'])
+        if 'asset_boundaries' in crs:
+            self.assertLessEqual(len(crs['asset_boundaries']), 3)
+            self.assertLessEqual(sum(len(s.encode('utf-8')) for s in crs['asset_boundaries']), 360)
 
     def test_select_r2_closure_examples_budget_and_tail_keys(self):
         rich_bytes = _build_rich_06_container(judgment_count=6, tier1=True)

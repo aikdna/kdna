@@ -1,1 +1,1 @@
-export { compactReadResult, COMPACT_READ_CONTRACT, projectAssetOverview, OVERVIEW_READ_CONTRACT, REALITY_FIRST_PREAMBLE, CATALOG_WHEN_MAX_UNITS, extractCatalogRoutingHints, getCatalogRoutingHints } from './compact-view.js';
+export { compactReadResult, COMPACT_READ_CONTRACT, projectAssetOverview, OVERVIEW_READ_CONTRACT, REALITY_FIRST_PREAMBLE, CATALOG_WHEN_MAX_UNITS, CATALOG_WHEN_CJK_WEIGHT, CATALOG_ROUTING_GUIDANCE, catalogWhenTotalWeight, extractCatalogRoutingHints, getCatalogRoutingHints } from './compact-view.js';
