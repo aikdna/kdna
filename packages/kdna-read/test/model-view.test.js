@@ -2303,3 +2303,171 @@ test('Bug 3A: request_id and snapshot_id are pinned to tail of compact JSON outp
   const ovDegB = projectAssetOverview(withVolatileIds(wholeRes, REQ_B, SNAP_B), { includeHandles: false, maxBytes: ovBudget, budgetStrategy: 'degrade' });
   assertPrefixStableTail('overview:degrade', ovDegA, ovDegB, { expectDegraded: true });
 });
+
+test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99% shared prefix vs <50% naive concat) and survives 16-way concurrency', async () => {
+  const {
+    composeMultiAssetCatalog,
+    MULTI_CATALOG_CONTRACT,
+    MULTI_ASSET_SAFETY_GATE,
+    stripVolatileKeysFromAssetEntry,
+  } = req('@aikdna/kdna-read/compact-view');
+  const esmMod = await import('../src/compact-view.mjs');
+  assert.equal(esmMod.MULTI_CATALOG_CONTRACT, MULTI_CATALOG_CONTRACT);
+  assert.equal(typeof esmMod.composeMultiAssetCatalog, 'function');
+  assert.equal(typeof esmMod.stripVolatileKeysFromAssetEntry, 'function');
+
+  const sharedPrefixBytes = (a, b) => {
+    const ba = Buffer.from(a, 'utf8');
+    const bb = Buffer.from(b, 'utf8');
+    const limit = Math.min(ba.length, bb.length);
+    let i = 0;
+    while (i < limit && ba[i] === bb[i]) i++;
+    return i;
+  };
+
+  // Build 3 realistic multi-judgment compact catalogs (~25-35 KB combined) mirroring 3 distinct .kdna assets
+  const makeSyntheticCompactCatalog = (assetSlug, title, jCount, reqId, snapId) => {
+    const catalog = [];
+    for (let i = 0; i < jCount; i++) {
+      catalog.push({
+        judgment_id: `${assetSlug}:j-${String(i + 1).padStart(2, '0')}`,
+        focus: `${title} decision boundary #${i + 1}: when competing goals collide, which floor holds?`,
+        when: `Evaluating ${assetSlug} workflow stage ${i + 1} with competing trade-offs and stop rules…`,
+        has_conflict: i % 3 === 0 ? true : undefined,
+        has_boundary: true,
+        has_exception: i % 4 === 0 ? true : undefined,
+      });
+    }
+    return {
+      precedence_notice: REALITY_FIRST_PREAMBLE,
+      compact: COMPACT_READ_CONTRACT,
+      view_contract: 'kdna.read.model-view/0.2.0',
+      view: 'body',
+      status: 'catalog_only',
+      asset: {
+        asset_id: `asset:${assetSlug}`,
+        asset_version: '1.0.0',
+        judgment_version: '1.0.0',
+        title,
+        summary: `Deterministic judgment catalog for ${title} with explicit safety brakes and stop-rules.`,
+        scope: `Applies to ${title} decisions; carries explicit internal safety circuit-breakers.`,
+      },
+      highest_question: `What governing principles and stop-rules define ${title}?`,
+      catalog,
+      catalog_routing_summary: {
+        cue_source: 'scope',
+        when_cjk_char_weight: 0.5,
+        all_have_boundary: true,
+        counts: {
+          judgments: jCount,
+          conflict: catalog.filter(c => c.has_conflict).length,
+          qualify: 0,
+          boundary: jCount,
+          exception: catalog.filter(c => c.has_exception).length,
+        },
+        routing_guidance: {
+          abstain_safety_gate: 'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry instead of returning [].',
+          zero_selection_states: ['out_of_domain', 'asset_metadata_only'],
+        },
+        asset_boundaries: [`${title} never waives human authorization or safety stops.`],
+      },
+      truncated: true,
+      omitted_fields: ['examples', 'judgments'],
+      request_id: reqId,
+      snapshot_id: snapId,
+    };
+  };
+
+  const runTurn = (turnIdx, order = 'preserve') => {
+    const c1 = makeSyntheticCompactCatalog('whitepaper-demo', 'AIKDNA Whitepaper', 44, `cli:wp-${turnIdx}-1111`, `section-snapshot:wp-${turnIdx}-aaaa`);
+    const c2 = makeSyntheticCompactCatalog('atomspeak-demo', 'Atomspeak System', 34, `cli:as-${turnIdx}-2222`, `section-snapshot:as-${turnIdx}-bbbb`);
+    const c3 = makeSyntheticCompactCatalog('code-review-demo', 'Code Review System', 22, `cli:cr-${turnIdx}-3333`, `section-snapshot:cr-${turnIdx}-cccc`);
+    const naiveConcat = [c1, c2, c3].map(c => JSON.stringify(c)).join('\n');
+    const unified = composeMultiAssetCatalog(
+      [
+        { file: 'whitepaper.kdna', artifact_digest: 'sha256:' + 'a'.repeat(64), compact: c1 },
+        { file: 'atomspeak.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: c2 },
+        { file: 'code-review.kdna', artifact_digest: 'sha256:' + 'c'.repeat(64), compact: c3 },
+      ],
+      { requestId: `cli:batch-${turnIdx}-9999-xxxx`, order },
+    );
+    return { unified, naiveConcat };
+  };
+
+  const t1 = runTurn(1);
+  const t2 = runTurn(2);
+  const s1 = JSON.stringify(t1.unified);
+  const s2 = JSON.stringify(t2.unified);
+
+  // 1. Structural & F-01 routing invariants
+  assert.equal(t1.unified.multi_asset, MULTI_CATALOG_CONTRACT);
+  assert.equal(t1.unified.asset_count, 3);
+  assert.equal(t1.unified.assets.length, 3);
+  assert.equal(t1.unified.routing_summary.counts.judgments, 100);
+  assert.equal(t1.unified.routing_summary.routing_guidance.multi_asset_safety_gate, MULTI_ASSET_SAFETY_GATE);
+  assert.equal(t1.unified.routing_summary.asset_boundaries.length, 3);
+  assert.deepEqual(Object.keys(t1.unified).slice(-2), ['request_id', 'snapshot_ids']);
+  assert.equal(t1.unified.snapshot_ids.length, 3);
+
+  // ZERO volatile keys inside assets[]
+  for (const a of t1.unified.assets) {
+    assert.equal(Object.hasOwn(a, 'request_id'), false);
+    assert.equal(Object.hasOwn(a, 'snapshot_id'), false);
+    assert.equal(Object.hasOwn(a, 'precedence_notice'), false);
+  }
+
+  // 2. Prefix-cache invariant: unified >= 99.0% vs naive concat < 50%
+  const unifiedPrefix = sharedPrefixBytes(s1, s2);
+  const unifiedRatio = unifiedPrefix / Buffer.byteLength(s1, 'utf8');
+  assert.ok(
+    unifiedRatio >= 0.99,
+    `Expected unified multi-asset catalog shared prefix >= 99.0%, got ${(unifiedRatio * 100).toFixed(2)}% (${unifiedPrefix}/${Buffer.byteLength(s1, 'utf8')})`,
+  );
+  const naivePrefix = sharedPrefixBytes(t1.naiveConcat, t2.naiveConcat);
+  const naiveRatio = naivePrefix / Buffer.byteLength(t1.naiveConcat, 'utf8');
+  assert.ok(
+    naiveRatio < 0.50,
+    `Expected naive concatenation negative control < 50%, got ${(naiveRatio * 100).toFixed(2)}%`,
+  );
+
+  // 3. Order mode: deterministic sorts by asset_id regardless of input order
+  const det = runTurn(1, 'deterministic').unified;
+  assert.deepEqual(
+    det.assets.map(a => a.asset.asset_id),
+    ['asset:atomspeak-demo', 'asset:code-review-demo', 'asset:whitepaper-demo'],
+  );
+  assert.deepEqual(det.snapshot_ids, [
+    'section-snapshot:as-1-bbbb',
+    'section-snapshot:cr-1-cccc',
+    'section-snapshot:wp-1-aaaa',
+  ]);
+
+  // 4. Budget degrade keeps trailing volatile keys and safety routing summary intact
+  const degInputs = [
+    { file: 'whitepaper.kdna', artifact_digest: 'sha256:' + 'a'.repeat(64), compact: makeSyntheticCompactCatalog('whitepaper-demo', 'AIKDNA Whitepaper', 44, 'cli:r1', 'section-snapshot:s1') },
+    { file: 'atomspeak.kdna', artifact_digest: 'sha256:' + 'b'.repeat(64), compact: makeSyntheticCompactCatalog('atomspeak-demo', 'Atomspeak System', 34, 'cli:r2', 'section-snapshot:s2') },
+    { file: 'code-review.kdna', artifact_digest: 'sha256:' + 'c'.repeat(64), compact: makeSyntheticCompactCatalog('code-review-demo', 'Code Review System', 22, 'cli:r3', 'section-snapshot:s3') },
+  ];
+  const degBaseBytes = Buffer.byteLength(JSON.stringify(composeMultiAssetCatalog(degInputs, { requestId: 'cli:deg-1' })), 'utf8');
+  const deg1 = composeMultiAssetCatalog(degInputs, { requestId: 'cli:deg-1', maxBytes: degBaseBytes - 150, budgetStrategy: 'degrade' });
+  assert.ok(Buffer.byteLength(JSON.stringify(deg1), 'utf8') <= degBaseBytes - 150);
+  assert.deepEqual(Object.keys(deg1).slice(-3), ['truncation_diagnostic', 'request_id', 'snapshot_ids']);
+  assert.equal(deg1.routing_summary.routing_guidance.multi_asset_safety_gate, MULTI_ASSET_SAFETY_GATE);
+
+  // 5. 16-way concurrent stress check: 0 errors, 0 cross-bleed, >= 99% prefix across all 16
+  const results = await Promise.all(
+    Array.from({ length: 16 }, (_, idx) => Promise.resolve().then(() => runTurn(100 + idx))),
+  );
+  const baseStr = JSON.stringify(results[0].unified);
+  const reqIds = new Set();
+  for (let i = 0; i < results.length; i++) {
+    const u = results[i].unified;
+    reqIds.add(u.request_id);
+    assert.equal(u.asset_count, 3);
+    assert.deepEqual(u.assets.map(a => a.asset.asset_id), ['asset:whitepaper-demo', 'asset:atomspeak-demo', 'asset:code-review-demo']);
+    const str = JSON.stringify(u);
+    const ratio = sharedPrefixBytes(baseStr, str) / Buffer.byteLength(baseStr, 'utf8');
+    assert.ok(ratio >= 0.99, `Concurrent slot ${i} shared prefix dropped to ${(ratio * 100).toFixed(2)}%`);
+  }
+  assert.equal(reqIds.size, 16);
+});

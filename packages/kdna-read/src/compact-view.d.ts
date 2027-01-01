@@ -2,6 +2,8 @@ import type { ModelViewBody, ModelViewCatalogSection, ModelViewDeferredSummary }
 
 export declare const COMPACT_READ_CONTRACT: 'kdna.read.compact/1.2.0';
 export declare const OVERVIEW_READ_CONTRACT: 'kdna.read.overview/1.0.0';
+export declare const MULTI_CATALOG_CONTRACT: 'kdna.read.multi-catalog/1';
+export declare const MULTI_ASSET_SAFETY_GATE: string;
 export declare const CATALOG_WHEN_MAX_UNITS: 12;
 export declare const CATALOG_WHEN_CJK_WEIGHT: 0.5;
 export interface CatalogRoutingGuidance {
@@ -263,8 +265,75 @@ export interface AssetOverviewView {
   readonly request_id?: string;
   readonly snapshot_id?: string;
 }
+export type MultiCatalogOrder = 'preserve' | 'deterministic';
+export interface MultiAssetCatalogInput {
+  readonly view?: ModelViewBody;
+  readonly compact?: Readonly<Record<string, unknown>>;
+  readonly envelope?: unknown;
+  readonly orientation?: Readonly<Record<string, unknown>>;
+  readonly file?: string;
+  readonly index?: number;
+  readonly file_name?: string;
+  readonly local_binding_digest?: string;
+  readonly artifact_digest?: string;
+  readonly request_id?: string;
+  readonly snapshot_id?: string;
+  readonly [key: string]: unknown;
+}
+export interface MultiAssetCatalogOptions {
+  readonly requestId?: string;
+  readonly order?: MultiCatalogOrder;
+  readonly includePrecedenceNotice?: boolean;
+  readonly compact?: boolean;
+  readonly includeHandles?: boolean;
+  readonly includeCatalogHints?: boolean;
+  readonly includeCatalogSection?: boolean;
+  readonly maxBytes?: number;
+  readonly budgetStrategy?: CompactBudgetStrategy;
+}
+export interface MultiAssetRoutingSummary {
+  readonly total_assets: number;
+  readonly ready_assets: number;
+  readonly counts: {
+    readonly judgments: number;
+    readonly conflict: number;
+    readonly qualify: number;
+    readonly boundary: number;
+    readonly exception: number;
+  };
+  readonly routing_guidance: CatalogRoutingGuidance & {
+    readonly multi_asset_safety_gate: string;
+  };
+  readonly asset_boundaries?: ReadonlyArray<{
+    readonly asset_id?: string;
+    readonly artifact_digest?: string;
+    readonly boundaries: ReadonlyArray<string>;
+  }>;
+}
+export interface MultiAssetCatalogView {
+  readonly precedence_notice?: typeof REALITY_FIRST_PREAMBLE;
+  readonly multi_asset: typeof MULTI_CATALOG_CONTRACT;
+  readonly compact?: typeof COMPACT_READ_CONTRACT;
+  readonly status: 'ready' | 'partial';
+  readonly asset_count: number;
+  readonly assets: ReadonlyArray<Readonly<Record<string, unknown>>>;
+  readonly routing_summary: MultiAssetRoutingSummary;
+  readonly truncated: boolean;
+  readonly omitted_fields: ReadonlyArray<string>;
+  readonly full_read_hint?: string;
+  readonly truncation_diagnostic?: CompactTruncationDiagnostic;
+  readonly action_authorized: false;
+  readonly request_id?: string;
+  readonly snapshot_ids: ReadonlyArray<string | null>;
+}
 export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
+export declare function composeMultiAssetCatalog(entries: ReadonlyArray<ModelViewBody | MultiAssetCatalogInput>, options?: MultiAssetCatalogOptions): MultiAssetCatalogView;
+export declare function stripVolatileKeysFromAssetEntry<T extends Readonly<Record<string, unknown>>>(entry: T): {
+  readonly cleaned: Readonly<Record<string, unknown>>;
+  readonly requestId: string | null;
+  readonly snapshotId: string | null;
+};
 export declare function projectAssetOverview<T>(input: T, options?: AssetOverviewOptions): T extends ModelViewBody ? AssetOverviewView : AssetOverviewView | T;
 export declare function extractCatalogRoutingHints(input?: {
   readonly ir?: Readonly<Record<string, unknown>>;

@@ -14,9 +14,11 @@ from ._compact import (
     CATALOG_WHEN_MAX_UNITS,
     COMPACT_READ_CONTRACT,
     FULL_READ_CONTRACT,
+    MULTI_CATALOG_CONTRACT,
     _compact_judgment_entry,
     apply_selection_budget,
     compact_relationship,
+    compose_multi_asset_catalog,
     extract_when_cue,
     pin_volatile_keys_to_tail,
     prune_empty,
@@ -1144,4 +1146,56 @@ def load(
     )
 
 
-__all__ = ['Asset', 'load']
+def read_multi_catalog(
+    sources,
+    *,
+    compact=True,
+    order='preserve',
+    password=None,
+    passwords=None,
+    slot_index=None,
+    require_signature=False,
+    expected_public_key=None,
+):
+    """Read and compose multiple KDNA assets into one prefix-cache-safe unified catalog.
+
+    Each item in `sources` may be an already-loaded `Asset`, a file path (`str`/`os.PathLike`),
+    or raw `.kdna` bytes. Volatile per-call keys (`request_id`, `snapshot_ids`) are emitted
+    once at the trailing tail so cross-turn prompt-cache prefix sharing stays >= 99%.
+    """
+    if not isinstance(sources, (list, tuple)) or len(sources) == 0:
+        _fail('READ_INPUT_INVALID', 'sources must be a non-empty list or tuple of paths, bytes, or Asset instances', stage='input')
+    if passwords is not None and (not isinstance(passwords, (list, tuple)) or len(passwords) != len(sources)):
+        _fail('READ_INPUT_INVALID', 'passwords must be a sequence matching len(sources)', stage='input')
+
+    per_asset = []
+    for idx, src in enumerate(sources):
+        pw = passwords[idx] if passwords is not None else password
+        if isinstance(src, Asset):
+            asset = src
+            file_label = None
+        else:
+            file_label = os.fspath(src) if isinstance(src, (str, os.PathLike)) else None
+            asset = load(
+                src,
+                password=pw,
+                slot_index=slot_index,
+                require_signature=require_signature,
+                expected_public_key=expected_public_key,
+            )
+        cat = asset.catalog(compact=compact)
+        if file_label is not None:
+            cat = {'file': file_label, **cat}
+        if asset.digests.get('A'):
+            cat = {'artifact_digest': asset.digests['A'], **cat}
+        per_asset.append(cat)
+
+    return compose_multi_asset_catalog(
+        per_asset,
+        request_id=_new_request_id(),
+        order=order,
+        include_precedence_notice=True,
+    )
+
+
+__all__ = ['Asset', 'load', 'read_multi_catalog']

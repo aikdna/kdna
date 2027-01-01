@@ -16,8 +16,15 @@ from ._sections import REALITY_FIRST_PREAMBLE, _fail, _is_nonempty_str, _relatio
 
 COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0'
 FULL_READ_CONTRACT = 'kdna.read.full/1.0.0'
+MULTI_CATALOG_CONTRACT = 'kdna.read.multi-catalog/1'
 CATALOG_WHEN_MAX_UNITS = 12
 CATALOG_WHEN_CJK_WEIGHT = 0.5
+MULTI_ASSET_SAFETY_GATE = (
+    "Before returning selected_ids: [] across bound assets, scan every asset's catalog[] and "
+    'catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or '
+    'circuit-breaker entries; route any triggered safety entry by '
+    '(asset_id, artifact_digest, judgment_id) instead of returning [].'
+)
 CATALOG_ROUTING_GUIDANCE = {
     'abstain_safety_gate': (
         'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, '
@@ -25,6 +32,7 @@ CATALOG_ROUTING_GUIDANCE = {
     ),
     'zero_selection_states': ['out_of_domain', 'asset_metadata_only'],
 }
+_VOLATILE_TAIL_KEYS = ('request_id', 'snapshot_id', 'snapshot_ids')
 CATALOG_ASSET_BOUNDARIES_MAX_ITEMS = 3
 CATALOG_ASSET_BOUNDARIES_MAX_BYTES = 360
 
@@ -342,14 +350,138 @@ def extract_when_cue(scope_statement, max_units=CATALOG_WHEN_MAX_UNITS, focus=No
 
 
 def pin_volatile_keys_to_tail(obj):
-    """Pin volatile keys (`request_id`, `snapshot_id`) to the trailing tail of `obj` (Bug 3A)."""
+    """Pin volatile keys (`request_id`, `snapshot_id`, `snapshot_ids`) to the trailing tail of `obj` (Bug 3A / F-10)."""
     if type(obj) is not dict:
         return obj
-    for key in ('request_id', 'snapshot_id'):
+    for key in _VOLATILE_TAIL_KEYS:
         if key in obj:
             val = obj.pop(key)
             obj[key] = val
     return obj
+
+
+def _strip_volatile_from_asset_catalog(entry):
+    if type(entry) is not dict:
+        return entry, None, None
+    req_id = entry.get('request_id') if _is_nonempty_str(entry.get('request_id')) else None
+    snap_id = entry.get('snapshot_id') if _is_nonempty_str(entry.get('snapshot_id')) else None
+    cleaned = {}
+    for k, v in entry.items():
+        if k in ('request_id', 'snapshot_id', 'snapshot_ids', 'precedence_notice'):
+            continue
+        if k in ('catalog', 'overview') and type(v) is dict:
+            sub_clean, sub_req, sub_snap = _strip_volatile_from_asset_catalog(v)
+            if req_id is None and sub_req is not None:
+                req_id = sub_req
+            if snap_id is None and sub_snap is not None:
+                snap_id = sub_snap
+            cleaned[k] = sub_clean
+        else:
+            cleaned[k] = copy.deepcopy(v)
+    return cleaned, req_id, snap_id
+
+
+def compose_multi_asset_catalog(catalogs, *, request_id=None, order='preserve', include_precedence_notice=True):
+    """Compose multiple asset catalog dicts into a single prefix-cache-safe unified catalog (F-10).
+
+    Strips per-asset volatile keys (`request_id`, `snapshot_id`) and duplicate
+    `precedence_notice` headers so all static asset metadata and catalog rows stay
+    contiguous at the front, with a single (`request_id`, `snapshot_ids`) pair pinned
+    strictly to the trailing tail.
+    """
+    if not isinstance(catalogs, (list, tuple)):
+        _fail('READ_INPUT_INVALID', 'catalogs must be a list or tuple of catalog dicts', stage='input')
+    if order not in ('preserve', 'deterministic'):
+        _fail('READ_INPUT_INVALID', "order must be 'preserve' or 'deterministic'", stage='input')
+    if type(include_precedence_notice) is not bool:
+        _fail('READ_INPUT_INVALID', 'include_precedence_notice must be a bool', stage='input')
+
+    first_req_id = None
+    prepared = []
+    for idx, entry in enumerate(catalogs):
+        if type(entry) is not dict:
+            _fail('READ_INPUT_INVALID', f'catalogs[{idx}] must be a dict', stage='input')
+        cleaned, inner_req, inner_snap = _strip_volatile_from_asset_catalog(entry)
+        if first_req_id is None and inner_req is not None:
+            first_req_id = inner_req
+        asset_info = cleaned.get('asset') if type(cleaned.get('asset')) is dict else {}
+        sort_key = (
+            str(asset_info.get('asset_id') or ''),
+            str(asset_info.get('version') or asset_info.get('asset_version') or ''),
+            str(cleaned.get('artifact_digest') or asset_info.get('digest_A') or ''),
+            str(cleaned.get('file') or ''),
+            idx,
+        )
+        prepared.append((sort_key, cleaned, inner_snap))
+
+    if order == 'deterministic':
+        prepared.sort(key=lambda row: row[0])
+
+    assets = []
+    snapshot_ids = []
+    total_judgments = 0
+    total_conflicts = 0
+    total_qualifies = 0
+    total_boundaries = 0
+    total_exceptions = 0
+    asset_boundaries_summary = []
+
+    for _, cleaned, snap_id in prepared:
+        assets.append(cleaned)
+        snapshot_ids.append(snap_id)
+        rows = cleaned.get('catalog') if type(cleaned.get('catalog')) is list else []
+        rs = cleaned.get('catalog_routing_summary') if type(cleaned.get('catalog_routing_summary')) is dict else {}
+        counts = rs.get('counts') if type(rs.get('counts')) is dict else {}
+        total_judgments += counts.get('judgments', len(rows)) if type(counts.get('judgments')) is int else len(rows)
+        total_conflicts += counts.get('conflict', sum(1 for r in rows if type(r) is dict and r.get('has_conflict') is True))
+        total_qualifies += counts.get('qualify', sum(1 for r in rows if type(r) is dict and r.get('has_qualify') is True))
+        total_boundaries += counts.get('boundary', sum(1 for r in rows if type(r) is dict and r.get('has_boundary') is True))
+        total_exceptions += counts.get('exception', sum(1 for r in rows if type(r) is dict and r.get('has_exception') is True))
+        ab = rs.get('asset_boundaries')
+        if type(ab) is list and ab:
+            asset_info = cleaned.get('asset') if type(cleaned.get('asset')) is dict else {}
+            item_b = {}
+            if _is_nonempty_str(asset_info.get('asset_id')):
+                item_b['asset_id'] = asset_info['asset_id']
+            if _is_nonempty_str(cleaned.get('artifact_digest')):
+                item_b['artifact_digest'] = cleaned['artifact_digest']
+            item_b['boundaries'] = list(ab)
+            asset_boundaries_summary.append(item_b)
+
+    routing_summary = {
+        'total_assets': len(assets),
+        'ready_assets': len(assets),
+        'counts': {
+            'judgments': total_judgments,
+            'conflict': total_conflicts,
+            'qualify': total_qualifies,
+            'boundary': total_boundaries,
+            'exception': total_exceptions,
+        },
+        'routing_guidance': {
+            'abstain_safety_gate': CATALOG_ROUTING_GUIDANCE['abstain_safety_gate'],
+            'multi_asset_safety_gate': MULTI_ASSET_SAFETY_GATE,
+            'zero_selection_states': list(CATALOG_ROUTING_GUIDANCE['zero_selection_states']),
+        },
+    }
+    if asset_boundaries_summary:
+        routing_summary['asset_boundaries'] = asset_boundaries_summary
+
+    out = {}
+    if include_precedence_notice:
+        out['precedence_notice'] = REALITY_FIRST_PREAMBLE
+    out['multi_asset'] = MULTI_CATALOG_CONTRACT
+    out['format'] = COMPACT_READ_CONTRACT
+    out['status'] = 'ready'
+    out['asset_count'] = len(assets)
+    out['assets'] = assets
+    out['routing_summary'] = routing_summary
+    out['action_authorized'] = False
+    resolved_req_id = request_id if _is_nonempty_str(request_id) else first_req_id
+    if _is_nonempty_str(resolved_req_id):
+        out['request_id'] = resolved_req_id
+    out['snapshot_ids'] = snapshot_ids
+    return pin_volatile_keys_to_tail(out)
 
 
 def json_utf8_bytes(value):
@@ -666,6 +798,17 @@ def render_prompt(selection_or_catalog, *, reality_first=True):
         _fail('READ_INPUT_INVALID', 'selection_or_catalog must be a dict from catalog() or select()', stage='input')
     if type(reality_first) is not bool:
         _fail('READ_INPUT_INVALID', 'reality_first must be a boolean', stage='input')
+
+    if selection_or_catalog.get('multi_asset') == MULTI_CATALOG_CONTRACT and type(selection_or_catalog.get('assets')) is list:
+        blocks = []
+        if reality_first:
+            blocks.append(REALITY_FIRST_PREAMBLE)
+        for idx, asset_entry in enumerate(selection_or_catalog['assets'], start=1):
+            if type(asset_entry) is not dict:
+                continue
+            rendered = render_prompt(asset_entry, reality_first=False).strip()
+            blocks.append(f'--- Asset {idx} ---\n{rendered}')
+        return '\n\n'.join(blocks).strip() + '\n'
 
     mode = selection_or_catalog.get('mode')
     is_catalog = mode == 'catalog' or ('catalog' in selection_or_catalog and 'judgments' not in selection_or_catalog)

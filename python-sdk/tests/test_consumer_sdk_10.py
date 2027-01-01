@@ -782,6 +782,82 @@ class ConsumerSdk10Tests(unittest.TestCase):
             load(over_16_compressed)
         self.assertEqual(octx.exception.code, 'READ_CORE_INVALID')
 
+    def test_f10_multi_asset_catalog_prefix_cache_and_concurrency(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from kdna import MULTI_CATALOG_CONTRACT, read_multi_catalog
+        from kdna._compact import MULTI_ASSET_SAFETY_GATE, render_prompt
+
+        def shared_prefix_bytes(a_str, b_str):
+            ba = a_str.encode('utf-8')
+            bb = b_str.encode('utf-8')
+            limit = min(len(ba), len(bb))
+            idx = 0
+            while idx < limit and ba[idx] == bb[idx]:
+                idx += 1
+            return idx
+
+        raw_a, _, _ = _build_synthetic_06_container(judgment_count=44, tier1=True)
+        raw_b, _, _ = _build_synthetic_06_container(judgment_count=34, tier1=True)
+        raw_c, _, _ = _build_synthetic_06_container(judgment_count=22, tier1=True)
+        sources = [raw_a, raw_b, raw_c]
+
+        # 1. Unified multi-asset catalog across 2 turns
+        m1 = read_multi_catalog(sources, compact=True)
+        m2 = read_multi_catalog(sources, compact=True)
+        s1 = json.dumps(m1, ensure_ascii=False, separators=(',', ':'))
+        s2 = json.dumps(m2, ensure_ascii=False, separators=(',', ':'))
+
+        self.assertEqual(m1['multi_asset'], MULTI_CATALOG_CONTRACT)
+        self.assertEqual(m1['asset_count'], 3)
+        self.assertEqual(m1['routing_summary']['counts']['judgments'], 100)
+        self.assertEqual(
+            m1['routing_summary']['routing_guidance']['multi_asset_safety_gate'],
+            MULTI_ASSET_SAFETY_GATE,
+        )
+        self.assertEqual(list(m1.keys())[-2:], ['request_id', 'snapshot_ids'])
+        self.assertEqual(len(m1['snapshot_ids']), 3)
+        self.assertNotEqual(m1['request_id'], m2['request_id'])
+        for entry in m1['assets']:
+            self.assertNotIn('request_id', entry)
+            self.assertNotIn('snapshot_id', entry)
+            self.assertNotIn('precedence_notice', entry)
+
+        prefix = shared_prefix_bytes(s1, s2)
+        total = len(s1.encode('utf-8'))
+        ratio = prefix / total
+        self.assertGreaterEqual(ratio, 0.99, f'Expected >=99% shared prefix, got {ratio:.4%} ({prefix}/{total})')
+
+        # 2. Negative control: naive concatenation of 3 separate Asset.catalog() calls collapses < 50%
+        naive1 = '\n'.join(
+            json.dumps(load(src).catalog(compact=True), ensure_ascii=False, separators=(',', ':'))
+            for src in sources
+        )
+        naive2 = '\n'.join(
+            json.dumps(load(src).catalog(compact=True), ensure_ascii=False, separators=(',', ':'))
+            for src in sources
+        )
+        naive_ratio = shared_prefix_bytes(naive1, naive2) / len(naive1.encode('utf-8'))
+        self.assertLess(naive_ratio, 0.50, f'Expected naive concat < 50%, got {naive_ratio:.4%}')
+
+        # 3. render_prompt supports multi-asset catalog dicts cleanly
+        prompt_text = render_prompt(m1)
+        self.assertIn('--- Asset 1 ---', prompt_text)
+        self.assertIn('--- Asset 3 ---', prompt_text)
+
+        # 4. 16-way concurrent read stress test (zero errors, zero cross-bleed, >=99% prefix)
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            futs = [pool.submit(read_multi_catalog, sources, compact=True) for _ in range(16)]
+            results = [f.result() for f in futs]
+        req_ids = set()
+        for res in results:
+            req_ids.add(res['request_id'])
+            self.assertEqual(res['asset_count'], 3)
+            self.assertEqual([len(a['catalog']) for a in res['assets']], [44, 34, 22])
+            s_cur = json.dumps(res, ensure_ascii=False, separators=(',', ':'))
+            self.assertGreaterEqual(shared_prefix_bytes(s1, s_cur) / total, 0.99)
+        self.assertEqual(len(req_ids), 16)
+
 
 if __name__ == '__main__':
     unittest.main()

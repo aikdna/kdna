@@ -21,12 +21,16 @@ const {
 
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
+const MULTI_CATALOG_CONTRACT = 'kdna.read.multi-catalog/1';
 const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
 const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
+const MULTI_ASSET_SAFETY_GATE = 'Before returning selected_ids: [] across bound assets, scan every asset\'s catalog[] and catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry by (asset_id, artifact_digest, judgment_id) instead of returning [].';
 const CATALOG_ROUTING_GUIDANCE = Object.freeze({
   abstain_safety_gate: 'Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry instead of returning [].',
   zero_selection_states: Object.freeze(['out_of_domain', 'asset_metadata_only']),
 });
+const VOLATILE_TAIL_KEYS = Object.freeze(['request_id', 'snapshot_id', 'snapshot_ids']);
+const MULTI_CATALOG_ORDERS = Object.freeze(['preserve', 'deterministic']);
 const CATALOG_ASSET_BOUNDARIES_MAX_ITEMS = 3;
 const CATALOG_ASSET_BOUNDARIES_MAX_BYTES = 360;
 const BUDGET_STRATEGIES = Object.freeze(['reject', 'degrade']);
@@ -299,7 +303,7 @@ function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
 
 function pinVolatileKeysToTail(obj) {
   if (!isObject(obj)) return obj;
-  for (const key of ['request_id', 'snapshot_id']) {
+  for (const key of VOLATILE_TAIL_KEYS) {
     if (Object.hasOwn(obj, key)) {
       const value = obj[key];
       delete obj[key];
@@ -307,6 +311,38 @@ function pinVolatileKeysToTail(obj) {
     }
   }
   return obj;
+}
+
+function stripVolatileKeysFromAssetEntry(entry) {
+  if (!isObject(entry)) return { cleaned: entry, requestId: null, snapshotId: null };
+  let requestId = isNonEmptyText(entry.request_id) ? entry.request_id : null;
+  let snapshotId = isNonEmptyText(entry.snapshot_id) ? entry.snapshot_id : null;
+  const cleaned = {};
+  for (const [k, v] of Object.entries(entry)) {
+    if (k === 'request_id' || k === 'snapshot_id' || k === 'snapshot_ids' || k === 'precedence_notice') {
+      continue;
+    }
+    if ((k === 'catalog' || k === 'overview') && isObject(v)) {
+      const inner = stripVolatileKeysFromAssetEntry(v);
+      if (!requestId && inner.requestId) requestId = inner.requestId;
+      if (!snapshotId && inner.snapshotId) snapshotId = inner.snapshotId;
+      cleaned[k] = inner.cleaned;
+    } else if (k === 'deferred_summary' && isObject(v)) {
+      const ds = deepCopy(v);
+      if (Array.isArray(ds.items)) {
+        ds.items = ds.items.map(item => {
+          if (!isObject(item)) return item;
+          const copy = { ...item };
+          delete copy.handle_id;
+          return copy;
+        });
+      }
+      cleaned[k] = ds;
+    } else {
+      cleaned[k] = deepCopy(v);
+    }
+  }
+  return { cleaned, requestId, snapshotId };
 }
 
 function measureWithDiagnostic(obj, diagBase) {
@@ -1996,9 +2032,294 @@ function projectAssetOverview(input, options = {}) {
   return applyOverviewBudget(overviewObj, maxBytes, budgetStrategy);
 }
 
+function applyMultiCatalogBudget(batchObj, maxBytes, budgetStrategy) {
+  if (maxBytes === undefined) return pinVolatileKeysToTail(batchObj);
+  pinVolatileKeysToTail(batchObj);
+  const initialBytes = byteLen(batchObj);
+  if (initialBytes <= maxBytes) return batchObj;
+  if (budgetStrategy === 'reject') {
+    throw Object.assign(new RangeError('Multi-asset compact catalog exceeds maxBytes'), {
+      code: 'READ_BUDGET_INSUFFICIENT',
+      requiredBytes: initialBytes,
+    });
+  }
+  const degraded = deepCopy(batchObj);
+  const tiersApplied = [];
+  const omitted = [];
+  const tryTier = (tierNum, name, mutate) => {
+    const removed = mutate(degraded);
+    if (!removed.length) return false;
+    tiersApplied.push(name);
+    omitted.push({ tier: tierNum, fields: removed });
+    const bytes = measureWithDiagnostic(degraded, {
+      code: 'READ_COMPACT_DEGRADED',
+      policy: 'rfc-0005-safety-first',
+      budget_bytes: maxBytes,
+      untruncated_bytes: initialBytes,
+      tiers_applied: [...tiersApplied],
+      omitted: deepCopy(omitted),
+      safety_floor_preserved: true,
+    });
+    return bytes <= maxBytes;
+  };
+  const assetPayloadOf = item => (isObject(item?.catalog) ? item.catalog : item);
+  if (tryTier(3, 'tier3_multi_catalog_aux_metadata', target => {
+    const removed = [];
+    for (const item of target.assets ?? []) {
+      const p = assetPayloadOf(item);
+      if (!isObject(p)) continue;
+      if (Object.hasOwn(p, 'deferred_summary')) { delete p.deferred_summary; removed.push('deferred_summary'); }
+      if (Object.hasOwn(p, 'deferred_counts')) { delete p.deferred_counts; removed.push('deferred_counts'); }
+      if (isObject(p.asset)) {
+        if (Object.hasOwn(p.asset, 'history')) { delete p.asset.history; removed.push('asset.history'); }
+        if (Object.hasOwn(p.asset, 'summary')) { delete p.asset.summary; removed.push('asset.summary'); }
+      }
+    }
+    return [...new Set(removed)];
+  })) return degraded;
+
+  if (tryTier(2, 'tier2_multi_catalog_sections_and_orientation', target => {
+    const removed = [];
+    for (const item of target.assets ?? []) {
+      const p = assetPayloadOf(item);
+      if (!isObject(p)) continue;
+      if (Object.hasOwn(p, 'sections')) { delete p.sections; removed.push('sections'); }
+      if (Object.hasOwn(p, 'highest_question')) { delete p.highest_question; removed.push('highest_question'); }
+      if (Object.hasOwn(p, 'value_order')) { delete p.value_order; removed.push('value_order'); }
+      if (Object.hasOwn(p, 'trust')) { delete p.trust; removed.push('trust'); }
+    }
+    return [...new Set(removed)];
+  })) return degraded;
+
+  const floorBytes = measureWithDiagnostic(degraded, {
+    code: 'READ_COMPACT_DEGRADED',
+    policy: 'rfc-0005-safety-first',
+    budget_bytes: maxBytes,
+    untruncated_bytes: initialBytes,
+    tiers_applied: [...tiersApplied],
+    omitted: deepCopy(omitted),
+    safety_floor_preserved: true,
+  });
+  throw Object.assign(new RangeError('Multi-asset compact catalog safety floor exceeds maxBytes'), {
+    code: 'READ_BUDGET_INSUFFICIENT',
+    requiredBytes: initialBytes,
+    floorBytes,
+    truncation_diagnostic: degraded.truncation_diagnostic,
+  });
+}
+
+function composeMultiAssetCatalog(entries, options = {}) {
+  if (!Array.isArray(entries)) {
+    throw new TypeError('entries must be an array');
+  }
+  const {
+    requestId,
+    order = 'preserve',
+    includePrecedenceNotice = true,
+    compact = true,
+    includeHandles = false,
+    includeCatalogHints = true,
+    includeCatalogSection = false,
+    maxBytes,
+    budgetStrategy = 'reject',
+  } = options ?? {};
+
+  if (!MULTI_CATALOG_ORDERS.includes(order)) {
+    throw new TypeError("order must be 'preserve' or 'deterministic'");
+  }
+  if (maxBytes !== undefined && !uint(maxBytes)) {
+    throw new TypeError('maxBytes must be a non-negative safe integer');
+  }
+  if (!BUDGET_STRATEGIES.includes(budgetStrategy)) {
+    throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
+  }
+  if (typeof includePrecedenceNotice !== 'boolean') {
+    throw new TypeError('includePrecedenceNotice must be a boolean');
+  }
+  if (typeof compact !== 'boolean') {
+    throw new TypeError('compact must be a boolean');
+  }
+
+  let firstInnerRequestId = null;
+  const prepared = entries.map((rawEntry, origIndex) => {
+    if (!isObject(rawEntry)) {
+      throw new TypeError(`entries[${origIndex}] must be an object`);
+    }
+    let item;
+    let extractedReqId = isNonEmptyText(rawEntry.request_id) ? rawEntry.request_id : null;
+    let extractedSnapId = isNonEmptyText(rawEntry.snapshot_id) ? rawEntry.snapshot_id : null;
+
+    if (rawEntry.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view === 'body') {
+      const compacted = compactReadResult(rawEntry, {
+        includeHandles,
+        includeCatalogHints,
+        includeCatalogSection,
+      });
+      const stripped = stripVolatileKeysFromAssetEntry(compacted);
+      if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
+      if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
+      item = stripped.cleaned;
+    } else if (isObject(rawEntry.view) && rawEntry.view.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view.view === 'body') {
+      const compacted = compactReadResult(rawEntry.view, {
+        includeHandles,
+        includeCatalogHints,
+        includeCatalogSection,
+        envelope: rawEntry.envelope,
+        orientation: rawEntry.orientation,
+      });
+      const stripped = stripVolatileKeysFromAssetEntry(compacted);
+      if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
+      if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
+      item = {
+        ...(isNonEmptyText(rawEntry.file) ? { file: rawEntry.file } : {}),
+        ...(Number.isSafeInteger(rawEntry.index) ? { index: rawEntry.index } : {}),
+        ...(isNonEmptyText(rawEntry.file_name) ? { file_name: rawEntry.file_name } : {}),
+        ...(isNonEmptyText(rawEntry.local_binding_digest) ? { local_binding_digest: rawEntry.local_binding_digest } : {}),
+        ...(isNonEmptyText(rawEntry.artifact_digest) ? { artifact_digest: rawEntry.artifact_digest } : {}),
+        ...stripped.cleaned,
+      };
+    } else if (isObject(rawEntry.compact)) {
+      const stripped = stripVolatileKeysFromAssetEntry(rawEntry.compact);
+      if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
+      if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
+      item = {
+        ...(isNonEmptyText(rawEntry.file) ? { file: rawEntry.file } : {}),
+        ...(Number.isSafeInteger(rawEntry.index) ? { index: rawEntry.index } : {}),
+        ...(isNonEmptyText(rawEntry.file_name) ? { file_name: rawEntry.file_name } : {}),
+        ...(isNonEmptyText(rawEntry.local_binding_digest) ? { local_binding_digest: rawEntry.local_binding_digest } : {}),
+        ...(isNonEmptyText(rawEntry.artifact_digest) ? { artifact_digest: rawEntry.artifact_digest } : {}),
+        ...stripped.cleaned,
+      };
+    } else {
+      const stripped = stripVolatileKeysFromAssetEntry(rawEntry);
+      if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
+      if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
+      item = stripped.cleaned;
+    }
+
+    if (!extractedSnapId) {
+      const envSnap = rawEntry.envelope?.envelope?.snapshot_id ?? rawEntry.envelope?.snapshot_id ?? rawEntry.view?.snapshot_id ?? null;
+      if (isNonEmptyText(envSnap)) extractedSnapId = envSnap;
+    }
+    if (!firstInnerRequestId && extractedReqId) firstInnerRequestId = extractedReqId;
+
+    const payloadRef = isObject(item?.catalog) ? item.catalog : item;
+    const sortKey = [
+      String(payloadRef?.asset?.asset_id ?? item?.asset_id ?? ''),
+      String(payloadRef?.asset?.asset_version ?? item?.asset_version ?? ''),
+      String(item?.artifact_digest ?? payloadRef?.attested?.A ?? ''),
+      String(item?.file ?? item?.file_name ?? ''),
+    ];
+    return { origIndex, sortKey, item, snapshotId: extractedSnapId };
+  });
+
+  if (order === 'deterministic') {
+    prepared.sort((a, b) => {
+      for (let i = 0; i < a.sortKey.length; i++) {
+        if (a.sortKey[i] < b.sortKey[i]) return -1;
+        if (a.sortKey[i] > b.sortKey[i]) return 1;
+      }
+      return a.origIndex - b.origIndex;
+    });
+  }
+
+  const assets = [];
+  const snapshotIds = [];
+  let anyFailed = false;
+  let readyAssets = 0;
+  let totalJudgments = 0;
+  let totalConflicts = 0;
+  let totalQualifies = 0;
+  let totalBoundaries = 0;
+  let totalExceptions = 0;
+  const assetBoundariesSummary = [];
+  const omittedSet = new Set();
+  let anyTruncated = false;
+
+  for (const slot of prepared) {
+    const item = slot.item;
+    assets.push(item);
+    snapshotIds.push(slot.snapshotId ?? null);
+
+    const payloadRef = isObject(item?.catalog) ? item.catalog : item;
+    const status = payloadRef?.status ?? item?.status;
+    if (status === 'rejected' || status === 'unavailable' || status === 'error') {
+      anyFailed = true;
+      continue;
+    }
+    readyAssets++;
+    const rows = Array.isArray(payloadRef?.catalog) ? payloadRef.catalog : [];
+    const rs = payloadRef?.catalog_routing_summary;
+    totalJudgments += Number.isSafeInteger(rs?.counts?.judgments) ? rs.counts.judgments : rows.length;
+    totalConflicts += Number.isSafeInteger(rs?.counts?.conflict) ? rs.counts.conflict : rows.filter(r => r?.has_conflict === true).length;
+    totalQualifies += Number.isSafeInteger(rs?.counts?.qualify) ? rs.counts.qualify : rows.filter(r => r?.has_qualify === true).length;
+    totalBoundaries += Number.isSafeInteger(rs?.counts?.boundary) ? rs.counts.boundary : rows.filter(r => r?.has_boundary === true).length;
+    totalExceptions += Number.isSafeInteger(rs?.counts?.exception) ? rs.counts.exception : rows.filter(r => r?.has_exception === true).length;
+
+    const aid = payloadRef?.asset?.asset_id ?? item?.asset_id ?? null;
+    if (Array.isArray(rs?.asset_boundaries) && rs.asset_boundaries.length) {
+      assetBoundariesSummary.push({
+        ...(isNonEmptyText(aid) ? { asset_id: aid } : {}),
+        ...(isNonEmptyText(item?.artifact_digest) ? { artifact_digest: item.artifact_digest } : {}),
+        boundaries: [...rs.asset_boundaries],
+      });
+    }
+    if (payloadRef?.truncated === true || item?.deferred_summary?.truncated === true) {
+      anyTruncated = true;
+    }
+    if (Array.isArray(payloadRef?.omitted_fields)) {
+      for (const f of payloadRef.omitted_fields) omittedSet.add(f);
+    }
+    if (item?.deferred_summary?.truncated === true) omittedSet.add('deferred_summary.items');
+  }
+
+  const omittedFields = [...omittedSet].sort();
+  if (omittedFields.length > 0) anyTruncated = true;
+
+  const resolvedRequestId = isNonEmptyText(requestId) ? requestId : firstInnerRequestId;
+
+  const out = {
+    ...(includePrecedenceNotice ? { precedence_notice: REALITY_FIRST_PREAMBLE } : {}),
+    multi_asset: MULTI_CATALOG_CONTRACT,
+    ...(compact ? { compact: COMPACT_READ_CONTRACT } : {}),
+    status: anyFailed ? 'partial' : 'ready',
+    asset_count: assets.length,
+    assets,
+    routing_summary: {
+      total_assets: assets.length,
+      ready_assets: readyAssets,
+      counts: {
+        judgments: totalJudgments,
+        conflict: totalConflicts,
+        qualify: totalQualifies,
+        boundary: totalBoundaries,
+        exception: totalExceptions,
+      },
+      routing_guidance: {
+        abstain_safety_gate: CATALOG_ROUTING_GUIDANCE.abstain_safety_gate,
+        multi_asset_safety_gate: MULTI_ASSET_SAFETY_GATE,
+        zero_selection_states: [...CATALOG_ROUTING_GUIDANCE.zero_selection_states],
+      },
+      ...(assetBoundariesSummary.length ? { asset_boundaries: assetBoundariesSummary } : {}),
+    },
+    truncated: anyTruncated,
+    omitted_fields: omittedFields,
+    ...(anyTruncated ? { full_read_hint: 'Inspect individual assets with --mode exact_selection --artifact-digest <sha256:...> --judgment-id <id>.' } : {}),
+    action_authorized: false,
+  };
+  if (isNonEmptyText(resolvedRequestId)) out.request_id = resolvedRequestId;
+  out.snapshot_ids = snapshotIds;
+
+  return applyMultiCatalogBudget(out, maxBytes, budgetStrategy);
+}
+
 module.exports = {
   compactReadResult,
   COMPACT_READ_CONTRACT,
+  composeMultiAssetCatalog,
+  MULTI_CATALOG_CONTRACT,
+  MULTI_ASSET_SAFETY_GATE,
+  stripVolatileKeysFromAssetEntry,
   projectAssetOverview,
   OVERVIEW_READ_CONTRACT,
   REALITY_FIRST_PREAMBLE,
