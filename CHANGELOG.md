@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add `F-10` unified multi-asset catalog composition (`kdna.read.multi-catalog/1`) in `@aikdna/kdna-read` (`composeMultiAssetCatalog`, `stripVolatileKeysFromAssetEntry`, `MULTI_CATALOG_CONTRACT`, `MULTI_ASSET_SAFETY_GATE`) and the Python SDK (`kdna.read_multi_catalog`, `compose_multi_asset_catalog`, multi-asset `render_prompt`): recursively strips per-asset volatile keys (`request_id`, `snapshot_id`, `handle_id`, duplicate `precedence_notice`) and sanitizes absolute host paths to basenames, hoisting a single `("request_id", "snapshot_ids")` pair to the trailing tail (`>= 99.5%` cross-turn prompt-cache shared prefix) with honest `compact=false` contract headers and cross-asset F-01 safety-brake routing guidance.
+- Add unified multi-asset catalog composition (`kdna.read.multi-catalog/1`) in `@aikdna/kdna-read` (`composeMultiAssetCatalog`, `stripVolatileKeysFromAssetEntry`, `MULTI_CATALOG_CONTRACT`, `MULTI_ASSET_SAFETY_GATE`) and the Python SDK (`kdna.read_multi_catalog`, `compose_multi_asset_catalog`, multi-asset `render_prompt`): recursively strips per-asset volatile keys (`request_id`, `snapshot_id`, `handle_id`, duplicate `precedence_notice`) and sanitizes absolute host paths to basenames, hoisting a single `("request_id", "snapshot_ids")` pair to the trailing tail (`>= 99.5%` cross-turn prompt-cache shared prefix) with honest `compact=false` contract headers and cross-asset safety-brake routing guidance.
 - Implement the RFC-0021 M1 asset signature track (`kdsig.ed25519`,
   pre-release candidate): an optional top-level `signature.kdsig` bundle whose
   Ed25519 signature covers the canonical content digest
@@ -35,9 +35,8 @@
 - Repair the public GitHub Issue forms, remove duplicate Markdown files that
   were misnamed as YAML, and replace fixed judgment/self-check counts with
   content- and risk-dependent guidance.
-- Remove an internal sprint label from all public Manifest schema copies and
-  replace internal approval language in public example/readiness documents
-  with public maintainer release boundaries.
+- Standardize public Manifest schema copies and example/readiness documents on
+  explicit public maintainer release boundaries.
 - Prepare `@aikdna/kdna-core@0.21.0` as an unpublished Development Preview
   candidate. It closes password LoadPlan, minimum judgment semantics,
   non-truncating compact projection with explicit omission reporting, checksums,
@@ -120,11 +119,11 @@
 
 ---
 
-## 0.9.0 — Phase 2: Judgment-Driven Artifacts and Products
+## 0.9.0 — Judgment-Driven Artifacts and Products
 
 **2026-06-08**
 
-Phase 2 extends KDNA from "judgment asset protocol" to "judgment-driven artifact and product protocol." Seven new components span four layers — Protocol, SDK, Infrastructure, and Product — forming a complete chain from judgment loading to trusted, measurable, long-running delivery.
+This release extends KDNA from "judgment asset protocol" to "judgment-driven artifact and product protocol." Seven new components span four layers — Protocol, SDK, Infrastructure, and Product — forming a complete chain from judgment loading to trusted, measurable, long-running delivery.
 
 ### Protocol
 
@@ -150,7 +149,7 @@ Phase 2 extends KDNA from "judgment asset protocol" to "judgment-driven artifact
 ### Demo & Docs
 
 - **E2E Coaching Demo** — Zero-dependency Node.js demo showing full protocol chain: KDNA load → 3-stage pipeline → ArtifactEnvelope → fidelity measure → FidelityResult. Per-axiom transfer levels with CI95 confidence intervals. (See demos/skill-plus-kdna-demo in this repo.)
-- **Phase 2 Architecture** — Integration matrix, data flow diagram, and non-goals for all seven components. ([#74](https://github.com/aikdna/kdna/pull/74))
+- **Architecture Overview** — Integration matrix, data flow diagram, and non-goals for all seven components. ([#74](https://github.com/aikdna/kdna/pull/74))
 - **RFC Status Tracking** — Five-level lifecycle: Draft → Accepted → Implemented → Stable → Deprecated. ([#74](https://github.com/aikdna/kdna/pull/74))
 
 ### Fixes
