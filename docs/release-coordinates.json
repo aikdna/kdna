@@ -130,15 +130,15 @@
     {
       "unit": "work",
       "name": "KDNA Work",
-      "version": "0.3.0",
-      "release_tag": "v0.3.0",
+      "version": "0.3.1",
+      "release_tag": "v0.3.1",
       "repository": "aikdna/kdna-work",
       "license": "Apache-2.0",
       "channel_label": "Public preview",
       "homebrew_cask": "aikdna/tap/kdna-work",
       "dmg_filename": "kdna-work-macos-arm64.dmg",
-      "dmg_bytes": 160593331,
-      "dmg_sha256": "9b8f1ddbbbc660bcbad91ca95cec62b03b46860bfdcba8ef05d21761475c235d",
+      "dmg_bytes": 160518211,
+      "dmg_sha256": "b3e63bcb3c23d70b8a4569c47afbf991939148bd4d1eaa0af74c0bf303039db9",
       "status": "published"
     }
   ],
