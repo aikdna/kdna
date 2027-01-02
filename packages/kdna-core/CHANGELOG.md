@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.39.3 (2027-01-02)
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.16.0`
+  (deterministic `cacheStable` projection, lossless `kdna.read.wire/2`
+  flattening, and RFC-0005 Tier-3/Tier-4 budget floor protection) while keeping
+  Container `0.6.0` binary framing, A/C/E/`ir_digest`, RFC-0018 encryption,
+  and RFC-0024 Tier-1 semantics identical.
+
 ## 0.39.2 (2027-01-01)
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.2`
