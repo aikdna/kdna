@@ -78,6 +78,88 @@ function jcs(input){
  encode(x);
  return chunks.join('');
 }
+// Pure-JS FIPS 180-4 SHA-256 (zero static node:* imports for browser sandbox purity),
+// with optional process.getBuiltinModule('crypto') fast path when running in Node.
+const SHA256_K=new Uint32Array([
+ 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+ 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+ 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+ 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+ 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+ 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+ 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+ 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+]);
+const SHA256_HEX=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'));
+function sha256CompressBlock(state,block,offset,w){
+ for(let i=0;i<16;i++){
+  const j=offset+(i<<2);
+  w[i]=((block[j]<<24)|(block[j+1]<<16)|(block[j+2]<<8)|block[j+3])>>>0;
+ }
+ for(let i=16;i<64;i++){
+  const x=w[i-15];
+  const s0=(((x>>>7)|(x<<25))^((x>>>18)|(x<<14))^(x>>>3))>>>0;
+  const y=w[i-2];
+  const s1=(((y>>>17)|(y<<15))^((y>>>19)|(y<<13))^(y>>>10))>>>0;
+  w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;
+ }
+ let a=state[0],b=state[1],c=state[2],d=state[3],e=state[4],f=state[5],g=state[6],h=state[7];
+ for(let i=0;i<64;i++){
+  const S1=(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))>>>0;
+  const ch=((e&f)^(~e&g))>>>0;
+  const temp1=(h+S1+ch+SHA256_K[i]+w[i])>>>0;
+  const S0=(((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))>>>0;
+  const maj=((a&b)^(a&c)^(b&c))>>>0;
+  const temp2=(S0+maj)>>>0;
+  h=g;g=f;f=e;e=(d+temp1)>>>0;d=c;c=b;b=a;a=(temp1+temp2)>>>0;
+ }
+ state[0]=(state[0]+a)>>>0;state[1]=(state[1]+b)>>>0;state[2]=(state[2]+c)>>>0;state[3]=(state[3]+d)>>>0;
+ state[4]=(state[4]+e)>>>0;state[5]=(state[5]+f)>>>0;state[6]=(state[6]+g)>>>0;state[7]=(state[7]+h)>>>0;
+}
+function sha256HexPure(bytes){
+ const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+ const state=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+ const buf=new Uint8Array(64);
+ const w=new Uint32Array(64);
+ const totalBytes=data.length;
+ let pos=0,len=totalBytes;
+ while(len>=64){sha256CompressBlock(state,data,pos,w);pos+=64;len-=64;}
+ let bufLen=0;
+ if(len>0){buf.set(data.subarray(pos,pos+len),0);bufLen=len;}
+ buf[bufLen++]=0x80;
+ if(bufLen>56){buf.fill(0,bufLen,64);sha256CompressBlock(state,buf,0,w);bufLen=0;}
+ buf.fill(0,bufLen,56);
+ const view=new DataView(buf.buffer);
+ view.setUint32(56,Math.floor(totalBytes/0x20000000)>>>0,false);
+ view.setUint32(60,(totalBytes<<3)>>>0,false);
+ sha256CompressBlock(state,buf,0,w);
+ const out=new Uint8Array(32);
+ const outView=new DataView(out.buffer);
+ for(let i=0;i<8;i++)outView.setUint32(i<<2,state[i],false);
+ let hex='';
+ for(let i=0;i<32;i++)hex+=SHA256_HEX[out[i]];
+ return hex;
+}
+let _nodeCrypto;
+function getNodeCrypto(){
+ if(_nodeCrypto!==undefined)return _nodeCrypto;
+ try{
+  _nodeCrypto=typeof process==='object'&&process!==null&&typeof process.getBuiltinModule==='function'
+   ?(process.getBuiltinModule('crypto')??null)
+   :null;
+ }catch{
+  _nodeCrypto=null;
+ }
+ return _nodeCrypto;
+}
+function sha256HexBytes(bytes){
+ const nc=getNodeCrypto();
+ if(nc&&typeof nc.createHash==='function')return nc.createHash('sha256').update(bytes).digest('hex');
+ return sha256HexPure(bytes);
+}
+function sha256JcsDigest(value){
+ return 'sha256:'+sha256HexBytes(utf8.encode(jcs(value)));
+}
 function size(x){return utf8.encode(jcs(x)).length;}
 function fixed(n){if(!uint(n)||n>9999999999999999)throw Error('INVALID_COUNT');return String(n).padStart(16,'0');}
 function correlation(id){return identifier(id)?{state:'validated',request_id:id}:{state:'unavailable',request_id:null};}
@@ -551,7 +633,20 @@ function extractCatalogRoutingHints({ir,assetDecl,relationships,sections,catalog
   const label=nonEmptyText(sec?.number)?sec.number:(nonEmptyText(sec?.id)?sec.id:String(i+1));
   for(const jid of sec?.judgment_ids??[])if(nonEmptyText(jid)&&!sectionById.has(jid))sectionById.set(jid,label);
  }
- const conflictIds=new Set(),qualifyIds=new Set();
+ const conflictIds=new Set(),qualifyIds=new Set(),calibrationIds=new Set(),calibrationReasonIds=new Set();
+ for(const node of nodes){
+  if(node?.role==='reason'&&node.value&&node.value.role==='calibration'){
+   if(nonEmptyText(node.value.judgment_ref))calibrationIds.add(node.value.judgment_ref);
+   if(nonEmptyText(node.owner_judgment_id))calibrationIds.add(node.owner_judgment_id);
+   if(node.owner?.kind==='judgment'&&nonEmptyText(node.owner.id))calibrationIds.add(node.owner.id);
+   if(nonEmptyText(node.value.id))calibrationReasonIds.add(node.value.id);
+  }
+ }
+ if(calibrationReasonIds.size){
+  for(const [jid,j] of judgmentById.entries()){
+   if(Array.isArray(j?.reason_refs)&&j.reason_refs.some(ref=>calibrationReasonIds.has(ref)))calibrationIds.add(jid);
+  }
+ }
  for(const rel of relList){
   if(!rel||typeof rel!=='object')continue;
   const term=typeof rel.kind==='string'?rel.kind:rel.kind?.term;
@@ -577,6 +672,7 @@ function extractCatalogRoutingHints({ir,assetDecl,relationships,sections,catalog
   if(qualifyIds.has(jid))entry.has_qualify=true;
   if(j?.boundaries?.state==='provided'&&Array.isArray(j.boundaries.value)&&j.boundaries.value.length>0)entry.has_boundary=true;
   if(j?.exceptions?.state==='provided'&&Array.isArray(j.exceptions.value)&&j.exceptions.value.length>0)entry.has_exception=true;
+  if(calibrationIds.has(jid))entry.has_calibration=true;
   if(Object.keys(entry).length)hints[jid]=entry;
  }
  return hints;
@@ -821,4 +917,4 @@ function extractSelectedExamplesFromIR(ir,selectedIds){
  }
  return out;
 }
-module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,CATALOG_WHEN_CJK_WEIGHT,catalogWhenTotalWeight,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,balanceTruncatedQuotes,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata,setSelectedExamples,getSelectedExamples,extractSelectedExamplesFromIR};
+module.exports={schema,tuple,scalar,identifier,uint,freeze,clone,jcs,sha256JcsDigest,sha256HexPure,size,fixed,correlation,result,transport,diagnostic,assessment,anchorFor,MAX_BYTES,CATALOG_WHEN_MAX_UNITS,CATALOG_WHEN_CJK_WEIGHT,catalogWhenTotalWeight,buildCatalogOverview,extractReadingSections,normalizeDeferredDisplayName,extractTrustSummary,extractAssetOrientationFields,setCatalogOrientation,getCatalogOrientation,balanceTruncatedQuotes,extractCatalogWhenCue,extractCatalogRoutingHints,setCatalogRoutingHints,getCatalogRoutingHints,extractAssetOverviewMetadata,setAssetOverviewMetadata,getAssetOverviewMetadata,setSelectedExamples,getSelectedExamples,extractSelectedExamplesFromIR};

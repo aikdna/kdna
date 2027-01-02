@@ -1,8 +1,8 @@
 'use strict';
 
 const READ_PACKAGE_NAME = '@aikdna/kdna-read';
-const READ_VERSION = '0.15.2';
-const CORE_PEER_VERSION = '0.39.2';
+const READ_VERSION = '0.16.0';
+const CORE_PEER_VERSION = '0.39.3';
 
 module.exports = Object.freeze({
   name: READ_PACKAGE_NAME,

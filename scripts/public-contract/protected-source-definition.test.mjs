@@ -48,8 +48,8 @@ test('the protected-source definition is an independent additive module', () => 
     assert.equal(Object.hasOwn(source.types, name), false, name);
     assert.equal(Object.hasOwn(source.protection_admission.types, name), false, name);
   }
-  assert.equal(source.engineering.package_versions.core, '0.39.2');
-  assert.equal(source.engineering.package_versions.read, '0.15.2');
+  assert.equal(source.engineering.package_versions.core, '0.39.3');
+  assert.equal(source.engineering.package_versions.read, '0.16.0');
 });
 
 test('the packed module exposes exactly the declared callables in CJS and ESM', async () => {
@@ -166,7 +166,7 @@ test('every declared arm is closed and validated by the generated validator', ()
     status: 'preview_valid',
     validation: {
       contract: { id: 'kdna.protection-admission/1', version: '1.0.0', definition_digest: digest },
-      implementation: { name: '@aikdna/kdna-core', version: '0.39.2' },
+      implementation: { name: '@aikdna/kdna-core', version: '0.39.3' },
       source_A: digest,
       original_payload_digest: digest,
       edits_digest: digest,

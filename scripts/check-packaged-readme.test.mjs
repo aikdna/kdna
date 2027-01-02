@@ -117,8 +117,8 @@ test('source mode accepts the published pair and refuses a mismatched matrix row
   assert.deepEqual(findings, []);
   const promoted = { ...matrix, packages: matrix.packages.map((row) => ({ ...row })) };
   const core = promoted.packages.find((row) => row.unit === 'core');
-  core.version = '0.39.3';
-  core.candidate_version = '0.39.4';
+  core.version = '0.39.4';
+  core.candidate_version = '0.39.5';
   const mismatch = checkSource({
     readText: (path) => {
       if (path === 'docs/release-coordinates.json') return JSON.stringify(promoted);

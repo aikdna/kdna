@@ -3,6 +3,8 @@ import type { ModelViewBody, ModelViewCatalogSection, ModelViewDeferredSummary }
 export declare const COMPACT_READ_CONTRACT: 'kdna.read.compact/1.2.0';
 export declare const OVERVIEW_READ_CONTRACT: 'kdna.read.overview/1.0.0';
 export declare const MULTI_CATALOG_CONTRACT: 'kdna.read.multi-catalog/1';
+export declare const MULTI_SELECTION_CONTRACT: 'kdna.read.multi-selection/1';
+export declare const WIRE_DEDUP_CONTRACT: 'kdna.read.wire/2';
 export declare const MULTI_ASSET_SAFETY_GATE: string;
 export declare const CATALOG_WHEN_MAX_UNITS: 12;
 export declare const CATALOG_WHEN_CJK_WEIGHT: 0.5;
@@ -19,6 +21,7 @@ export interface CatalogRoutingHint {
   readonly has_qualify?: true;
   readonly has_boundary?: true;
   readonly has_exception?: true;
+  readonly has_calibration?: true;
 }
 export interface CatalogRoutingSummary {
   readonly cue_source: 'scope';
@@ -30,6 +33,7 @@ export interface CatalogRoutingSummary {
     readonly qualify: number;
     readonly boundary: number;
     readonly exception: number;
+    readonly calibration?: number;
   };
   readonly routing_guidance?: CatalogRoutingGuidance;
   readonly asset_boundaries?: ReadonlyArray<string>;
@@ -93,6 +97,7 @@ export interface CompactJudgment {
   readonly focus: string | null;
   readonly state?: string;
   readonly handle_id?: string;
+  readonly expand_target?: string;
   readonly body: Readonly<Record<string, unknown>>;
 }
 export interface DeferredSupportPeer {
@@ -101,6 +106,7 @@ export interface DeferredSupportPeer {
   readonly relation: 'support';
   readonly deferred: true;
   readonly handle_id?: string;
+  readonly expand_target?: string;
 }
 export interface CompactSectionHeader {
   readonly id: string;
@@ -114,6 +120,7 @@ export interface FoldedTransitiveJudgment {
   readonly focus: string | null;
   readonly hop: number;
   readonly handle_id?: string;
+  readonly expand_target?: string;
   readonly conflict_warning?: string;
 }
 export interface CompactReadOptions {
@@ -127,14 +134,23 @@ export interface CompactReadOptions {
   readonly target?: CompactTargetSelector;
   readonly envelope?: unknown;
   readonly orientation?: Readonly<Record<string, unknown>>;
+  readonly cacheStable?: boolean;
+  readonly wireDedup?: boolean;
+  readonly catalogDigest?: string;
 }
 export interface CompactReadView {
   readonly precedence_notice: typeof REALITY_FIRST_PREAMBLE;
-  readonly compact: typeof COMPACT_READ_CONTRACT;
-  readonly view_contract: ModelViewBody['view_contract'];
-  readonly view: 'body';
+  readonly compact?: typeof COMPACT_READ_CONTRACT;
+  readonly wire?: typeof WIRE_DEDUP_CONTRACT;
+  readonly catalog_digest?: string;
+  readonly view_contract?: ModelViewBody['view_contract'];
+  readonly view?: 'body';
   readonly status: ModelViewBody['status'];
-  readonly asset: CompactAssetOrientation;
+  readonly asset?: CompactAssetOrientation;
+  readonly asset_id?: string;
+  readonly asset_version?: string;
+  readonly artifact_digest?: string;
+  readonly trust_badge?: string;
   readonly trust?: CompactTrustSummary;
   readonly attested?: ModelViewBody['fingerprint']['attested'];
   readonly expanded_target?: CompactTargetSelector;
@@ -168,8 +184,8 @@ export interface CompactReadView {
   readonly omitted_fields: ReadonlyArray<string>;
   readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
-  readonly request_id: string;
-  readonly snapshot_id: string;
+  readonly request_id?: string;
+  readonly snapshot_id?: string;
 }
 export interface OverviewBoundaryHeader {
   readonly id?: string;
@@ -193,6 +209,7 @@ export interface OverviewRevisionHeader {
   readonly at?: string;
   readonly summary?: string;
   readonly handle_id?: string;
+  readonly expand_target?: string;
 }
 export interface OverviewSharedDeclarationHeader {
   readonly id?: string;
@@ -202,6 +219,7 @@ export interface OverviewSharedDeclarationHeader {
   readonly summary?: string;
   readonly item_count?: number;
   readonly handle_id?: string;
+  readonly expand_target?: string;
 }
 export interface OverviewSourceHeader {
   readonly id?: string;
@@ -213,6 +231,7 @@ export interface OverviewSourceHeader {
   readonly uri?: string;
   readonly published_at?: string;
   readonly handle_id?: string;
+  readonly expand_target?: string;
 }
 export interface OverviewExampleHeader {
   readonly id: string;
@@ -221,6 +240,7 @@ export interface OverviewExampleHeader {
   readonly owner_judgment_id?: string;
   readonly adopted_judgment_ids?: ReadonlyArray<string>;
   readonly handle_id?: string;
+  readonly expand_target?: string;
 }
 export interface AssetOverviewOptions {
   readonly maxBytes?: number;
@@ -228,6 +248,7 @@ export interface AssetOverviewOptions {
   readonly includeHandles?: boolean;
   readonly envelope?: unknown;
   readonly orientation?: Readonly<Record<string, unknown>>;
+  readonly cacheStable?: boolean;
 }
 export interface AssetOverviewView {
   readonly precedence_notice: typeof REALITY_FIRST_PREAMBLE;
@@ -290,6 +311,7 @@ export interface MultiAssetCatalogOptions {
   readonly includeCatalogSection?: boolean;
   readonly maxBytes?: number;
   readonly budgetStrategy?: CompactBudgetStrategy;
+  readonly cacheStable?: boolean;
 }
 export interface MultiAssetRoutingSummary {
   readonly total_assets: number;
@@ -300,6 +322,7 @@ export interface MultiAssetRoutingSummary {
     readonly qualify: number;
     readonly boundary: number;
     readonly exception: number;
+    readonly calibration?: number;
   };
   readonly routing_guidance: CatalogRoutingGuidance & {
     readonly multi_asset_safety_gate: string;
@@ -323,14 +346,64 @@ export interface MultiAssetCatalogView {
   readonly full_read_hint?: string;
   readonly truncation_diagnostic?: CompactTruncationDiagnostic;
   readonly action_authorized: false;
+  readonly catalog_digest?: string;
   readonly request_id?: string;
-  readonly snapshot_ids: ReadonlyArray<string | null>;
+  readonly snapshot_ids?: ReadonlyArray<string | null>;
+}
+export interface MultiAssetSelectionInput {
+  readonly view?: ModelViewBody;
+  readonly compact?: Readonly<Record<string, unknown>>;
+  readonly envelope?: unknown;
+  readonly orientation?: Readonly<Record<string, unknown>>;
+  readonly file?: string;
+  readonly file_name?: string;
+  readonly artifact_digest?: string;
+  readonly request_id?: string;
+  readonly snapshot_id?: string;
+  readonly includeExamples?: boolean;
+  readonly maxInlineBrakeHops?: number;
+  readonly [key: string]: unknown;
+}
+export interface MultiAssetSelectionOptions {
+  readonly requestId?: string;
+  readonly order?: MultiCatalogOrder;
+  readonly includePrecedenceNotice?: boolean;
+  readonly wireDedup?: boolean;
+  readonly cacheStable?: boolean;
+  readonly catalogDigest?: string;
+  readonly includeHandles?: boolean;
+  readonly includeExamples?: boolean;
+  readonly maxInlineBrakeHops?: number;
+  readonly maxBytes?: number;
+  readonly budgetStrategy?: CompactBudgetStrategy;
+}
+export interface MultiAssetSelectionView {
+  readonly precedence_notice?: typeof REALITY_FIRST_PREAMBLE;
+  readonly multi_asset: typeof MULTI_SELECTION_CONTRACT;
+  readonly wire?: typeof WIRE_DEDUP_CONTRACT;
+  readonly compact?: typeof COMPACT_READ_CONTRACT;
+  readonly catalog_digest?: string;
+  readonly status: 'ready' | 'partial';
+  readonly asset_count: number;
+  readonly assets: ReadonlyArray<Readonly<Record<string, unknown>>>;
+  readonly truncated: boolean;
+  readonly omitted_fields: ReadonlyArray<string>;
+  readonly full_read_hint?: string;
+  readonly truncation_diagnostic?: CompactTruncationDiagnostic;
+  readonly request_id?: string;
+  readonly snapshot_ids?: ReadonlyArray<string | null>;
 }
 export declare const REALITY_FIRST_PREAMBLE: 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 export declare function compactReadResult<T>(view: T, options?: CompactReadOptions): T extends ModelViewBody ? CompactReadView : T;
 export declare function composeMultiAssetCatalog(entries: ReadonlyArray<ModelViewBody | MultiAssetCatalogInput>, options?: MultiAssetCatalogOptions): MultiAssetCatalogView;
+export declare function composeMultiAssetSelection(entries: ReadonlyArray<ModelViewBody | MultiAssetSelectionInput>, options?: MultiAssetSelectionOptions): MultiAssetSelectionView;
+export declare function compactTrustBadge(trust?: CompactTrustSummary | Readonly<Record<string, unknown>> | null, rawEnv?: unknown): string;
+export declare function sha256JcsDigest(value: unknown): string;
 export declare function sanitizeMultiAssetFileLabels(rawPaths: ReadonlyArray<string | null | undefined>): ReadonlyArray<string | null | undefined>;
-export declare function stripVolatileKeysFromAssetEntry<T extends Readonly<Record<string, unknown>>>(entry: T): {
+export declare function stripVolatileKeysFromAssetEntry<T extends Readonly<Record<string, unknown>>>(
+  entry: T,
+  options?: { readonly stripHandles?: boolean },
+): {
   readonly cleaned: Readonly<Record<string, unknown>>;
   readonly requestId: string | null;
   readonly snapshotId: string | null;
