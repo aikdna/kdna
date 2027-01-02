@@ -2540,3 +2540,764 @@ test('F-10 composeMultiAssetCatalog hoists volatile keys to trailing tail (>=99%
     assert.equal(directStr.includes(forbidden), false, `direct composeMultiAssetCatalog leaked ${forbidden}`);
   }
 });
+
+test('cacheStable: true delivers 100.0000% byte-identical SHA-256 across catalog, overview, exact_selection, expand, multi-catalog, multi-selection, and pure-JS sandbox SHA-256', async () => {
+  const crypto = require('node:crypto');
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const { createRequire } = require('node:module');
+  const {
+    composeMultiAssetCatalog,
+    composeMultiAssetSelection,
+    MULTI_SELECTION_CONTRACT,
+    WIRE_DEDUP_CONTRACT,
+    compactTrustBadge,
+    sha256JcsDigest,
+  } = req('@aikdna/kdna-read/compact-view');
+  const esmMod = await import('../src/compact-view.mjs');
+  assert.equal(esmMod.MULTI_SELECTION_CONTRACT, MULTI_SELECTION_CONTRACT);
+  assert.equal(esmMod.WIRE_DEDUP_CONTRACT, WIRE_DEDUP_CONTRACT);
+  assert.equal(esmMod.composeMultiAssetSelection, composeMultiAssetSelection);
+  assert.equal(esmMod.compactTrustBadge, compactTrustBadge);
+  assert.equal(esmMod.sha256JcsDigest, sha256JcsDigest);
+
+  // 1. Browser sandbox purity: pure-JS FIPS 180-4 SHA-256 in util.js with process === undefined matches node:crypto
+  const utilPath = path.resolve(__dirname, '../src/util.js');
+  const sandboxCtx = {
+    module: { exports: {} },
+    require: createRequire(utilPath),
+    TextEncoder,
+    TextDecoder,
+  };
+  vm.runInNewContext(fs.readFileSync(utilPath, 'utf8'), sandboxCtx, { filename: utilPath });
+  const pureUtil = sandboxCtx.module.exports;
+  assert.equal(typeof pureUtil.sha256JcsDigest, 'function');
+  for (const sample of [
+    {},
+    { b: 1, a: [2, '中文🚀', true, null] },
+    { nested: { z: 'x'.repeat(200), a: 'hello' } },
+  ]) {
+    const pureDigest = pureUtil.sha256JcsDigest(sample);
+    const nodeDigest = sha256JcsDigest(sample);
+    const expected = 'sha256:' + crypto.createHash('sha256').update(pureUtil.jcs(sample), 'utf8').digest('hex');
+    assert.equal(pureDigest, expected);
+    assert.equal(nodeDigest, expected);
+  }
+  assert.equal(/require\(['"]node:/.test(fs.readFileSync(utilPath, 'utf8')), false, 'util.js must have zero static node:* imports');
+  assert.equal(/require\(['"]node:/.test(fs.readFileSync(path.resolve(__dirname, '../src/compact-view.js'), 'utf8')), false, 'compact-view.js must have zero static node:* imports');
+
+  // 2. Repeated calls with different request_id / snapshot_id / handle_id produce 100.0000% identical bytes
+  const editRich = asset => {
+    addMemberGraph(asset);
+    if (asset.payload.examples?.[0]) {
+      asset.payload.examples[0].adopted_judgments = [{ kind: 'local', judgment_id: 'qA' }];
+    }
+    asset.payload.shared_declarations.push(
+      { id: 'sd-wv', kind: 'worldview', name: 'Worldview', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'Worldview.' }, applies_to: { kind: 'asset' }, value: ['Worldview prose.'] },
+      { id: 'sd-vo', kind: 'value_order', name: 'Values', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'Values.' }, applies_to: { kind: 'asset' }, value: ['Safety first'] },
+    );
+  };
+  const runOnce = async (reqSuffix) => {
+    const { asset, admitted } = prepared('complex', editRich);
+    const host = countingHost();
+    const catRes = await readBrowser(admitted.snapshot, { ...request(asset, 'catalog'), request_id: 'req:cat:' + reqSuffix }, control, host.provider);
+    const wholeRes = await readBrowser(admitted.snapshot, { ...request(asset, 'whole_asset'), request_id: 'req:whole:' + reqSuffix }, control, host.provider);
+    const selRes = await readBrowser(admitted.snapshot, { ...request(asset, 'exact_selection', 'qA'), request_id: 'req:sel:' + reqSuffix }, control, host.provider);
+    const exHandle = selRes.envelope.content.expansion_handles.find(h => h.target.kind === 'example');
+    const expRes = await readBrowser(admitted.snapshot, { ...F.candidate(tuple, asset, 'whole_asset', 'x', 8000000), request_id: 'req:exp:' + reqSuffix, mode: 'expand', selection: selRes.envelope.content.selected, handle: exHandle }, control, host.provider);
+
+    const catMv = projectModelView(catRes, { mode: 'catalog' });
+    const selMv = projectModelView(selRes, { mode: 'exact_selection' });
+    const expMv = projectModelView(expRes, { mode: 'expand' });
+
+    const catOut = compactReadResult(catMv, { envelope: catRes, cacheStable: true });
+    const ovOut = projectAssetOverview(wholeRes, { cacheStable: true });
+    const selOut = compactReadResult(selMv, { envelope: selRes, cacheStable: true });
+    const expOut = compactReadResult(expMv, { target: exHandle.target, envelope: expRes, cacheStable: true });
+    const multiCatOut = composeMultiAssetCatalog([{ file: 'a.kdna', view: catMv, envelope: catRes }], { cacheStable: true });
+    const multiSelOut = composeMultiAssetSelection([{ file: 'a.kdna', view: selMv, envelope: selRes }], { cacheStable: true, wireDedup: true, catalogDigest: multiCatOut.catalog_digest });
+    return { catOut, ovOut, selOut, expOut, multiCatOut, multiSelOut };
+  };
+
+  const r1 = await runOnce('run-1-aaaa');
+  const r2 = await runOnce('run-2-bbbb');
+  const sha = v => crypto.createHash('sha256').update(JSON.stringify(v), 'utf8').digest('hex');
+
+  for (const key of ['catOut', 'ovOut', 'selOut', 'expOut', 'multiCatOut', 'multiSelOut']) {
+    const s1 = JSON.stringify(r1[key]);
+    const s2 = JSON.stringify(r2[key]);
+    assert.equal(sha(r1[key]), sha(r2[key]), `${key} must be 100% byte-identical across repeated calls`);
+    assert.equal(s1, s2, `${key} JSON strings must match verbatim`);
+    assert.equal(/retained-handle:|protected-handle:|section-handle:/.test(s1), false, `${key} must contain zero random handles`);
+    assert.equal(Object.hasOwn(r1[key], 'request_id'), false, `${key} must omit request_id`);
+    assert.equal(Object.hasOwn(r1[key], 'snapshot_id'), false, `${key} must omit snapshot_id`);
+    assert.equal(Object.hasOwn(r1[key], 'snapshot_ids'), false, `${key} must omit snapshot_ids`);
+  }
+  assert.match(r1.catOut.catalog_digest, /^sha256:[0-9a-f]{64}$/);
+  assert.match(r1.multiCatOut.catalog_digest, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(r1.catOut.catalog_digest, r2.catOut.catalog_digest);
+  assert.equal(r1.multiCatOut.catalog_digest, r2.multiCatOut.catalog_digest);
+  assert.ok(r1.selOut.related_judgments.every(rj => rj.handle_id === undefined && rj.expand_target === `judgment:${rj.id}`));
+  assert.ok(r1.selOut.deferred_summary.items.every(it => it.handle_id === undefined && it.expand_target === `${it.kind}:${it.id}`));
+  assert.ok(r1.ovOut.examples.every(ex => ex.handle_id === undefined && ex.expand_target === `example:${ex.id}`));
+  assert.ok(r1.ovOut.shared_declarations.every(sd => sd.handle_id === undefined && sd.expand_target === `shared_declaration:${sd.id}`));
+
+  // 3. composeMultiAssetCatalog defaults order='deterministic' when cacheStable: true
+  const catA = { ...r1.catOut, asset: { ...r1.catOut.asset, asset_id: 'asset:alpha' } };
+  const catB = { ...r1.catOut, asset: { ...r1.catOut.asset, asset_id: 'asset:zeta' } };
+  const mcAB = composeMultiAssetCatalog([{ file: 'a.kdna', compact: catA }, { file: 'z.kdna', compact: catB }], { cacheStable: true });
+  const mcBA = composeMultiAssetCatalog([{ file: 'z.kdna', compact: catB }, { file: 'a.kdna', compact: catA }], { cacheStable: true });
+  assert.equal(JSON.stringify(mcAB), JSON.stringify(mcBA));
+  assert.equal(mcAB.catalog_digest, mcBA.catalog_digest);
+
+  // 4. Live Whitepaper 2.2.2 check when present in workspace
+  const wpPath = path.resolve(__dirname, '../../../../kdna-work/kdna-work/coworker/data/samples/kdna-whitepaper-2.2.2.zh-CN.kdna');
+  if (fs.existsSync(wpPath)) {
+    const sectionContract = require('../../kdna-core/src/public-contract/sections/contract.json');
+    const { admitSectionBytesNode, createNativeSectionByteReadAuthority } = require('../../kdna-core/src/public-contract/sections-bytes-node.js');
+    const { admitSectionRequest, inspectWholeSectionSnapshot } = require('../../kdna-core/src/public-contract/sections-node.js');
+    const { admitRetainedSectionRequest, createRetainedSectionReadAuthority, prepareRetainedSectionRead } = require('../../kdna-core/src/public-contract/retained-sections-node.js');
+    const { readRetainedSection, createTrustedHostReadProvider } = require('../src/retained-sections-node.js');
+    const nTuple = sectionContract.module.versionTuple;
+    const adm = await admitSectionBytesNode(
+      new Uint8Array(fs.readFileSync(wpPath)),
+      admitSectionRequest({ request_id: 'wp:adm', tuple: structuredClone(nTuple), budget_bytes: 24 * 1024 * 1024, mode: 'whole_asset', selection: null, handle: null }),
+      createNativeSectionByteReadAuthority(() => true),
+    );
+    assert.equal(adm.status, 'accepted');
+    const wpAsset = inspectWholeSectionSnapshot(adm.snapshot).asset;
+    const rAuth = createRetainedSectionReadAuthority(() => true);
+    const readWp = async (mode, ids = null) => {
+      const prep = await prepareRetainedSectionRead(
+        adm.snapshot,
+        admitRetainedSectionRequest({
+          request_id: 'wp:' + crypto.randomUUID(),
+          tuple: structuredClone(nTuple),
+          budget_bytes: 24 * 1024 * 1024,
+          mode,
+          selection: ids ? { asset_id: wpAsset.asset_id, asset_version: wpAsset.asset_version, judgment_ids: ids } : null,
+          handle: null,
+        }).request,
+        rAuth,
+      );
+      const rHost = createTrustedHostReadProvider({
+        observe: ({ request: reqObj, preparation }) => ({
+          host_id: 'host:wp-test', host_epoch: 'epoch:1', decision_id: 'dec:' + reqObj.request_id,
+          operation_id: preparation.intent.operation_id, request_id: reqObj.request_id,
+          request_digest: preparation.request_digest, origin: preparation.origin,
+          intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+          scope: [...new Set([...preparation.intent.projection_node_ids, ...preparation.intent.descriptor_node_ids, ...preparation.intent.issuable_handle_scopes.flatMap(t => t.scope)])].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
+          issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:wp-test',
+        }),
+        deliver: () => true,
+      });
+      return readRetainedSection(prep.prepared, rHost);
+    };
+    const wpOv1 = projectAssetOverview(await readWp('whole_asset'), { cacheStable: true });
+    const wpOv2 = projectAssetOverview(await readWp('whole_asset'), { cacheStable: true });
+    assert.equal(sha(wpOv1), sha(wpOv2), 'wp 2.2.2 overview cacheStable must be byte-identical');
+    assert.equal(/retained-handle:|request_id|snapshot_id/.test(JSON.stringify(wpOv1)), false);
+    const wpCat1 = compactReadResult(projectModelView(await readWp('catalog'), { mode: 'catalog' }), { cacheStable: true });
+    const wpCat2 = compactReadResult(projectModelView(await readWp('catalog'), { mode: 'catalog' }), { cacheStable: true });
+    assert.equal(sha(wpCat1), sha(wpCat2), 'wp 2.2.2 catalog cacheStable must be byte-identical');
+    const twoIds = wpCat1.catalog.slice(0, 2).map(c => c.judgment_id);
+    const wpSelRes1 = await readWp('exact_selection', twoIds);
+    const wpSelRes2 = await readWp('exact_selection', twoIds);
+    const wpSel1 = compactReadResult(projectModelView(wpSelRes1, { mode: 'exact_selection' }), { envelope: wpSelRes1, cacheStable: true });
+    const wpSel2 = compactReadResult(projectModelView(wpSelRes2, { mode: 'exact_selection' }), { envelope: wpSelRes2, cacheStable: true });
+    assert.equal(sha(wpSel1), sha(wpSel2), 'wp 2.2.2 exact_selection cacheStable must be byte-identical');
+    assert.equal(/retained-handle:|request_id|snapshot_id/.test(JSON.stringify(wpSel1)), false);
+  }
+});
+
+test('compact-view protects calibration reasons and decision_rule components across Tier-3 budget degradation, reduced closure peers, and sparse catalog routing hints', async () => {
+  const { composeMultiAssetCatalog } = req('@aikdna/kdna-read/compact-view');
+  const editCalibration = asset => {
+    addMemberGraph(asset);
+    const qa = asset.payload.judgments.find(j => j.id === 'qA');
+    const qc = asset.payload.judgments.find(j => j.id === 'qC');
+    // qA already has composite components including two Chinese 归结办法 (check-c3, complete-c3) plus 7 non-decision_rule components & plan/units.
+    // Give conflict peer qC English criteria_comparison components including role: 'decision_rule' (plus verbose non-decision_rule components).
+    qc.method = {
+      method: { term: 'criteria_comparison' },
+      components: [
+        { id: 'qC-c1', method: { term: 'criteria_comparison' }, role: 'criterion', statement: 'WAL unshipped backlog threshold criteria.', material_refs: [] },
+        { id: 'qC-c2', method: { term: 'criteria_comparison' }, role: 'comparison_method', statement: 'Compare active WAL backlog against 18% durability cap.', material_refs: [] },
+        { id: 'qC-c3', method: { term: 'criteria_comparison' }, role: 'decision_rule', statement: 'Peer decision rule: halt cutover whenever WAL backlog exceeds threshold.', material_refs: [] },
+      ],
+      bindings: [],
+    };
+    asset.payload.reasons.push(
+      { id: 'r-qa-support', role: 'support', judgment_ref: 'qA', statement: 'Long supporting prose. '.repeat(25).trim(), component_refs: [] },
+      { id: 'r-qa-cal', role: 'calibration', judgment_ref: 'qA', statement: 'Calibration trigger: re-evaluate if error budget falls below 1%.', component_refs: [] },
+      { id: 'r-qc-support', role: 'support', judgment_ref: 'qC', statement: 'Peer non-calibration support reason (should not leak onto peer).', component_refs: [] },
+      { id: 'r-qc-cal', role: 'calibration', judgment_ref: 'qC', statement: 'Peer calibration trigger: invalidate override after incident closure.', component_refs: [] },
+    );
+    qa.reason_refs.push('r-qa-support', 'r-qa-cal');
+    qc.reason_refs.push('r-qc-support', 'r-qc-cal');
+  };
+
+  // 1. Sparse has_calibration in catalog & composeMultiAssetCatalog
+  const { asset: calAsset, admitted: calAdmitted } = prepared('complex', editCalibration);
+  assert.equal(calAdmitted.status, 'accepted', JSON.stringify(calAdmitted));
+  const calHost = countingHost();
+  const calCatRes = await readBrowser(calAdmitted.snapshot, request(calAsset, 'catalog'), control, calHost.provider);
+  const calCatMv = projectModelView(calCatRes, { mode: 'catalog' });
+  const calCatCompact = compactReadResult(calCatMv, { envelope: calCatRes });
+  const rowA = calCatCompact.catalog.find(c => c.judgment_id === 'qA');
+  const rowB = calCatCompact.catalog.find(c => c.judgment_id === 'qB');
+  const rowC = calCatCompact.catalog.find(c => c.judgment_id === 'qC');
+  assert.equal(rowA.has_calibration, true);
+  assert.equal(rowC.has_calibration, true);
+  assert.equal(Object.hasOwn(rowB, 'has_calibration'), false, 'has_calibration must be sparse');
+  assert.equal(calCatCompact.catalog_routing_summary.counts.calibration, 2);
+
+  // Sparse zero check: asset with zero calibration reasons omits counts.calibration
+  const { asset: plainAsset, admitted: plainAdmitted } = prepared('simple');
+  const plainHost = countingHost();
+  const plainCatRes = await readBrowser(plainAdmitted.snapshot, request(plainAsset, 'catalog'), control, plainHost.provider);
+  const plainCatCompact = compactReadResult(projectModelView(plainCatRes, { mode: 'catalog' }), { envelope: plainCatRes });
+  assert.equal(Object.hasOwn(plainCatCompact.catalog_routing_summary.counts, 'calibration'), false);
+  const multiZero = composeMultiAssetCatalog([{ file: 'plain.kdna', compact: plainCatCompact }]);
+  assert.equal(Object.hasOwn(multiZero.routing_summary.counts, 'calibration'), false);
+  const multiWithCal = composeMultiAssetCatalog([
+    { file: 'plain.kdna', compact: plainCatCompact },
+    { file: 'cal.kdna', compact: calCatCompact },
+  ]);
+  assert.equal(multiWithCal.routing_summary.counts.calibration, 2);
+
+  // 2. Reduced closure peer recovers decision_rule & calibration reason from rawEnv without mutating model-view.js keys
+  const selRes = await readBrowser(calAdmitted.snapshot, request(calAsset, 'exact_selection', 'qA'), control, calHost.provider);
+  const selMv = projectModelView(selRes, { mode: 'exact_selection' });
+  const reducedPeer = selMv.content.closure.find(e => e.role === 'judgment' && e.target.id === 'qC');
+  assert.equal(reducedPeer.state, 'reduced');
+  assert.equal(Object.hasOwn(reducedPeer.value, 'method'), false, 'model-view.js reducedValue() keys remain untouched');
+
+  const fullCompact = compactReadResult(selMv, { envelope: selRes });
+  const peerQC = fullCompact.related_judgments.find(r => r.id === 'qC');
+  assert.ok(peerQC, 'conflict peer qC must be present');
+  assert.deepEqual(
+    peerQC.body.method.components.map(c => c.id),
+    ['qC-c3'],
+    'reduced peer qC recovers decision_rule component from rawEnv while dropping non-decision_rule components',
+  );
+  const reasonIds = fullCompact.reasons.map(r => r.id);
+  assert.ok(reasonIds.includes('r-qa-cal'), 'selected calibration reason preserved');
+  assert.ok(reasonIds.includes('r-qa-support'), 'selected support reason present before budget degrade');
+  assert.ok(reasonIds.includes('r-qc-cal'), 'reduced peer calibration reason recovered from rawEnv');
+  assert.equal(reasonIds.includes('r-qc-support'), false, 'peer non-calibration support reason stays excluded');
+
+  // 3. Extreme Tier-3 -> Tier-1 budget degradation preserves 100% of calibration reasons & decision_rule components
+  let floorBytes;
+  assert.throws(
+    () => compactReadResult(selMv, { envelope: selRes, maxBytes: 100, budgetStrategy: 'degrade' }),
+    err => {
+      assert.equal(err.code, 'READ_BUDGET_INSUFFICIENT');
+      floorBytes = err.floorBytes;
+      return true;
+    },
+  );
+  const degraded = compactReadResult(selMv, { envelope: selRes, maxBytes: floorBytes, budgetStrategy: 'degrade' });
+  const degReasonIds = degraded.reasons.map(r => r.id);
+  assert.deepEqual(degReasonIds.sort(), ['r-qa-cal', 'r-qc-cal'], 'only calibration reasons survive Tier-3 degradation');
+  assert.equal(degReasonIds.includes('r-qa-support'), false, 'non-calibration support reason stripped in Tier 3');
+  assert.ok(degraded.omitted_fields.includes('reasons:non_calibration'));
+  assert.deepEqual(
+    degraded.judgments[0].body.method.components.map(c => c.id),
+    ['check-c3', 'complete-c3'],
+    'Chinese 归结办法 decision_rule components survive Tier-3 degradation while units/plan/other components strip',
+  );
+  assert.equal(degraded.judgments[0].body.method.units, undefined);
+  assert.equal(degraded.judgments[0].body.method.plan, undefined);
+  const degPeerQC = degraded.related_judgments.find(r => r.id === 'qC');
+  assert.deepEqual(degPeerQC.body.method.components.map(c => c.id), ['qC-c3'], 'peer English decision_rule survives Tier-1 floor');
+});
+
+test('composeMultiAssetSelection + wireDedup: true preserves Tier-0 declarations, reasons, decision_rule, mixed trust badges, and colliding cross-asset IDs', async () => {
+  const {
+    composeMultiAssetSelection,
+    MULTI_SELECTION_CONTRACT,
+    WIRE_DEDUP_CONTRACT,
+    compactTrustBadge,
+  } = req('@aikdna/kdna-read/compact-view');
+
+  // 1. compactTrustBadge covers mixed trust regimes cleanly
+  assert.equal(compactTrustBadge(null), 'unsigned');
+  assert.equal(compactTrustBadge({ signature_status: 'absent' }), 'unsigned');
+  assert.equal(compactTrustBadge({ signature_status: 'verified_self_key' }), 'self_signed');
+  assert.equal(compactTrustBadge({ signature_status: 'self_signed' }), 'self_signed');
+  assert.equal(compactTrustBadge({ signature_status: 'verified_pinned_key' }), 'verified');
+  assert.equal(
+    compactTrustBadge({ signature_status: 'verified_pinned_key', key_fingerprint: 'sha256:abcdef1234567890' }),
+    'verified:abcdef123456',
+  );
+  assert.equal(compactTrustBadge({ signature_status: 'invalid' }), 'invalid');
+
+  // 2. Two distinct assets sharing the SAME judgment ID ('floor:billing-01') with mixed trust, declarations, calibration & decision_rule
+  const makeAssetFixture = (assetId, statement, trustStatus, keyFp) => ({
+    precedence_notice: REALITY_FIRST_PREAMBLE,
+    compact: COMPACT_READ_CONTRACT,
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'ready',
+    asset: {
+      asset_id: assetId,
+      asset_version: '1.0.0',
+      judgment_version: '1.0.0',
+      title: `Title for ${assetId}`,
+      summary: 'Verbose summary already attested by catalog.',
+      languages: ['en'],
+      history: { coverage: 'complete', revision_count: 2 },
+    },
+    trust: {
+      action_authorization: 'not_evaluated',
+      confirmation: 'claimed_unverified',
+      signature_status: trustStatus,
+      ...(keyFp ? { key_fingerprint: keyFp } : {}),
+    },
+    attested: { A: 'sha256:' + (assetId.endsWith('a') ? 'a' : 'b').repeat(64) },
+    sections: [{ id: 'sec:1', number: '1', title: 'Section 1', range: '#1' }],
+    judgments: [
+      {
+        id: 'floor:billing-01',
+        focus: 'What is the billing floor?',
+        body: {
+          subject: { actor_ids: ['actor:owner'], statement: 'What is the billing floor?' },
+          scope: { statement: 'Invoicing external clients.' },
+          answer_kind: 'conclusion',
+          form: 'conclusion',
+          core_expression: { kind: 'authored', statement },
+          method: {
+            method: { term: 'experience' },
+            components: [
+              { id: 'comp:bill:rule', method: { term: 'experience' }, role: 'decision_rule', statement: 'Always require signed PO before billing.', material_refs: [] },
+            ],
+          },
+          reason_refs: ['r:bill:1', 'r:bill:cal'],
+          boundaries: {
+            state: 'provided',
+            value: [
+              { id: 'b:bill:ref', effect: 'limit', statement: 'Applies to commercial contracts.' },
+              { id: 'b:bill:unref', effect: 'limit', statement: 'No verbal overrides.' },
+            ],
+          },
+          exceptions: {
+            state: 'provided',
+            value: [
+              { id: 'ex:bill:1', boundary_ref: 'b:bill:ref', statement: 'Emergency escrow exception.', when: { kind: 'condition', id: 'cond:escrow' } },
+            ],
+          },
+          misuse: {
+            state: 'provided',
+            value: [{ id: 'm:bill:1', statement: 'Never waive billing floor for sprint convenience.' }],
+          },
+        },
+      },
+    ],
+    loaded_judgment_ids: ['floor:billing-01'],
+    declarations: {
+      highest_question: { state: 'provided', value: 'Which billing rules govern?' },
+      boundaries: { state: 'provided', value: [{ id: 'b:asset:1', effect: 'limit', statement: 'Asset-wide hard boundary.' }] },
+      misuse: { state: 'provided', value: [{ id: 'm:asset:1', statement: 'Asset-wide misuse warning.' }] },
+      exceptions: [{ id: 'ex:asset:1', statement: 'Asset-wide exception.' }],
+      conditions: [{ id: 'cond:escrow', expression: { kind: 'interpreted', statement: 'Escrow funded.' } }],
+      shared_declarations: [
+        { id: 'sd:vo', kind: 'value_order', value: ['Safety first'] },
+        { id: 'sd:role', kind: 'role', statement: 'Principal reviewer role must stay intact.' },
+        { id: 'sd:wv', kind: 'worldview', deferred: true },
+      ],
+    },
+    relationships: [
+      { id: 'rel:1', kind: { term: 'conflict' }, participants: [{ role: 'side_a', judgment_ref: 'floor:billing-01' }, { role: 'side_b', judgment_ref: 'floor:billing-02' }], statement: 'Billing brake.' },
+    ],
+    reasons: [
+      { id: 'r:bill:1', role: 'support', judgment_ref: 'floor:billing-01', statement: 'Standard invoice protection. '.repeat(25).trim(), component_refs: ['comp:bill:rule'] },
+      { id: 'r:bill:cal', role: 'calibration', judgment_ref: 'floor:billing-01', statement: 'Recalibrate if contract currency changes.', component_refs: [] },
+    ],
+    local_restrictions: [{ role: 'boundary', owner: { kind: 'judgment', id: 'floor:billing-01' }, value: { id: 'lr:1', statement: 'Local restriction intact.' } }],
+    truncated: true,
+    omitted_fields: ['worldview'],
+    full_read_hint: 'Expand deferred targets.',
+    request_id: 'cli:inner-1',
+    snapshot_id: 'section-snapshot:inner-1',
+  });
+
+  const aCompact = makeAssetFixture('asset:layer-a', 'Layer A hard floor: net-15.', 'verified_pinned_key', 'sha256:1122334455667788');
+  const bCompact = makeAssetFixture('asset:layer-b', 'Layer B draft preference: net-30.', 'absent', null);
+  const catalogDigest = 'sha256:' + 'c'.repeat(64);
+
+  const batch = composeMultiAssetSelection(
+    [{ compact: bCompact }, { compact: aCompact }],
+    { wireDedup: true, cacheStable: true, catalogDigest },
+  );
+
+  assert.equal(batch.multi_asset, MULTI_SELECTION_CONTRACT);
+  assert.equal(batch.wire, WIRE_DEDUP_CONTRACT);
+  assert.equal(batch.catalog_digest, catalogDigest);
+  assert.equal(batch.precedence_notice, REALITY_FIRST_PREAMBLE);
+  assert.equal(batch.asset_count, 2);
+  assert.equal(Object.hasOwn(batch, 'request_id'), false);
+  assert.equal(Object.hasOwn(batch, 'snapshot_ids'), false);
+
+  // Deterministic ordering keeps colliding IDs strictly isolated under distinct assets[] entries
+  assert.deepEqual(batch.assets.map(a => a.asset_id), ['asset:layer-a', 'asset:layer-b']);
+  assert.deepEqual(batch.assets.map(a => a.trust_badge), ['verified:112233445566', 'unsigned']);
+  assert.equal(batch.assets[0].judgments[0].id, 'floor:billing-01');
+  assert.equal(batch.assets[1].judgments[0].id, 'floor:billing-01');
+  assert.equal(batch.assets[0].judgments[0].body.statement, 'Layer A hard floor: net-15.');
+  assert.equal(batch.assets[1].judgments[0].body.statement, 'Layer B draft preference: net-30.');
+
+  const aOut = batch.assets[0];
+  // Envelope dedup when catalogDigest is present
+  assert.equal(Object.hasOwn(aOut, 'sections'), false);
+  assert.equal(Object.hasOwn(aOut, 'asset'), false);
+  assert.equal(Object.hasOwn(aOut, 'trust'), false);
+  assert.equal(Object.hasOwn(aOut, 'attested'), false);
+  assert.equal(Object.hasOwn(aOut.declarations, 'highest_question'), false);
+  assert.equal(aOut.declarations.shared_declarations.some(sd => sd.kind === 'value_order'), false);
+  assert.equal(aOut.declarations.shared_declarations.some(sd => sd.kind === 'role'), true, 'non-value_order role shared_declaration preserved');
+
+  // Hard Safety Invariant: declarations.{boundaries,misuse,exceptions,conditions}, local_restrictions, loaded_judgment_ids, reasons (incl calibration), decision_rule, relationships
+  assert.deepEqual(aOut.declarations.boundaries, ['Asset-wide hard boundary.']);
+  assert.deepEqual(aOut.declarations.misuse, ['Asset-wide misuse warning.']);
+  assert.equal(aOut.declarations.exceptions.length, 1);
+  assert.equal(aOut.declarations.conditions.length, 1);
+  assert.equal(aOut.local_restrictions.length, 1);
+  assert.deepEqual(aOut.loaded_judgment_ids, ['floor:billing-01']);
+
+  const jBody = aOut.judgments[0].body;
+  assert.equal(Object.hasOwn(jBody, 'core_expression'), false);
+  assert.equal(Object.hasOwn(jBody, 'form'), false);
+  assert.equal(Object.hasOwn(jBody, 'answer_kind'), false);
+  assert.equal(Object.hasOwn(jBody, 'reason_refs'), false);
+  assert.equal(jBody.scope, 'Invoicing external clients.');
+  assert.deepEqual(aOut.subject_actors, ['actor:owner']);
+  // Referenced boundary retains id; unreferenced default-limit boundary becomes bare string
+  assert.equal(jBody.boundaries[0].id, 'b:bill:ref');
+  assert.equal(jBody.boundaries[1], 'No verbal overrides.');
+  assert.deepEqual(jBody.misuse, ['Never waive billing floor for sprint convenience.']);
+  assert.equal(jBody.method.term, 'experience');
+  assert.equal(jBody.method.components[0].role, 'decision_rule');
+  assert.equal(Object.hasOwn(jBody.method.components[0], 'method'), false);
+  assert.equal(jBody.reasons[0], 'Standard invoice protection. '.repeat(25).trim());
+  assert.equal(jBody.reasons[1].role, 'calibration');
+  assert.equal(jBody.reasons[1].statement, 'Recalibrate if contract currency changes.');
+  assert.equal(aOut.relationships[0].kind, 'conflict');
+  assert.deepEqual(aOut.relationships[0].participants, ['side_a:floor:billing-01', 'side_b:floor:billing-02']);
+
+  // Batch budgetStrategy degrade preserves calibration & decision_rule & Tier-0 declarations
+  const fullBatchBytes = Buffer.byteLength(JSON.stringify(batch), 'utf8');
+  const degBatch = composeMultiAssetSelection(
+    [{ compact: bCompact }, { compact: aCompact }],
+    { wireDedup: true, cacheStable: true, catalogDigest, maxBytes: fullBatchBytes - 200, budgetStrategy: 'degrade' },
+  );
+  assert.equal(degBatch.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+  assert.equal(degBatch.assets[0].judgments[0].body.reasons.some(r => r?.role === 'calibration'), true);
+  assert.equal(degBatch.assets[0].judgments[0].body.method.components.some(c => c.role === 'decision_rule'), true);
+  assert.deepEqual(degBatch.assets[0].declarations.boundaries, ['Asset-wide hard boundary.']);
+  assert.deepEqual(degBatch.assets[0].declarations.misuse, ['Asset-wide misuse warning.']);
+});
+
+test('red-team regression fixes: wireDedup Tier-0 value_order/highest_question, budget qualifier-material floor & floorBytes fixed-point, post-degrade catalog_digest, handle_id preservation, reason_refs closure, and stripVolatileDeep undefined hygiene', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const {
+    composeMultiAssetCatalog,
+    composeMultiAssetSelection,
+    stripVolatileKeysFromAssetEntry,
+    sha256JcsDigest,
+  } = req('@aikdna/kdna-read/compact-view');
+  const omitKey = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key));
+
+  // [P0-1] wireDedup without catalogDigest preserves Tier-0 value_order & highest_question;
+  //        wireDedup WITH catalogDigest omits ONLY catalog-rendered pure asset-level value_order
+  //        and NEVER drops judgment-level or extra-field value_order!
+  const makeP01Fixture = (assetId) => ({
+    precedence_notice: REALITY_FIRST_PREAMBLE,
+    compact: COMPACT_READ_CONTRACT,
+    view_contract: MODEL_VIEW_CONTRACT,
+    view: 'body',
+    status: 'ready',
+    asset: { asset_id: assetId, asset_version: '1.0.0', judgment_version: '1.0.0', title: assetId },
+    trust: { action_authorization: 'not_evaluated', confirmation: 'claimed_unverified', signature_status: 'absent' },
+    attested: { A: 'sha256:' + 'a'.repeat(64) },
+    sections: [{ id: 'sec:1', number: '1', title: 'Core', range: '#1' }],
+    judgments: [
+      {
+        id: 'j:1',
+        focus: 'Billing floor?',
+        handle_id: 'retained-handle:j1-live',
+        body: {
+          core_expression: {
+            kind: 'authored',
+            statement: 'Require signed PO before invoicing.',
+            qualification_refs: [{ kind: 'material', id: 'mat:qual-1' }],
+          },
+          reason_refs: ['r:inlined', 'r:loose-ref', 'r:missing-external'],
+        },
+      },
+    ],
+    related_judgments: [
+      {
+        id: 'j:peer-brake',
+        focus: 'Peer conflict brake?',
+        handle_id: 'retained-handle:peer-live',
+        body: {
+          core_expression: {
+            kind: 'authored',
+            statement: 'Escalate if counterparty lacks legal entity verification.',
+            qualification_refs: [{ kind: 'material', id: 'mat:peer-qual' }],
+          },
+          reason_refs: ['r:peer-cal'],
+        },
+      },
+    ],
+    relationships: [
+      {
+        id: 'rel:brake',
+        kind: { term: 'conflict' },
+        participants: [
+          { role: 'side_a', judgment_ref: 'j:1' },
+          { role: 'side_b', judgment_ref: 'j:peer-brake' },
+        ],
+        statement: 'Brake conflict.',
+      },
+    ],
+    reasons: [
+      { id: 'r:inlined', role: 'support', judgment_ref: 'j:1', statement: 'Long background rationale. '.repeat(20).trim(), component_refs: [] },
+      { id: 'r:loose-ref', role: 'support', statement: 'Cross-cutting loose rationale without judgment_ref.' },
+      { id: 'r:peer-cal', role: 'calibration', judgment_ref: 'j:peer-brake', statement: 'Peer calibration trigger.' },
+    ],
+    materials: [
+      { id: 'mat:qual-1', kind: 'premise', statement: 'Qualified contract annex for selected judgment.' },
+      { id: 'mat:peer-qual', kind: 'premise', statement: 'Qualified annex for conflict peer.' },
+      { id: 'mat:bg-1', kind: 'background', statement: 'Expendable background memo. '.repeat(20).trim() },
+    ],
+    examples: [{ id: 'ex:1', statement: 'Expendable example. '.repeat(20).trim() }],
+    loaded_judgment_ids: ['j:1', 'j:peer-brake'],
+    declarations: {
+      highest_question: { state: 'provided', value: 'Which billing floors are unwaivable?' },
+      boundaries: { state: 'provided', value: [{ id: 'b:1', effect: 'limit', statement: 'Commercial contracts only.' }] },
+      misuse: { state: 'provided', value: [{ id: 'm:1', statement: 'Never waive for convenience.' }] },
+      shared_declarations: [
+        { id: 'sd:vo-asset', kind: 'value_order', name: 'Asset Values', value: ['Safety > Speed'] },
+        { id: 'sd:vo-asset-explicit', kind: 'value_order', applies_to: { kind: 'asset' }, value: ['Durability > Throughput'] },
+        { id: 'sd:vo-judgment', kind: 'value_order', applies_to: { kind: 'judgments', judgment_refs: ['j:1'] }, value: ['Signed PO > Verbal OK'] },
+        { id: 'sd:vo-extra', kind: 'value_order', applies_to: { kind: 'asset' }, value: ['Audit > Convenience'], rationale: 'Extra non-catalog rationale.' },
+        { id: 'sd:role', kind: 'role', statement: 'Principal reviewer.' },
+        { id: 'sd:wv', kind: 'worldview', deferred: true, handle_id: 'retained-handle:wv-live' },
+      ],
+    },
+    deferred_summary: {
+      items: [{ kind: 'example', id: 'ex:def', handle_id: 'retained-handle:def-live' }],
+    },
+    truncated: true,
+    omitted_fields: ['worldview'],
+    request_id: 'cli:p01-inner',
+    snapshot_id: 'section-snapshot:p01-inner',
+  });
+
+  // P0-1a: multi-asset wireDedup WITHOUT catalogDigest preserves highest_question & ALL value_order
+  const noCatBatch = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:p01') }],
+    { wireDedup: true, cacheStable: true },
+  );
+  assert.deepEqual(
+    noCatBatch.assets[0].declarations.highest_question,
+    { state: 'provided', value: 'Which billing floors are unwaivable?' },
+    'wireDedup without catalogDigest must preserve highest_question',
+  );
+  const noCatSdIds = noCatBatch.assets[0].declarations.shared_declarations.map(sd => sd.id);
+  assert.ok(noCatSdIds.includes('sd:vo-asset'), 'wireDedup without catalogDigest must preserve asset value_order');
+  assert.ok(noCatSdIds.includes('sd:vo-asset-explicit'), 'wireDedup without catalogDigest must preserve explicit asset value_order');
+  assert.ok(noCatSdIds.includes('sd:vo-judgment'), 'wireDedup without catalogDigest must preserve judgment value_order');
+  assert.ok(noCatSdIds.includes('sd:vo-extra'), 'wireDedup without catalogDigest must preserve extra-field value_order');
+  assert.ok(noCatSdIds.includes('sd:role'), 'wireDedup without catalogDigest must preserve role');
+
+  // P0-1b: multi-asset wireDedup WITH catalogDigest omits ONLY pure asset-level value_order & highest_question,
+  //        preserving judgment-level value_order and extra-field value_order
+  const withCatBatch = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:p01') }],
+    { wireDedup: true, cacheStable: true, catalogDigest: 'sha256:' + 'f'.repeat(64) },
+  );
+  assert.equal(Object.hasOwn(withCatBatch.assets[0].declarations, 'highest_question'), false);
+  const withCatSdIds = withCatBatch.assets[0].declarations.shared_declarations.map(sd => sd.id);
+  assert.equal(withCatSdIds.includes('sd:vo-asset'), false, 'catalog-rendered asset value_order deduped with catalogDigest');
+  assert.equal(withCatSdIds.includes('sd:vo-asset-explicit'), false, 'catalog-rendered explicit asset value_order deduped with catalogDigest');
+  assert.ok(withCatSdIds.includes('sd:vo-judgment'), 'judgment-level value_order MUST survive wireDedup even with catalogDigest');
+  assert.ok(withCatSdIds.includes('sd:vo-extra'), 'value_order with extra non-catalog fields MUST survive wireDedup even with catalogDigest');
+  assert.ok(withCatSdIds.includes('sd:role'), 'role shared_declaration MUST survive');
+  assert.equal(withCatSdIds.includes('sd:wv'), false, 'deferred worldview stub omitted with catalogDigest');
+
+  // P0-1c: single-asset compactReadResult({ wireDedup: true }) without catalogDigest also preserves highest_question & value_order
+  const { asset: sAsset, admitted: sAdmitted } = prepared('complex', asset => {
+    addMemberGraph(asset);
+    asset.payload.shared_declarations.push(
+      { id: 'sd-vo-asset', kind: 'value_order', name: 'Values', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'Values.' }, applies_to: { kind: 'asset' }, value: ['Safety first'] },
+      { id: 'sd-vo-judg', kind: 'value_order', name: 'J Values', subject: { actor_ids: [asset.payload.actors[0].id], statement: 'J Values.' }, applies_to: { kind: 'judgments', judgment_refs: ['qA'] }, value: ['Precision > Speed'] },
+    );
+  });
+  assert.equal(sAdmitted.status, 'accepted', JSON.stringify(sAdmitted));
+  const sHost = countingHost();
+  const sSelRes = await readBrowser(sAdmitted.snapshot, request(sAsset, 'exact_selection', 'qA'), control, sHost.provider);
+  const sSelMv = projectModelView(sSelRes, { mode: 'exact_selection' });
+  const singleWireNoCat = compactReadResult(sSelMv, { envelope: sSelRes, wireDedup: true, cacheStable: true });
+  assert.ok(singleWireNoCat.declarations.shared_declarations.some(sd => sd.id === 'sd-vo-asset'));
+  assert.ok(singleWireNoCat.declarations.shared_declarations.some(sd => sd.id === 'sd-vo-judg'));
+  const singleWireWithCat = compactReadResult(sSelMv, { envelope: sSelRes, wireDedup: true, cacheStable: true, catalogDigest: 'sha256:' + 'e'.repeat(64) });
+  assert.equal(singleWireWithCat.declarations.shared_declarations.some(sd => sd.id === 'sd-vo-asset'), false);
+  assert.equal(singleWireWithCat.declarations.shared_declarations.some(sd => sd.id === 'sd-vo-judg'), true);
+
+  // [P1-2] collectWire2References preserves reason IDs whenever reason_refs remain (partial, loose, peer)
+  const p01Asset = noCatBatch.assets[0];
+  assert.deepEqual(p01Asset.judgments[0].body.reason_refs, ['r:inlined', 'r:loose-ref', 'r:missing-external']);
+  const inlinedR = p01Asset.judgments[0].body.reasons.find(r => typeof r === 'object' && r.id === 'r:inlined');
+  assert.ok(inlinedR, 'partially-referenced inlined reason must keep its id so body.reason_refs never dangles');
+  const looseR = p01Asset.reasons.find(r => r.id === 'r:loose-ref');
+  assert.ok(looseR, 'loose reason referenced by j.body.reason_refs must keep its id');
+  assert.deepEqual(p01Asset.related_judgments[0].body.reason_refs, ['r:peer-cal']);
+  const peerCalR = p01Asset.reasons.find(r => r.id === 'r:peer-cal');
+  assert.ok(peerCalR, 'peer calibration reason referenced by related_judgments[].body.reason_refs must keep its id');
+
+  // [P0-2] applyMultiSelectionBudget Tier 4 protects qualification_refs materials (both selected & peer)
+  //        AND floorBytes converges to an exact fixed point so retrying with maxBytes: err.floorBytes ALWAYS succeeds!
+  let multiSelFloor;
+  assert.throws(
+    () => composeMultiAssetSelection([{ compact: makeP01Fixture('asset:p02') }], { wireDedup: true, cacheStable: true, maxBytes: 9, budgetStrategy: 'degrade' }),
+    err => {
+      assert.equal(err.code, 'READ_BUDGET_INSUFFICIENT');
+      multiSelFloor = err.floorBytes;
+      return true;
+    },
+  );
+  const retriedSel = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:p02') }],
+    { wireDedup: true, cacheStable: true, maxBytes: multiSelFloor, budgetStrategy: 'degrade' },
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(retriedSel), 'utf8') <= multiSelFloor, 'retrying with maxBytes: err.floorBytes must succeed within budget');
+  assert.equal(retriedSel.truncation_diagnostic.actual_bytes, Buffer.byteLength(JSON.stringify(retriedSel), 'utf8'));
+  const keptMatIds = (retriedSel.assets[0].materials ?? []).map(m => m.id).sort();
+  assert.deepEqual(keptMatIds, ['mat:peer-qual', 'mat:qual-1'], 'Tier 4 MUST preserve qualification_refs materials while dropping mat:bg-1');
+  assert.equal(retriedSel.assets[0].examples, undefined, 'Tier 4 drops examples');
+
+  // [P0-2 + P0-3] Single-asset & multi-asset catalog_digest recomputed AFTER budget degradation,
+  //               AND applyMultiCatalogBudget floorBytes converges so maxBytes: err.floorBytes retry succeeds 100%!
+  const sCatRes = await readBrowser(sAdmitted.snapshot, request(sAsset, 'catalog'), control, sHost.provider);
+  const sCatMv = projectModelView(sCatRes, { mode: 'catalog' });
+  const longOrientation = { summary: 'Long expendable orientation summary for Tier-5 catalog budget degradation testing. '.repeat(8).trim() };
+  const sCatFull = compactReadResult(sCatMv, { envelope: sCatRes, orientation: longOrientation, cacheStable: true });
+  assert.equal(sha256JcsDigest(omitKey(sCatFull, 'catalog_digest')), sCatFull.catalog_digest, 'undegraded single catalog_digest matches');
+  const sCatFullBytes = Buffer.byteLength(JSON.stringify(sCatFull), 'utf8');
+  const sCatDeg = compactReadResult(sCatMv, { envelope: sCatRes, orientation: longOrientation, cacheStable: true, maxBytes: sCatFullBytes - 150, budgetStrategy: 'degrade' });
+  assert.equal(sCatDeg.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+  assert.equal(Buffer.byteLength(JSON.stringify(sCatDeg), 'utf8'), sCatDeg.truncation_diagnostic.actual_bytes);
+  assert.ok(Buffer.byteLength(JSON.stringify(sCatDeg), 'utf8') <= sCatFullBytes - 150);
+  assert.equal(
+    sha256JcsDigest(omitKey(sCatDeg, 'catalog_digest')),
+    sCatDeg.catalog_digest,
+    'single-asset degraded catalog_digest MUST match final degraded payload',
+  );
+
+  // Live Whitepaper 2.2.2 degraded catalog_digest verification when available
+  const wpPath = path.resolve(__dirname, '../../../../kdna-work/kdna-work/coworker/data/samples/kdna-whitepaper-2.2.2.zh-CN.kdna');
+  if (fs.existsSync(wpPath)) {
+    const sectionContract = require('../../kdna-core/src/public-contract/sections/contract.json');
+    const { admitSectionBytesNode, createNativeSectionByteReadAuthority } = require('../../kdna-core/src/public-contract/sections-bytes-node.js');
+    const { admitSectionRequest } = require('../../kdna-core/src/public-contract/sections-node.js');
+    const { admitRetainedSectionRequest, createRetainedSectionReadAuthority, prepareRetainedSectionRead } = require('../../kdna-core/src/public-contract/retained-sections-node.js');
+    const { readRetainedSection, createTrustedHostReadProvider } = require('../src/retained-sections-node.js');
+    const nTuple = sectionContract.module.versionTuple;
+    const adm = await admitSectionBytesNode(
+      new Uint8Array(fs.readFileSync(wpPath)),
+      admitSectionRequest({ request_id: 'wp:p03:adm', tuple: structuredClone(nTuple), budget_bytes: 24 * 1024 * 1024, mode: 'whole_asset', selection: null, handle: null }),
+      createNativeSectionByteReadAuthority(() => true),
+    );
+    const prep = await prepareRetainedSectionRead(
+      adm.snapshot,
+      admitRetainedSectionRequest({ request_id: 'wp:p03:cat', tuple: structuredClone(nTuple), budget_bytes: 24 * 1024 * 1024, mode: 'catalog', selection: null, handle: null }).request,
+      createRetainedSectionReadAuthority(() => true),
+    );
+    const wpCatEnv = await readRetainedSection(prep.prepared, createTrustedHostReadProvider({
+      observe: ({ request: reqObj, preparation }) => ({
+        host_id: 'host:p03', host_epoch: 'epoch:1', decision_id: 'dec:p03', operation_id: preparation.intent.operation_id,
+        request_id: reqObj.request_id, request_digest: preparation.request_digest, origin: preparation.origin,
+        intent_digest: preparation.intent_digest, asset: preparation.asset, tuple: preparation.tuple,
+        scope: [...new Set([...preparation.intent.projection_node_ids, ...preparation.intent.descriptor_node_ids, ...preparation.intent.issuable_handle_scopes.flatMap(t => t.scope)])].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
+        issued_at: 900, expires_at: 3600000, current_ms: 1000, decision: 'allow', policy_id: 'policy:p03',
+      }),
+      deliver: () => true,
+    }));
+    const wpMv = projectModelView(wpCatEnv, { mode: 'catalog' });
+    const wpFull = compactReadResult(wpMv, { envelope: wpCatEnv, cacheStable: true });
+    const wpFullBytes = Buffer.byteLength(JSON.stringify(wpFull), 'utf8');
+    const wpDeg = compactReadResult(wpMv, { envelope: wpCatEnv, cacheStable: true, maxBytes: wpFullBytes - 200, budgetStrategy: 'degrade' });
+    assert.equal(wpDeg.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+    assert.equal(sha256JcsDigest(omitKey(wpDeg, 'catalog_digest')), wpDeg.catalog_digest, 'wp 2.2.2 degraded catalog_digest must verify');
+  }
+
+  // Multi-asset catalog degrade: catalog_digest recomputed AND floorBytes fixed-point retry succeeds
+  const multiCatEntries = [
+    { file: 'a.kdna', compact: { ...sCatFull, asset: { ...sCatFull.asset, asset_id: 'asset:mc-a', summary: 'Summary A. '.repeat(25) } } },
+    { file: 'b.kdna', compact: { ...sCatFull, asset: { ...sCatFull.asset, asset_id: 'asset:mc-b', summary: 'Summary B. '.repeat(25) } } },
+  ];
+  const mcFull = composeMultiAssetCatalog(multiCatEntries, { cacheStable: true });
+  const mcFullBytes = Buffer.byteLength(JSON.stringify(mcFull), 'utf8');
+  const mcDeg = composeMultiAssetCatalog(multiCatEntries, { cacheStable: true, maxBytes: mcFullBytes - 300, budgetStrategy: 'degrade' });
+  assert.equal(mcDeg.truncation_diagnostic.code, 'READ_COMPACT_DEGRADED');
+  assert.equal(Buffer.byteLength(JSON.stringify(mcDeg), 'utf8'), mcDeg.truncation_diagnostic.actual_bytes);
+  assert.equal(
+    sha256JcsDigest(omitKey(mcDeg, 'catalog_digest')),
+    mcDeg.catalog_digest,
+    'multi-asset degraded catalog_digest MUST match final degraded payload',
+  );
+  let mcFloor;
+  assert.throws(
+    () => composeMultiAssetCatalog(multiCatEntries, { cacheStable: true, maxBytes: 9, budgetStrategy: 'degrade' }),
+    err => {
+      assert.equal(err.code, 'READ_BUDGET_INSUFFICIENT');
+      mcFloor = err.floorBytes;
+      return true;
+    },
+  );
+  const mcRetried = composeMultiAssetCatalog(multiCatEntries, { cacheStable: true, maxBytes: mcFloor, budgetStrategy: 'degrade' });
+  assert.ok(Buffer.byteLength(JSON.stringify(mcRetried), 'utf8') <= mcFloor, 'multi-asset catalog retry with maxBytes: err.floorBytes must succeed');
+  assert.equal(sha256JcsDigest(omitKey(mcRetried, 'catalog_digest')), mcRetried.catalog_digest);
+
+  // [P1-1] cacheStable: false + includeHandles: true MUST preserve handle_id (only strip when cacheStable: true or includeHandles: false)
+  const selWithHandles = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:handles') }],
+    { cacheStable: false, includeHandles: true, wireDedup: false },
+  );
+  assert.equal(selWithHandles.assets[0].judgments[0].handle_id, 'retained-handle:j1-live');
+  assert.equal(selWithHandles.assets[0].related_judgments[0].handle_id, 'retained-handle:peer-live');
+  assert.equal(selWithHandles.assets[0].deferred_summary.items[0].handle_id, 'retained-handle:def-live');
+  const selNoHandles = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:handles') }],
+    { cacheStable: false, includeHandles: false, wireDedup: false },
+  );
+  assert.equal(Object.hasOwn(selNoHandles.assets[0].judgments[0], 'handle_id'), false);
+  assert.equal(Object.hasOwn(selNoHandles.assets[0].deferred_summary.items[0], 'handle_id'), false);
+  const selCacheStable = composeMultiAssetSelection(
+    [{ compact: makeP01Fixture('asset:handles') }],
+    { cacheStable: true, includeHandles: true, wireDedup: false },
+  );
+  assert.equal(Object.hasOwn(selCacheStable.assets[0].judgments[0], 'handle_id'), false);
+  assert.equal(selCacheStable.assets[0].deferred_summary.items[0].expand_target, 'example:ex:def');
+  const catWithHandles = composeMultiAssetCatalog(
+    [{ file: 'h.kdna', compact: { ...sCatFull, deferred_summary: { items: [{ kind: 'example', id: 'ex:1', handle_id: 'retained-handle:cat-live' }] } } }],
+    { cacheStable: false, includeHandles: true },
+  );
+  assert.equal(catWithHandles.assets[0].deferred_summary.items[0].handle_id, 'retained-handle:cat-live');
+
+  // [P1-3] stripVolatileDeep omits undefined property values so sha256JcsDigest never throws INVALID_JSON
+  const strippedUndef = stripVolatileKeysFromAssetEntry({
+    a: 1,
+    b: undefined,
+    nested: { ok: 'yes', missing: undefined, arr: [1, undefined, 'x'] },
+    request_id: 'req:strip-me',
+  });
+  assert.equal(Object.hasOwn(strippedUndef.cleaned, 'b'), false);
+  assert.equal(Object.hasOwn(strippedUndef.cleaned.nested, 'missing'), false);
+  assert.deepEqual(strippedUndef.cleaned.nested.arr, [1, null, 'x']);
+  assert.match(sha256JcsDigest(strippedUndef.cleaned), /^sha256:[0-9a-f]{64}$/);
+});

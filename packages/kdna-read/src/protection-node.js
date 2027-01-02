@@ -7,8 +7,8 @@ const {clone,freeze,jcs}=require('./util.js');
 const delivery=require('./protected-delivery.js');
 const protectedHosts=new WeakMap(),handleOperations=new WeakMap();
 // Generated independent expectation. Do not derive this from the installed Core at runtime.
-const EXPECTED_PROTECTION = {"capabilities":["protected_admission","protected_operation","protected_production"],"contract":{"definition_digest":"sha256:65b9fbfe3b374655a3ea9818fb0d27fb0a46aeb32c44b750273770e3b5e2c123","id":"kdna.protection-admission/1","version":"1.0.0"},"implementation":{"package":"@aikdna/kdna-core","version":"0.39.2"},"kdfs":["scrypt-sha256","argon2id"],"profiles":["kdna.envelope.aead/0.1.0","kdna.envelope.external-grant/0.1.0","kdna.checksums.document/1@1.0.0","kdsig.ed25519/0.1.0"]}; // @protection-expectation
-const EXPECTED_READ_VERSION = "0.15.2"; // @protection-read-version
+const EXPECTED_PROTECTION = {"capabilities":["protected_admission","protected_operation","protected_production"],"contract":{"definition_digest":"sha256:d5f674b584a2e3f78130e3dad3b5c8b1c4c0c96b08bd7a69493cf536f3bedd31","id":"kdna.protection-admission/1","version":"1.0.0"},"implementation":{"package":"@aikdna/kdna-core","version":"0.39.3"},"kdfs":["scrypt-sha256","argon2id"],"profiles":["kdna.envelope.aead/0.1.0","kdna.envelope.external-grant/0.1.0","kdna.checksums.document/1@1.0.0","kdsig.ed25519/0.1.0"]}; // @protection-expectation
+const EXPECTED_READ_VERSION = "0.16.0"; // @protection-read-version
 const { sameInstallation: baseSameInstallation } = require('./installation.js');
 const readMeta = require('./version.js');
 const coreMeta = require('@aikdna/kdna-core/version');

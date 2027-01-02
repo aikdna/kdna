@@ -17,7 +17,8 @@
       "artifact_sha256": "08c8ea519867a5775c91cb9d93802276cda61fba6d3b281a2aa59267e2594b0c",
       "release_id": 506147439,
       "release_published_at": "2027-01-01T05:18:22Z",
-      "publish_run": 53093543420
+      "publish_run": 53093543420,
+      "candidate_version": "0.39.3"
     },
     {
       "unit": "read",
@@ -30,7 +31,8 @@
       "artifact_sha256": "f91bf4d77ea5d5fd7c0749b9df0bd7dc3cefb8b865a5b54e95bf6683c4270609",
       "release_id": 506159074,
       "release_published_at": "2027-01-01T05:26:16Z",
-      "publish_run": 53094357673
+      "publish_run": 53094357673,
+      "candidate_version": "0.16.0"
     },
     {
       "unit": "cli",

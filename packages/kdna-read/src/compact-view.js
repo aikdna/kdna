@@ -16,12 +16,36 @@ const {
   getSelectedExamples,
   jcs,
   normalizeDeferredDisplayName,
+  sha256JcsDigest,
   uint,
 } = require('./util.js');
 
 const COMPACT_READ_CONTRACT = 'kdna.read.compact/1.2.0';
 const OVERVIEW_READ_CONTRACT = 'kdna.read.overview/1.0.0';
 const MULTI_CATALOG_CONTRACT = 'kdna.read.multi-catalog/1';
+const MULTI_SELECTION_CONTRACT = 'kdna.read.multi-selection/1';
+const WIRE_DEDUP_CONTRACT = 'kdna.read.wire/2';
+const DECISION_RULE_ROLES = new Set(['decision_rule', '归结办法']);
+const isDecisionRuleComponent = c => isObject(c) && isNonEmptyText(c.role) && DECISION_RULE_ROLES.has(c.role.trim());
+const isCalibrationReason = r => isObject(r) && r.role === 'calibration';
+const CATALOG_VALUE_ORDER_ALLOWED_KEYS = new Set(['id', 'kind', 'name', 'subject', 'applies_to', 'value']);
+const isCatalogRenderedAssetValueOrder = sd => {
+  if (!isObject(sd) || sd.kind !== 'value_order' || sd.deferred === true) return false;
+  const isPureAssetScope =
+    sd.applies_to === undefined ||
+    (isObject(sd.applies_to) && sd.applies_to.kind === 'asset' && Object.keys(sd.applies_to).length === 1);
+  if (!isPureAssetScope) return false;
+  if (!Array.isArray(sd.value) || sd.value.length === 0 || !sd.value.every(isNonEmptyText)) return false;
+  return Object.keys(sd).every(k => CATALOG_VALUE_ORDER_ALLOWED_KEYS.has(k));
+};
+const computeCatalogDigestWithoutSelf = obj => {
+  const withoutDigest = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'catalog_digest' || v === undefined) continue;
+    withoutDigest[k] = v;
+  }
+  return sha256JcsDigest(withoutDigest);
+};
 const COMPACT_SOURCE_IDENTITY_MAX_BYTES = 120;
 const REALITY_FIRST_PREAMBLE = 'Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.';
 const MULTI_ASSET_SAFETY_GATE = 'Before returning selected_ids: [] across bound assets, scan every asset\'s catalog[] and catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry by (asset_id, judgment_id) — plus artifact_digest when multiple bound assets share the same asset_id — instead of returning [].';
@@ -282,7 +306,7 @@ function buildConflictWarning(peer, allRelationships) {
     : `Conflicts with ${counterparties.join(', ')}`;
 }
 
-function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
+function slimRelatedJudgment(judgment, { assetCreatorId, rawPeerNode, cacheStable = false, includeHandles = true } = {}) {
   const base = slimJudgmentSafetyBoilerplate(judgment, { assetCreatorId, isPeer: true });
   const srcBody = isObject(base.body) ? base.body : {};
   const slimBody = {};
@@ -291,11 +315,25 @@ function slimRelatedJudgment(judgment, { assetCreatorId } = {}) {
   if (srcBody.exceptions !== undefined) slimBody.exceptions = srcBody.exceptions;
   if (srcBody.misuse !== undefined) slimBody.misuse = srcBody.misuse;
   if (srcBody.markers !== undefined) slimBody.markers = srcBody.markers;
+  const peerMethod = isObject(srcBody.method)
+    ? srcBody.method
+    : (isObject(rawPeerNode?.value?.method) ? rawPeerNode.value.method : null);
+  if (peerMethod && Array.isArray(peerMethod.components)) {
+    const decisionRules = peerMethod.components.filter(isDecisionRuleComponent).map(deepCopy);
+    if (decisionRules.length > 0) {
+      slimBody.method = {
+        ...(peerMethod.method !== undefined ? { method: deepCopy(peerMethod.method) } : {}),
+        ...(peerMethod.term !== undefined ? { term: peerMethod.term } : {}),
+        components: decisionRules,
+      };
+    }
+  }
   const out = {
     id: base.id,
     focus: base.focus ?? null,
     ...(typeof base.state === 'string' ? { state: base.state } : {}),
-    ...(isNonEmptyText(base.handle_id) ? { handle_id: base.handle_id } : {}),
+    ...(!cacheStable && includeHandles && isNonEmptyText(base.handle_id) ? { handle_id: base.handle_id } : {}),
+    ...(cacheStable && isNonEmptyText(base.id) ? { expand_target: `judgment:${base.id}` } : {}),
     body: slimBody,
   };
   return out;
@@ -322,27 +360,38 @@ const STRIPPED_VOLATILE_KEYS = new Set([
   'operation_id',
   'host_epoch',
   'handle_id',
+  'issued_at',
+  'expires_at',
+  'capture_id',
+  'receipt_id',
+  'disclosed_at',
 ]);
 
-function stripVolatileDeep(value, extracted) {
+function stripVolatileDeep(value, extracted, { stripHandles = true } = {}) {
   if (Array.isArray(value)) {
-    return value.map(item => stripVolatileDeep(item, extracted));
+    return value.map(item => (item === undefined ? null : stripVolatileDeep(item, extracted, { stripHandles })));
   }
   if (!isObject(value)) return value;
   if (!extracted.requestId && isNonEmptyText(value.request_id)) extracted.requestId = value.request_id;
   if (!extracted.snapshotId && isNonEmptyText(value.snapshot_id)) extracted.snapshotId = value.snapshot_id;
   const cleaned = {};
   for (const [k, v] of Object.entries(value)) {
-    if (STRIPPED_VOLATILE_KEYS.has(k)) continue;
-    cleaned[k] = stripVolatileDeep(v, extracted);
+    if (v === undefined) continue;
+    if (STRIPPED_VOLATILE_KEYS.has(k)) {
+      if (k === 'handle_id' && !stripHandles) {
+        cleaned[k] = stripVolatileDeep(v, extracted, { stripHandles });
+      }
+      continue;
+    }
+    cleaned[k] = stripVolatileDeep(v, extracted, { stripHandles });
   }
   return cleaned;
 }
 
-function stripVolatileKeysFromAssetEntry(entry) {
+function stripVolatileKeysFromAssetEntry(entry, { stripHandles = true } = {}) {
   if (!isObject(entry)) return { cleaned: entry, requestId: null, snapshotId: null };
   const extracted = { requestId: null, snapshotId: null };
-  const cleaned = stripVolatileDeep(entry, extracted);
+  const cleaned = stripVolatileDeep(entry, extracted, { stripHandles });
   return { cleaned, requestId: extracted.requestId, snapshotId: extracted.snapshotId };
 }
 
@@ -441,13 +490,10 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
       removed.push('examples');
     }
     if (Array.isArray(target.materials) && targetKind !== 'material') {
-      const qualMatIds = new Set(
-        (target.judgments ?? []).flatMap(j =>
-          (j.body?.core_expression?.qualification_refs ?? [])
-            .filter(q => q?.kind === 'material' && isNonEmptyText(q.id))
-            .map(q => q.id)
-        )
-      );
+      const qualMatIds = collectQualifierMaterialIds([
+        ...(target.judgments ?? []),
+        ...(target.related_judgments ?? []),
+      ]);
       const kept = target.materials.filter(m => qualMatIds.has(m?.id));
       if (kept.length < target.materials.length) {
         if (kept.length) target.materials = kept;
@@ -459,19 +505,53 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
   });
   if (t4) return t4;
 
-  // Tier 3: selected judgment prose reasons & verbose method components (retain method term)
+  // Tier 3: non-calibration reasons & non-decision_rule method components
+  // (ALWAYS preserve calibration reasons and decision_rule components into Tier-0/1 floor!)
   const t3 = runTier(3, 'tier3_reasons_and_method_components', target => {
     const removed = [];
-    if (target.reasons !== undefined && targetKind !== 'reason') {
-      delete target.reasons;
-      removed.push('reasons');
+    if (Array.isArray(target.reasons) && targetKind !== 'reason') {
+      const keptCal = target.reasons.filter(isCalibrationReason);
+      if (keptCal.length < target.reasons.length) {
+        if (keptCal.length > 0) {
+          target.reasons = keptCal;
+          removed.push('reasons:non_calibration');
+        } else {
+          delete target.reasons;
+          removed.push('reasons');
+        }
+      }
     }
     let trimmedMethods = 0;
     for (const j of target.judgments ?? []) {
+      if (Array.isArray(j.body?.reasons) && targetKind !== 'reason') {
+        const keptCal = j.body.reasons.filter(isCalibrationReason);
+        if (keptCal.length < j.body.reasons.length) {
+          if (keptCal.length > 0) {
+            j.body.reasons = keptCal;
+            if (!removed.includes('reasons:non_calibration')) removed.push('reasons:non_calibration');
+          } else {
+            delete j.body.reasons;
+            if (!removed.includes('reasons') && !removed.includes('reasons:non_calibration')) removed.push('reasons');
+          }
+        }
+      }
       if (isObject(j.body?.method) && (j.body.method.components || j.body.method.bindings || j.body.method.units || j.body.method.plan)) {
-        j.body.method = j.body.method.method !== undefined ? { method: j.body.method.method } : undefined;
-        if (j.body.method === undefined) delete j.body.method;
-        trimmedMethods++;
+        const existingComps = Array.isArray(j.body.method.components) ? j.body.method.components : [];
+        const keptRules = existingComps.filter(isDecisionRuleComponent);
+        const hadDroppableComps = keptRules.length < existingComps.length;
+        const hadDroppableOther = Boolean(j.body.method.bindings || j.body.method.units || j.body.method.plan);
+        if (hadDroppableComps || hadDroppableOther) {
+          const nextMethod = {};
+          if (j.body.method.method !== undefined) nextMethod.method = j.body.method.method;
+          if (j.body.method.term !== undefined) nextMethod.term = j.body.method.term;
+          if (keptRules.length > 0) nextMethod.components = keptRules;
+          if (Object.keys(nextMethod).length > 0) {
+            j.body.method = nextMethod;
+          } else {
+            delete j.body.method;
+          }
+          trimmedMethods++;
+        }
       }
     }
     if (trimmedMethods) removed.push('judgments[].body.method.components');
@@ -488,6 +568,10 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
       if (term === 'conflict' || term === 'qualify') {
         for (const participant of rel.participants ?? []) {
           if (isNonEmptyText(participant?.judgment_ref)) brakeIds.add(participant.judgment_ref);
+          else if (typeof participant === 'string') {
+            const sep = participant.indexOf(':');
+            if (sep > 0 && sep + 1 < participant.length) brakeIds.add(participant.slice(sep + 1));
+          }
         }
       }
     }
@@ -564,7 +648,7 @@ function applyBudget(compact, maxBytes, budgetStrategy, targetKind) {
   });
 }
 
-function buildTargetCompact(view, byRole, target, { includeHandles, trust, declaration, overview }) {
+function buildTargetCompact(view, byRole, target, { includeHandles, trust, declaration, overview, cacheStable = false }) {
   const rows = role => [...(byRole.get(role)?.values() ?? [])];
   const values = (role, include = () => true) => rows(role).filter(include).map(row => row.value);
   const { fingerprint } = view;
@@ -599,8 +683,10 @@ function buildTargetCompact(view, byRole, target, { includeHandles, trust, decla
       targetOmitted,
       'Omit --expand-target or use --view full to read the complete expanded envelope.',
     );
-    obj.request_id = fingerprint.request_id;
-    obj.snapshot_id = fingerprint.snapshot_id;
+    if (!cacheStable) {
+      obj.request_id = fingerprint.request_id;
+      obj.snapshot_id = fingerprint.snapshot_id;
+    }
     return obj;
   };
 
@@ -933,7 +1019,7 @@ function collectQualifierMaterialIds(judgments) {
   return ids;
 }
 
-function toDeferredStub(targetKind, item, { handleMap, includeHandles, kindField } = {}) {
+function toDeferredStub(targetKind, item, { handleMap, includeHandles, kindField, cacheStable = false } = {}) {
   const stub = { id: item.id };
   const emittedKind = kindField !== undefined ? kindField : item.kind;
   if (isNonEmptyText(emittedKind)) stub.kind = emittedKind;
@@ -941,7 +1027,11 @@ function toDeferredStub(targetKind, item, { handleMap, includeHandles, kindField
   if (isNonEmptyText(item.version)) stub.version = item.version;
   if (isNonEmptyText(item.uri)) stub.uri = item.uri;
   stub.deferred = true;
-  if (includeHandles && handleMap) {
+  if (cacheStable) {
+    if (isNonEmptyText(targetKind) && isNonEmptyText(item.id)) {
+      stub.expand_target = `${targetKind}:${item.id}`;
+    }
+  } else if (includeHandles && handleMap) {
     const handleId = handleMap.get(`${targetKind}:${item.id}`);
     if (isNonEmptyText(handleId)) stub.handle_id = handleId;
   }
@@ -997,6 +1087,7 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
   let conflictCount = 0;
   let qualifyCount = 0;
   let exceptionCount = 0;
+  let calibrationCount = 0;
   if (hasHints) {
     for (const row of rawCatalog) {
       const h = routingHints[row?.judgment_id];
@@ -1005,6 +1096,7 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
       if (h.has_conflict) conflictCount++;
       if (h.has_qualify) qualifyCount++;
       if (h.has_exception) exceptionCount++;
+      if (h.has_calibration) calibrationCount++;
     }
   }
   const allHaveBoundary = hasHints && rawCatalog.length > 0 && boundedCount === rawCatalog.length;
@@ -1023,6 +1115,7 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
         if (h.has_qualify) out.has_qualify = true;
         if (h.has_boundary && !allHaveBoundary) out.has_boundary = true;
         if (h.has_exception) out.has_exception = true;
+        if (h.has_calibration) out.has_calibration = true;
       }
     }
     return out;
@@ -1038,6 +1131,7 @@ function buildCatalogProjection(rawCatalog, routingHints, { includeCatalogHints 
           qualify: qualifyCount,
           boundary: boundedCount,
           exception: exceptionCount,
+          ...(calibrationCount > 0 ? { calibration: calibrationCount } : {}),
         },
         routing_guidance: {
           abstain_safety_gate: CATALOG_ROUTING_GUIDANCE.abstain_safety_gate,
@@ -1090,6 +1184,9 @@ function compactReadResult(view, options = {}) {
     target,
     envelope,
     orientation,
+    cacheStable = false,
+    wireDedup = false,
+    catalogDigest,
   } = options ?? {};
 
   if (maxBytes !== undefined && !uint(maxBytes)) throw new TypeError('maxBytes must be a non-negative safe integer');
@@ -1098,6 +1195,11 @@ function compactReadResult(view, options = {}) {
   if (typeof includeCatalogHints !== 'boolean') throw new TypeError('includeCatalogHints must be a boolean');
   if (typeof includeCatalogSection !== 'boolean') throw new TypeError('includeCatalogSection must be a boolean');
   if (typeof includeExamples !== 'boolean') throw new TypeError('includeExamples must be a boolean');
+  if (typeof cacheStable !== 'boolean') throw new TypeError('cacheStable must be a boolean');
+  if (typeof wireDedup !== 'boolean') throw new TypeError('wireDedup must be a boolean');
+  if (catalogDigest !== undefined && !isNonEmptyText(catalogDigest)) {
+    throw new TypeError('catalogDigest must be a non-empty string');
+  }
   if (maxInlineBrakeHops !== undefined && (!Number.isSafeInteger(maxInlineBrakeHops) || maxInlineBrakeHops < 1)) {
     throw new TypeError('maxInlineBrakeHops must be a positive safe integer');
   }
@@ -1107,6 +1209,7 @@ function compactReadResult(view, options = {}) {
   if (view?.view_contract !== MODEL_VIEW_CONTRACT || view.view !== 'body' ||
       !['ready', 'catalog_only'].includes(view.status) || !isObject(view.content)) return view;
 
+  const effectiveIncludeHandles = cacheStable ? false : includeHandles;
   const { content, fingerprint } = view;
   const byRole = new Map();
   for (const row of [...(content.declarations ?? []), ...(content.closure ?? [])]) {
@@ -1123,7 +1226,13 @@ function compactReadResult(view, options = {}) {
   const trust = fingerprint.trust ?? extractTrustSummary(envelope?.envelope ?? envelope) ?? undefined;
 
   if (target !== undefined) {
-    const focused = buildTargetCompact(view, byRole, target, { includeHandles, trust, declaration, overview });
+    const focused = buildTargetCompact(view, byRole, target, {
+      includeHandles: effectiveIncludeHandles,
+      trust,
+      declaration,
+      overview,
+      cacheStable,
+    });
     return applyBudget(focused, maxBytes, budgetStrategy, target.kind);
   }
 
@@ -1133,7 +1242,7 @@ function compactReadResult(view, options = {}) {
   const isExactSelection = selectedIds.length > 0;
 
   const judgmentsById = new Map(rows('judgment').map(node => {
-    const mapped = mapJudgmentNode(node, includeHandles);
+    const mapped = mapJudgmentNode(node, effectiveIncludeHandles);
     return [mapped.id, mapped];
   }));
   let judgments = isExactSelection ? selectedIds.map(id => judgmentsById.get(id)).filter(Boolean) : [...judgmentsById.values()];
@@ -1142,8 +1251,24 @@ function compactReadResult(view, options = {}) {
   const allDependencies = values('dependency');
   const revisions = values('revision');
   const rawEnv = isObject(envelope?.envelope) ? envelope.envelope : (isObject(envelope) ? envelope : null);
-  const targetHandleMap = includeHandles ? resolveTargetHandleMap(content, rawEnv) : null;
-  const judgmentHandleMap = includeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
+  const targetHandleMap = effectiveIncludeHandles ? resolveTargetHandleMap(content, rawEnv) : null;
+  const judgmentHandleMap = effectiveIncludeHandles ? resolveJudgmentHandleMap(content, rawEnv) : null;
+
+  const rawPeerJudgmentById = new Map();
+  const rawClosureReasons = [];
+  if (Array.isArray(rawEnv?.content?.closure)) {
+    for (const row of rawEnv.content.closure) {
+      if (!isObject(row?.value)) continue;
+      if (row.role === 'judgment') {
+        const jid = row.value.id ?? row.target?.id;
+        if (isNonEmptyText(jid) && !rawPeerJudgmentById.has(jid)) {
+          rawPeerJudgmentById.set(jid, row);
+        }
+      } else if (row.role === 'reason') {
+        rawClosureReasons.push(row.value);
+      }
+    }
+  }
 
   let relatedJudgments = allRelatedJudgments;
   const foldedTransitiveJudgments = [];
@@ -1158,13 +1283,14 @@ function compactReadResult(view, options = {}) {
         relatedJudgments.push(peer);
       } else {
         foldedSet.add(peer.id);
-        const handleId = includeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
+        const handleId = effectiveIncludeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
         const conflictWarning = buildConflictWarning(peer, allRelationships);
         foldedTransitiveJudgments.push({
           id: peer.id,
           focus: peer.focus ?? null,
           hop,
-          ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+          ...(!cacheStable && isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+          ...(cacheStable && isNonEmptyText(peer.id) ? { expand_target: `judgment:${peer.id}` } : {}),
           ...(isNonEmptyText(conflictWarning) ? { conflict_warning: conflictWarning } : {}),
         });
       }
@@ -1198,14 +1324,15 @@ function compactReadResult(view, options = {}) {
     relatedJudgments = relatedJudgments.map(peer => {
       if (supportPeerIds.has(peer.id) && !brakeOrDepIds.has(peer.id)) {
         degradedSupportPeerIds.add(peer.id);
-        const handleId = includeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
+        const handleId = effectiveIncludeHandles ? (peer.handle_id ?? judgmentHandleMap?.get(peer.id)) : undefined;
         return {
           id: peer.id,
           focus: peer.focus ?? null,
           ...(typeof peer.state === 'string' ? { state: peer.state } : {}),
           relation: 'support',
           deferred: true,
-          ...(isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+          ...(!cacheStable && isNonEmptyText(handleId) ? { handle_id: handleId } : {}),
+          ...(cacheStable && isNonEmptyText(peer.id) ? { expand_target: `judgment:${peer.id}` } : {}),
         };
       }
       return peer;
@@ -1291,11 +1418,18 @@ function compactReadResult(view, options = {}) {
       return slimmed;
     });
     relatedJudgments = relatedJudgments.map(rj =>
-      rj?.deferred === true ? rj : slimRelatedJudgment(rj, { assetCreatorId })
+      rj?.deferred === true
+        ? rj
+        : slimRelatedJudgment(rj, {
+            assetCreatorId,
+            rawPeerNode: rawPeerJudgmentById.get(rj.id),
+            cacheStable,
+            includeHandles: effectiveIncludeHandles,
+          })
     );
     sharedDeclarations = sharedDeclarations.map(sd => {
       if (sd?.kind === 'worldview') {
-        return toDeferredStub('shared_declaration', { id: sd.id, name: sd.name, kind: sd.kind }, { handleMap: targetHandleMap, includeHandles });
+        return toDeferredStub('shared_declaration', { id: sd.id, name: sd.name, kind: sd.kind }, { handleMap: targetHandleMap, includeHandles: effectiveIncludeHandles, cacheStable });
       }
       let copy = null;
       if (primarySubjectJcs && isObject(sd?.subject) && jcs(sd.subject) === primarySubjectJcs) {
@@ -1345,6 +1479,8 @@ function compactReadResult(view, options = {}) {
       examples = [];
     }
 
+    const keptInlineIds = new Set([...selectedSet, ...relatedJudgments.filter(r => r?.deferred !== true).map(r => r.id)]);
+    const keptInlinePeerIds = new Set([...keptInlineIds].filter(id => !selectedSet.has(id)));
     const selectedReasonRefIds = new Set(
       judgments.flatMap(j => [
         ...(j.body?.reason_refs ?? []),
@@ -1353,9 +1489,29 @@ function compactReadResult(view, options = {}) {
           .map(c => c.content_ref.id),
       ]).filter(isNonEmptyText)
     );
-    reasons = reasons.filter(r => selectedSet.has(r.judgment_ref) || selectedReasonRefIds.has(r.id));
+    const peerReasonRefIds = new Set();
+    for (const peerId of keptInlinePeerIds) {
+      const rawPeer = rawPeerJudgmentById.get(peerId);
+      for (const ref of rawPeer?.value?.reason_refs ?? []) {
+        if (isNonEmptyText(ref)) peerReasonRefIds.add(ref);
+      }
+    }
+    const reasonPool = [];
+    const seenReasonIds = new Set();
+    for (const r of [...reasons, ...rawClosureReasons]) {
+      if (!isObject(r)) continue;
+      if (isNonEmptyText(r.id)) {
+        if (seenReasonIds.has(r.id)) continue;
+        seenReasonIds.add(r.id);
+      }
+      reasonPool.push(r);
+    }
+    reasons = reasonPool.filter(r =>
+      selectedSet.has(r.judgment_ref) ||
+      selectedReasonRefIds.has(r.id) ||
+      (isCalibrationReason(r) && (keptInlinePeerIds.has(r.judgment_ref) || peerReasonRefIds.has(r.id)))
+    );
 
-    const keptInlineIds = new Set([...selectedSet, ...relatedJudgments.filter(r => r?.deferred !== true).map(r => r.id)]);
     relationships = relationships
       .filter(rel => {
         const participants = (rel?.participants ?? []).map(p => p?.judgment_ref).filter(isNonEmptyText);
@@ -1392,12 +1548,16 @@ function compactReadResult(view, options = {}) {
       .map(m =>
         qualMatIds.has(m.id)
           ? m
-          : toDeferredStub('material', m, { handleMap: targetHandleMap, includeHandles })
+          : toDeferredStub('material', m, { handleMap: targetHandleMap, includeHandles: effectiveIncludeHandles, cacheStable })
       );
 
     const keptReasonIds = new Set(reasons.map(r => r.id));
     const keptMatIds = new Set(materials.map(m => m.id));
-    const keptCompIds = new Set(judgments.flatMap(j => (j.body?.method?.components ?? []).map(c => c?.id)).filter(isNonEmptyText));
+    const keptCompIds = new Set(
+      [...judgments, ...relatedJudgments.filter(r => r?.deferred !== true)]
+        .flatMap(j => (j.body?.method?.components ?? []).map(c => c?.id))
+        .filter(isNonEmptyText)
+    );
     const keptSdIds = new Set(sharedDeclarations.map(s => s?.id).filter(isNonEmptyText));
     const keptExIds = new Set(examples.map(e => e?.id).filter(isNonEmptyText));
     const keptExResultIds = new Set(examples.flatMap(e => (e.results ?? []).map(r => r?.id)).filter(isNonEmptyText));
@@ -1422,7 +1582,7 @@ function compactReadResult(view, options = {}) {
       .filter(s => neededSourceIds.has(s.id))
       .map(s => {
         if (typeof s?.identity === 'string' && utf8.encode(s.identity).length > COMPACT_SOURCE_IDENTITY_MAX_BYTES) {
-          return toDeferredStub('source', s, { handleMap: targetHandleMap, includeHandles });
+          return toDeferredStub('source', s, { handleMap: targetHandleMap, includeHandles: effectiveIncludeHandles, cacheStable });
         }
         return s;
       });
@@ -1559,7 +1719,10 @@ function compactReadResult(view, options = {}) {
       const clean = { ...item };
       if (isExactSelection && normalizedName === item.id) delete clean.display_name;
       else clean.display_name = normalizedName;
-      if (!includeHandles) delete clean.handle_id;
+      if (!effectiveIncludeHandles) delete clean.handle_id;
+      if (cacheStable && isNonEmptyText(item.kind) && isNonEmptyText(item.id)) {
+        clean.expand_target = `${item.kind}:${item.id}`;
+      }
       items.push(clean);
     }
     compact.deferred_summary = {
@@ -1620,10 +1783,33 @@ function compactReadResult(view, options = {}) {
     fullReadHint = 'Expand deferred targets via --expand-target <kind>:<id>, or use --mode exact_selection --judgment-id <id> to load judgment bodies.';
   }
   finalizeTruncationFields(compact, omittedFields, fullReadHint);
-  compact.request_id = fingerprint.request_id;
-  compact.snapshot_id = fingerprint.snapshot_id;
+  if (isCatalogMode && cacheStable) {
+    compact.catalog_digest = computeCatalogDigestWithoutSelf(compact);
+  }
+  if (!cacheStable) {
+    compact.request_id = fingerprint.request_id;
+    compact.snapshot_id = fingerprint.snapshot_id;
+  }
 
-  return applyBudget(compact, maxBytes, budgetStrategy, null);
+  if (wireDedup && !isCatalogMode) {
+    const flattened = flattenCompactForWire2(compact, {
+      catalogDigest,
+      dedupEnvelope: isNonEmptyText(catalogDigest),
+      singleAssetRoot: true,
+      rawEnv,
+    });
+    if (!cacheStable) {
+      flattened.request_id = fingerprint.request_id;
+      flattened.snapshot_id = fingerprint.snapshot_id;
+    }
+    return applyBudget(flattened, maxBytes, budgetStrategy, null);
+  }
+
+  const budgeted = applyBudget(compact, maxBytes, budgetStrategy, null);
+  if (isCatalogMode && cacheStable && isObject(budgeted) && Object.hasOwn(budgeted, 'catalog_digest')) {
+    budgeted.catalog_digest = computeCatalogDigestWithoutSelf(budgeted);
+  }
+  return budgeted;
 }
 
 function observedDigestsFrom(source) {
@@ -1703,10 +1889,10 @@ function applyOverviewBudget(overviewObj, maxBytes, budgetStrategy) {
         if (changed) removed.push(label);
         return changed;
       };
-      stripHeaderFields(target.examples, ['handle_id', 'display_name'], 'examples[].auxiliary');
-      stripHeaderFields(target.sources, ['handle_id', 'identity', 'author', 'published_at'], 'sources[].auxiliary');
-      stripHeaderFields(target.revisions, ['handle_id', 'summary'], 'revisions[].auxiliary');
-      stripHeaderFields(target.shared_declarations, ['handle_id', 'summary'], 'shared_declarations[].auxiliary');
+      stripHeaderFields(target.examples, ['handle_id', 'expand_target', 'display_name'], 'examples[].auxiliary');
+      stripHeaderFields(target.sources, ['handle_id', 'expand_target', 'identity', 'author', 'published_at'], 'sources[].auxiliary');
+      stripHeaderFields(target.revisions, ['handle_id', 'expand_target', 'summary'], 'revisions[].auxiliary');
+      stripHeaderFields(target.shared_declarations, ['handle_id', 'expand_target', 'summary'], 'shared_declarations[].auxiliary');
       return removed;
     });
     if (t5Prose) return t5Prose;
@@ -1816,11 +2002,15 @@ function projectAssetOverview(input, options = {}) {
     includeHandles = true,
     envelope,
     orientation,
+    cacheStable = false,
   } = options ?? {};
 
   if (maxBytes !== undefined && !uint(maxBytes)) throw new TypeError('maxBytes must be a non-negative safe integer');
   if (!BUDGET_STRATEGIES.includes(budgetStrategy)) throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
   if (typeof includeHandles !== 'boolean') throw new TypeError('includeHandles must be a boolean');
+  if (typeof cacheStable !== 'boolean') throw new TypeError('cacheStable must be a boolean');
+
+  const effectiveIncludeHandles = cacheStable ? false : includeHandles;
 
   if (!isObject(input)) return input;
 
@@ -1882,7 +2072,7 @@ function projectAssetOverview(input, options = {}) {
 
   // Build handle lookup map (kind:id -> handle_id) from raw envelope handles, asset_index, or deferred_summary.
   const handlesByKey = new Map();
-  if (includeHandles) {
+  if (effectiveIncludeHandles) {
     const indexPool = [
       ...(Array.isArray(rawEnv?.content?.asset_index) ? rawEnv.content.asset_index : []),
       ...(Array.isArray(content?.asset_index) ? content.asset_index : []),
@@ -1914,11 +2104,12 @@ function projectAssetOverview(input, options = {}) {
   const withHandle = (kind, list) =>
     (list ?? []).map(item => {
       const copy = deepCopy(item);
-      if (includeHandles && isNonEmptyText(copy.id)) {
+      delete copy.handle_id;
+      if (effectiveIncludeHandles && isNonEmptyText(copy.id)) {
         const hid = handlesByKey.get(`${kind}:${copy.id}`);
         if (hid) copy.handle_id = hid;
-      } else {
-        delete copy.handle_id;
+      } else if (cacheStable && isNonEmptyText(copy.id)) {
+        copy.expand_target = `${kind}:${copy.id}`;
       }
       return copy;
     });
@@ -2027,8 +2218,10 @@ function projectAssetOverview(input, options = {}) {
     overviewOmitted,
     'Use --mode exact_selection --judgment-id <id> or --mode whole_asset to read full judgment statements.',
   );
-  if (isNonEmptyText(requestId)) overviewObj.request_id = requestId;
-  if (isNonEmptyText(snapshotId)) overviewObj.snapshot_id = snapshotId;
+  if (!cacheStable) {
+    if (isNonEmptyText(requestId)) overviewObj.request_id = requestId;
+    if (isNonEmptyText(snapshotId)) overviewObj.snapshot_id = snapshotId;
+  }
 
   return applyOverviewBudget(overviewObj, maxBytes, budgetStrategy);
 }
@@ -2044,24 +2237,37 @@ function applyMultiCatalogBudget(batchObj, maxBytes, budgetStrategy) {
       requiredBytes: initialBytes,
     });
   }
-  const degraded = deepCopy(batchObj);
+  let degraded = deepCopy(batchObj);
   const tiersApplied = [];
   const omitted = [];
+  let bestDiagBytes = Infinity;
+  const makeDiag = () => ({
+    code: 'READ_COMPACT_DEGRADED',
+    policy: 'rfc-0005-safety-first',
+    budget_bytes: maxBytes,
+    untruncated_bytes: initialBytes,
+    tiers_applied: [...tiersApplied],
+    omitted: deepCopy(omitted),
+    safety_floor_preserved: true,
+  });
   const tryTier = (tierNum, name, mutate) => {
+    const snapDegraded = deepCopy(degraded);
+    const snapTiersLen = tiersApplied.length;
+    const snapOmittedLen = omitted.length;
     const removed = mutate(degraded);
-    if (!removed.length) return false;
+    if (!removed || !removed.length) return false;
     tiersApplied.push(name);
     omitted.push({ tier: tierNum, fields: removed });
-    const bytes = measureWithDiagnostic(degraded, {
-      code: 'READ_COMPACT_DEGRADED',
-      policy: 'rfc-0005-safety-first',
-      budget_bytes: maxBytes,
-      untruncated_bytes: initialBytes,
-      tiers_applied: [...tiersApplied],
-      omitted: deepCopy(omitted),
-      safety_floor_preserved: true,
-    });
-    return bytes <= maxBytes;
+    const curBytes = measureWithDiagnostic(degraded, makeDiag());
+    if (curBytes <= maxBytes) return true;
+    if (snapTiersLen > 0 && curBytes >= bestDiagBytes) {
+      degraded = snapDegraded;
+      tiersApplied.length = snapTiersLen;
+      omitted.length = snapOmittedLen;
+      return false;
+    }
+    bestDiagBytes = Math.min(bestDiagBytes, curBytes);
+    return false;
   };
   const assetPayloadOf = item => (isObject(item?.catalog) ? item.catalog : item);
   if (tryTier(3, 'tier3_multi_catalog_aux_metadata', target => {
@@ -2092,15 +2298,13 @@ function applyMultiCatalogBudget(batchObj, maxBytes, budgetStrategy) {
     return [...new Set(removed)];
   })) return degraded;
 
-  const floorBytes = measureWithDiagnostic(degraded, {
-    code: 'READ_COMPACT_DEGRADED',
-    policy: 'rfc-0005-safety-first',
-    budget_bytes: maxBytes,
-    untruncated_bytes: initialBytes,
-    tiers_applied: [...tiersApplied],
-    omitted: deepCopy(omitted),
-    safety_floor_preserved: true,
-  });
+  let floorBytes = measureWithDiagnostic(degraded, makeDiag());
+  const floorProbe = deepCopy(degraded);
+  for (let i = 0; i < 4; i++) {
+    const next = measureWithDiagnostic(floorProbe, { ...makeDiag(), budget_bytes: floorBytes });
+    if (next === floorBytes) break;
+    floorBytes = next;
+  }
   throw Object.assign(new RangeError('Multi-asset compact catalog safety floor exceeds maxBytes'), {
     code: 'READ_BUDGET_INSUFFICIENT',
     requiredBytes: initialBytes,
@@ -2237,7 +2441,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
   }
   const {
     requestId,
-    order = 'preserve',
+    order: rawOrder,
     includePrecedenceNotice = true,
     compact = true,
     includeHandles = false,
@@ -2245,7 +2449,14 @@ function composeMultiAssetCatalog(entries, options = {}) {
     includeCatalogSection = false,
     maxBytes,
     budgetStrategy = 'reject',
+    cacheStable = false,
   } = options ?? {};
+
+  if (typeof cacheStable !== 'boolean') {
+    throw new TypeError('cacheStable must be a boolean');
+  }
+  const order = rawOrder === undefined ? (cacheStable ? 'deterministic' : 'preserve') : rawOrder;
+  const effectiveIncludeHandles = cacheStable ? false : includeHandles;
 
   if (!MULTI_CATALOG_ORDERS.includes(order)) {
     throw new TypeError("order must be 'preserve' or 'deterministic'");
@@ -2279,26 +2490,28 @@ function composeMultiAssetCatalog(entries, options = {}) {
     if (rawEntry.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view === 'body') {
       const projected = compact
         ? compactReadResult(rawEntry, {
-            includeHandles,
+            includeHandles: effectiveIncludeHandles,
             includeCatalogHints,
             includeCatalogSection,
+            cacheStable,
           })
         : rawEntry;
-      const stripped = stripVolatileKeysFromAssetEntry(projected);
+      const stripped = stripVolatileKeysFromAssetEntry(projected, { stripHandles: !effectiveIncludeHandles });
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = stripped.cleaned;
     } else if (isObject(rawEntry.view) && rawEntry.view.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view.view === 'body') {
       const projected = compact
         ? compactReadResult(rawEntry.view, {
-            includeHandles,
+            includeHandles: effectiveIncludeHandles,
             includeCatalogHints,
             includeCatalogSection,
             envelope: rawEntry.envelope,
             orientation: rawEntry.orientation,
+            cacheStable,
           })
         : rawEntry.view;
-      const stripped = stripVolatileKeysFromAssetEntry(projected);
+      const stripped = stripVolatileKeysFromAssetEntry(projected, { stripHandles: !effectiveIncludeHandles });
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = {
@@ -2310,7 +2523,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
         ...stripped.cleaned,
       };
     } else if (isObject(rawEntry.compact)) {
-      const stripped = stripVolatileKeysFromAssetEntry(rawEntry.compact);
+      const stripped = stripVolatileKeysFromAssetEntry(rawEntry.compact, { stripHandles: !effectiveIncludeHandles });
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = {
@@ -2322,11 +2535,23 @@ function composeMultiAssetCatalog(entries, options = {}) {
         ...stripped.cleaned,
       };
     } else {
-      const stripped = stripVolatileKeysFromAssetEntry(rawEntry);
+      const stripped = stripVolatileKeysFromAssetEntry(rawEntry, { stripHandles: !effectiveIncludeHandles });
       if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
       if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
       item = stripped.cleaned;
       if (isNonEmptyText(safeFile)) item.file = safeFile;
+    }
+
+    if (cacheStable && Array.isArray(item?.deferred_summary?.items)) {
+      item.deferred_summary.items = item.deferred_summary.items.map(it => {
+        if (!isObject(it)) return it;
+        const next = { ...it };
+        delete next.handle_id;
+        if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.kind) && isNonEmptyText(next.id)) {
+          next.expand_target = `${next.kind}:${next.id}`;
+        }
+        return next;
+      });
     }
 
     if (!extractedSnapId) {
@@ -2365,6 +2590,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
   let totalQualifies = 0;
   let totalBoundaries = 0;
   let totalExceptions = 0;
+  let totalCalibrations = 0;
   const assetBoundariesSummary = [];
   const omittedSet = new Set();
   let anyTruncated = false;
@@ -2392,6 +2618,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
     totalQualifies += Number.isSafeInteger(rs?.counts?.qualify) ? rs.counts.qualify : rows.filter(r => r?.has_qualify === true).length;
     totalBoundaries += Number.isSafeInteger(rs?.counts?.boundary) ? rs.counts.boundary : rows.filter(r => r?.has_boundary === true).length;
     totalExceptions += Number.isSafeInteger(rs?.counts?.exception) ? rs.counts.exception : rows.filter(r => r?.has_exception === true).length;
+    totalCalibrations += Number.isSafeInteger(rs?.counts?.calibration) ? rs.counts.calibration : rows.filter(r => r?.has_calibration === true).length;
 
     const aid = payloadRef?.asset?.asset_id ?? payloadRef?.fingerprint?.asset?.asset_id ?? item?.asset_id ?? null;
     if (Array.isArray(rs?.asset_boundaries) && rs.asset_boundaries.length) {
@@ -2431,6 +2658,7 @@ function composeMultiAssetCatalog(entries, options = {}) {
         qualify: totalQualifies,
         boundary: totalBoundaries,
         exception: totalExceptions,
+        ...(totalCalibrations > 0 ? { calibration: totalCalibrations } : {}),
       },
       routing_guidance: {
         abstain_safety_gate: CATALOG_ROUTING_GUIDANCE.abstain_safety_gate,
@@ -2444,10 +2672,923 @@ function composeMultiAssetCatalog(entries, options = {}) {
     ...(anyTruncated ? { full_read_hint: 'Inspect individual assets with --mode exact_selection --artifact-digest <sha256:...> --judgment-id <id>.' } : {}),
     action_authorized: false,
   };
-  if (isNonEmptyText(resolvedRequestId)) out.request_id = resolvedRequestId;
-  out.snapshot_ids = snapshotIds;
+  if (cacheStable) {
+    out.catalog_digest = computeCatalogDigestWithoutSelf(out);
+  } else {
+    if (isNonEmptyText(resolvedRequestId)) out.request_id = resolvedRequestId;
+    out.snapshot_ids = snapshotIds;
+  }
 
-  return applyMultiCatalogBudget(out, maxBytes, budgetStrategy);
+  const budgeted = applyMultiCatalogBudget(out, maxBytes, budgetStrategy);
+  if (cacheStable && isObject(budgeted) && Object.hasOwn(budgeted, 'catalog_digest')) {
+    budgeted.catalog_digest = computeCatalogDigestWithoutSelf(budgeted);
+  }
+  return budgeted;
+}
+
+function compactTrustBadge(trust, rawEnv = null) {
+  const sigFromEnv = rawEnv?.verification?.origin_verification?.signature_integrity ?? rawEnv?.verification?.signature_integrity ?? null;
+  const sig = isNonEmptyText(trust?.signature_status)
+    ? trust.signature_status.trim()
+    : (isNonEmptyText(sigFromEnv?.status) ? sigFromEnv.status.trim() : '');
+  const rawFp = isNonEmptyText(trust?.key_fingerprint)
+    ? trust.key_fingerprint.trim()
+    : isNonEmptyText(trust?.public_key_fingerprint)
+      ? trust.public_key_fingerprint.trim()
+      : isNonEmptyText(trust?.signer_fingerprint)
+        ? trust.signer_fingerprint.trim()
+        : (isNonEmptyText(sigFromEnv?.key_fingerprint) ? sigFromEnv.key_fingerprint.trim() : null);
+  const shortFp = rawFp ? rawFp.replace(/^sha256:/i, '').slice(0, 12) : null;
+  if (sig === 'verified_pinned_key' || sig === 'verified') {
+    return shortFp ? `verified:${shortFp}` : 'verified';
+  }
+  if (sig === 'verified_self_key' || sig === 'self_signed') {
+    return 'self_signed';
+  }
+  if (!sig || sig === 'absent' || sig === 'unsigned') {
+    return 'unsigned';
+  }
+  return sig;
+}
+
+function unwrapProvidedArray(value) {
+  if (
+    isObject(value) &&
+    value.state === 'provided' &&
+    Array.isArray(value.value) &&
+    Object.keys(value).every(k => k === 'state' || k === 'value')
+  ) {
+    return value.value;
+  }
+  return value;
+}
+
+function flattenBoundaryItem(item, referencedBoundaryIds) {
+  if (typeof item === 'string') return item;
+  if (!isObject(item)) return item;
+  const out = deepCopy(item);
+  if (out.effect === 'limit') delete out.effect;
+  if (isNonEmptyText(out.id) && !referencedBoundaryIds.has(out.id)) delete out.id;
+  const keys = Object.keys(out);
+  if (keys.length === 1 && keys[0] === 'statement' && isNonEmptyText(out.statement)) {
+    return out.statement;
+  }
+  return out;
+}
+
+function flattenMisuseItem(item, referencedMisuseIds) {
+  if (typeof item === 'string') return item;
+  if (!isObject(item)) return item;
+  const out = deepCopy(item);
+  if (isNonEmptyText(out.id) && !referencedMisuseIds.has(out.id)) delete out.id;
+  const keys = Object.keys(out);
+  if (keys.length === 1 && keys[0] === 'statement' && isNonEmptyText(out.statement)) {
+    return out.statement;
+  }
+  return out;
+}
+
+function collectWire2References(compactObj, singleCompByJudgment, inlinedReasonsByJudgment) {
+  const referencedBoundaryIds = new Set();
+  const referencedMisuseIds = new Set();
+  const referencedComponentIds = new Set();
+  const referencedReasonIds = new Set();
+  const referencedRelationshipIds = new Set();
+
+  const scanExceptions = raw => {
+    const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.value) ? raw.value : []);
+    for (const ex of list) {
+      if (!isObject(ex)) continue;
+      if (isNonEmptyText(ex.boundary_ref)) referencedBoundaryIds.add(ex.boundary_ref);
+      if (isNonEmptyText(ex.target_boundary_ref)) referencedBoundaryIds.add(ex.target_boundary_ref);
+      if (isNonEmptyText(ex.effect?.boundary_ref)) referencedBoundaryIds.add(ex.effect.boundary_ref);
+    }
+  };
+
+  for (const list of [compactObj.judgments, compactObj.related_judgments]) {
+    for (const j of list ?? []) {
+      if (Array.isArray(j?.reason_refs)) {
+        for (const ref of j.reason_refs) {
+          if (isNonEmptyText(ref)) referencedReasonIds.add(ref);
+        }
+      }
+      if (!isObject(j?.body)) continue;
+      scanExceptions(j.body.exceptions);
+      if (Array.isArray(j.body.reason_refs) && j.body.reason_refs.length > 0) {
+        const inlinedSet = inlinedReasonsByJudgment?.get(j.id);
+        const allInlined = Boolean(inlinedSet && j.body.reason_refs.every(ref => inlinedSet.has(ref)));
+        if (!allInlined) {
+          for (const ref of j.body.reason_refs) {
+            if (isNonEmptyText(ref)) referencedReasonIds.add(ref);
+          }
+        }
+      }
+      for (const comp of j.body.method?.components ?? []) {
+        if (comp?.content_ref?.kind === 'reason' && isNonEmptyText(comp.content_ref.id)) {
+          referencedReasonIds.add(comp.content_ref.id);
+        }
+      }
+    }
+  }
+  scanExceptions(compactObj.declarations?.exceptions);
+  for (const lr of compactObj.local_restrictions ?? []) {
+    if (lr?.role === 'exception') scanExceptions([lr.value]);
+  }
+  for (const su of compactObj.source_uses ?? []) {
+    if (!isObject(su) || !isNonEmptyText(su.target_ref)) continue;
+    if (su.target_kind === 'component' || su.target_kind === 'method_component') {
+      referencedComponentIds.add(su.target_ref);
+    } else if (su.target_kind === 'reason') {
+      referencedReasonIds.add(su.target_ref);
+    } else if (su.target_kind === 'boundary') {
+      referencedBoundaryIds.add(su.target_ref);
+    } else if (su.target_kind === 'misuse') {
+      referencedMisuseIds.add(su.target_ref);
+    } else if (su.target_kind === 'relationship') {
+      referencedRelationshipIds.add(su.target_ref);
+    }
+  }
+  for (const r of compactObj.reasons ?? []) {
+    if (!isObject(r)) continue;
+    const compRefs = Array.isArray(r.component_refs) ? r.component_refs.filter(isNonEmptyText) : [];
+    const singleCompId = isNonEmptyText(r.judgment_ref) ? singleCompByJudgment?.get(r.judgment_ref) : null;
+    const isTrivialSingleRef = singleCompId && compRefs.length === 1 && compRefs[0] === singleCompId;
+    if (!isTrivialSingleRef) {
+      for (const cid of compRefs) referencedComponentIds.add(cid);
+    }
+  }
+
+  return {
+    referencedBoundaryIds,
+    referencedMisuseIds,
+    referencedComponentIds,
+    referencedReasonIds,
+    referencedRelationshipIds,
+  };
+}
+
+function flattenJudgmentForWire2(j, ctx) {
+  if (!isObject(j) || j.deferred === true || !isObject(j.body)) return deepCopy(j);
+  const out = deepCopy(j);
+  const body = out.body;
+
+  // 1. body.subject: omit statement === focus, omit empty actor_ids, omit empty subject
+  if (isObject(body.subject)) {
+    if (isNonEmptyText(body.subject.statement) && isNonEmptyText(out.focus) && body.subject.statement.trim() === out.focus.trim()) {
+      delete body.subject.statement;
+    }
+    if (Array.isArray(body.subject.actor_ids) && body.subject.actor_ids.length === 0) {
+      delete body.subject.actor_ids;
+    }
+    if (Object.keys(body.subject).length === 0) {
+      delete body.subject;
+    }
+  }
+
+  // 2. body.core_expression: collapse authored without qualification_refs/extra keys -> body.statement
+  if (isObject(body.core_expression)) {
+    const ce = body.core_expression;
+    const ceKeys = Object.keys(ce);
+    const hasQualRefs = Array.isArray(ce.qualification_refs) ? ce.qualification_refs.length > 0 : ce.qualification_refs !== undefined;
+    const isDefaultAuthored =
+      isNonEmptyText(ce.statement) &&
+      (ce.kind === undefined || ce.kind === 'authored') &&
+      !hasQualRefs &&
+      ceKeys.every(k => k === 'kind' || k === 'statement' || k === 'qualification_refs');
+    if (isDefaultAuthored) {
+      body.statement = ce.statement;
+      delete body.core_expression;
+    }
+  }
+
+  // 2b. body.scope: unwrap single-key { statement } -> bare string
+  if (isObject(body.scope) && Object.keys(body.scope).length === 1 && isNonEmptyText(body.scope.statement)) {
+    body.scope = body.scope.statement;
+  }
+
+  // 3-5. Unwrap { state: 'provided', value: [...] } & flatten boundaries/misuse
+  if (body.boundaries !== undefined) {
+    const unwrapped = unwrapProvidedArray(body.boundaries);
+    body.boundaries = Array.isArray(unwrapped)
+      ? unwrapped.map(b => flattenBoundaryItem(b, ctx.referencedBoundaryIds))
+      : unwrapped;
+  }
+  if (body.exceptions !== undefined) {
+    body.exceptions = unwrapProvidedArray(body.exceptions);
+  }
+  if (body.misuse !== undefined) {
+    const unwrapped = unwrapProvidedArray(body.misuse);
+    body.misuse = Array.isArray(unwrapped)
+      ? unwrapped.map(m => flattenMisuseItem(m, ctx.referencedMisuseIds))
+      : unwrapped;
+  }
+
+  // 6. Omit default form: 'conclusion' and answer_kind: 'conclusion'
+  if (body.form === 'conclusion') delete body.form;
+  if (body.answer_kind === 'conclusion') delete body.answer_kind;
+
+  // 7. Flatten body.method
+  if (isObject(body.method)) {
+    const m = body.method;
+    if (isObject(m.method)) {
+      const collapsed = collapseRegisteredTerm(m.method);
+      if (typeof collapsed === 'string') {
+        m.term = collapsed;
+        delete m.method;
+      }
+    }
+    const parentTerm = isNonEmptyText(m.term) ? m.term : (isNonEmptyText(m.method?.term) ? m.method.term : null);
+    if (Array.isArray(m.components)) {
+      m.components = m.components.map(c => {
+        if (!isObject(c)) return c;
+        const co = deepCopy(c);
+        if (co.method !== undefined && parentTerm) {
+          const cCollapsed = typeof co.method === 'string' ? co.method : collapseRegisteredTerm(co.method);
+          if (cCollapsed === parentTerm) delete co.method;
+        }
+        if (Array.isArray(co.material_refs) && co.material_refs.length === 0) {
+          delete co.material_refs;
+        }
+        if (isNonEmptyText(co.id) && !ctx.referencedComponentIds.has(co.id)) {
+          delete co.id;
+        }
+        return co;
+      });
+    }
+  }
+
+  // 8. Omit body.reason_refs when all refs are attached via inlined reasons[].judgment_ref
+  if (Array.isArray(body.reason_refs)) {
+    const inlinedSet = ctx.inlinedReasonsByJudgment.get(out.id);
+    if (
+      body.reason_refs.length === 0 ||
+      (inlinedSet && body.reason_refs.every(ref => inlinedSet.has(ref)))
+    ) {
+      delete body.reason_refs;
+    }
+  }
+
+  // Deduplicate catalog-attested focus on selected judgments when catalog_digest is bound
+  if (ctx.dedupCatalogFocus && isNonEmptyText(out.focus)) {
+    delete out.focus;
+  }
+
+  return out;
+}
+
+function flattenCompactForWire2(compactObj, { catalogDigest, dedupEnvelope = false, singleAssetRoot = false, rawEnv = null, file = null, artifactDigest = null } = {}) {
+  if (!isObject(compactObj)) return compactObj;
+  const dedupCatalogMeta = dedupEnvelope || isNonEmptyText(catalogDigest);
+  const singleCompByJudgment = new Map();
+  for (const j of compactObj.judgments ?? []) {
+    const comps = j?.body?.method?.components;
+    if (isNonEmptyText(j?.id) && Array.isArray(comps) && comps.length === 1 && isNonEmptyText(comps[0]?.id)) {
+      singleCompByJudgment.set(j.id, comps[0].id);
+    }
+  }
+  const selectedJudgmentIds = new Set(
+    (compactObj.judgments ?? [])
+      .filter(j => isObject(j) && j.deferred !== true && isObject(j.body) && isNonEmptyText(j.id))
+      .map(j => j.id)
+  );
+  const inlinedReasonsByJudgment = new Map();
+  for (const r of compactObj.reasons ?? []) {
+    if (!isObject(r) || !isNonEmptyText(r.judgment_ref) || !isNonEmptyText(r.id)) continue;
+    if (!selectedJudgmentIds.has(r.judgment_ref)) continue;
+    let set = inlinedReasonsByJudgment.get(r.judgment_ref);
+    if (!set) inlinedReasonsByJudgment.set(r.judgment_ref, set = new Set());
+    set.add(r.id);
+  }
+  const refs = collectWire2References(compactObj, singleCompByJudgment, inlinedReasonsByJudgment);
+  const jCtx = {
+    ...refs,
+    inlinedReasonsByJudgment,
+    dedupCatalogFocus: isNonEmptyText(catalogDigest),
+  };
+
+  const judgments = Array.isArray(compactObj.judgments)
+    ? compactObj.judgments.map(j => flattenJudgmentForWire2(j, jCtx))
+    : undefined;
+  const relatedJudgments = Array.isArray(compactObj.related_judgments)
+    ? compactObj.related_judgments.map(rj => flattenJudgmentForWire2(rj, { ...jCtx, dedupCatalogFocus: false }))
+    : undefined;
+
+  // Hoist identical subject.actor_ids across all selected judgments in this asset once (100% lossless)
+  let hoistedActors;
+  if (Array.isArray(judgments) && judgments.length > 0) {
+    const firstActors = judgments[0]?.body?.subject?.actor_ids;
+    if (Array.isArray(firstActors) && firstActors.length > 0) {
+      const firstKey = jcs(firstActors);
+      const allMatch = judgments.every(j => {
+        const a = j?.body?.subject?.actor_ids;
+        return Array.isArray(a) && jcs(a) === firstKey;
+      });
+      if (allMatch) {
+        hoistedActors = firstActors;
+        for (const j of judgments) {
+          delete j.body.subject.actor_ids;
+          if (Object.keys(j.body.subject).length === 0) delete j.body.subject;
+        }
+      }
+    }
+  }
+
+  // 9. reasons[]: omit empty/unambiguous single-component component_refs & unreferenced id;
+  //    inline judgment-scoped reasons onto j.body.reasons (preserving calibration & extra fields; NEVER drop any reason!)
+  const judgmentById = new Map((judgments ?? []).map(j => [j.id, j]));
+  let reasons;
+  if (Array.isArray(compactObj.reasons)) {
+    const looseReasons = [];
+    for (const r of compactObj.reasons) {
+      if (!isObject(r)) {
+        looseReasons.push(r);
+        continue;
+      }
+      const ro = deepCopy(r);
+      const singleCompId = isNonEmptyText(ro.judgment_ref) ? singleCompByJudgment.get(ro.judgment_ref) : null;
+      if (Array.isArray(ro.component_refs)) {
+        if (
+          ro.component_refs.length === 0 ||
+          (singleCompId && ro.component_refs.length === 1 && ro.component_refs[0] === singleCompId)
+        ) {
+          delete ro.component_refs;
+        }
+      }
+      if (isNonEmptyText(ro.id) && !refs.referencedReasonIds.has(ro.id)) delete ro.id;
+
+      const ownerJ = isNonEmptyText(ro.judgment_ref) ? judgmentById.get(ro.judgment_ref) : null;
+      if (ownerJ && isObject(ownerJ.body)) {
+        const attached = { ...ro };
+        delete attached.judgment_ref;
+        const keys = Object.keys(attached);
+        const item =
+          attached.role === 'support' &&
+          isNonEmptyText(attached.statement) &&
+          keys.every(k => k === 'role' || k === 'statement')
+            ? attached.statement
+            : attached;
+        if (!Array.isArray(ownerJ.body.reasons)) ownerJ.body.reasons = [];
+        ownerJ.body.reasons.push(item);
+      } else {
+        looseReasons.push(ro);
+      }
+    }
+    if (looseReasons.length > 0) reasons = looseReasons;
+  }
+
+  // 10. relationships[]: collapse kind: { term: K } -> kind: K, compact participants & unreferenced id
+  const relationships = Array.isArray(compactObj.relationships)
+    ? compactObj.relationships.map(rel => {
+        if (!isObject(rel)) return rel;
+        const outRel = deepCopy(rel);
+        if (isNonEmptyText(outRel.id) && !refs.referencedRelationshipIds.has(outRel.id)) {
+          delete outRel.id;
+        }
+        if (isObject(outRel.kind)) {
+          const collapsed = collapseRegisteredTerm(outRel.kind);
+          if (typeof collapsed === 'string') outRel.kind = collapsed;
+        }
+        if (Array.isArray(outRel.participants)) {
+          outRel.participants = outRel.participants.map(p =>
+            isObject(p) &&
+            isNonEmptyText(p.role) &&
+            isNonEmptyText(p.judgment_ref) &&
+            !p.role.includes(':') &&
+            Object.keys(p).length === 2
+              ? `${p.role}:${p.judgment_ref}`
+              : p
+          );
+        }
+        return outRel;
+      })
+    : undefined;
+
+  // Declarations: ALWAYS preserve boundaries, misuse, exceptions, conditions and non-value_order active shared_declarations!
+  let declarations;
+  if (isObject(compactObj.declarations)) {
+    const srcDecl = compactObj.declarations;
+    const outDecl = {};
+    if (!dedupCatalogMeta && srcDecl.highest_question !== undefined) {
+      outDecl.highest_question = deepCopy(srcDecl.highest_question);
+    }
+    if (srcDecl.boundaries !== undefined) {
+      const unwrapped = unwrapProvidedArray(srcDecl.boundaries);
+      outDecl.boundaries = Array.isArray(unwrapped)
+        ? unwrapped.map(b => flattenBoundaryItem(b, refs.referencedBoundaryIds))
+        : deepCopy(unwrapped);
+    }
+    if (srcDecl.misuse !== undefined) {
+      const unwrapped = unwrapProvidedArray(srcDecl.misuse);
+      outDecl.misuse = Array.isArray(unwrapped)
+        ? unwrapped.map(m => flattenMisuseItem(m, refs.referencedMisuseIds))
+        : deepCopy(unwrapped);
+    }
+    if (srcDecl.exceptions !== undefined) {
+      const unwrapped = unwrapProvidedArray(srcDecl.exceptions);
+      outDecl.exceptions = deepCopy(unwrapped);
+    }
+    if (srcDecl.conditions !== undefined) {
+      outDecl.conditions = deepCopy(srcDecl.conditions);
+    }
+    if (Array.isArray(srcDecl.shared_declarations)) {
+      const keptSd = dedupCatalogMeta
+        ? srcDecl.shared_declarations.filter(
+            sd => !isCatalogRenderedAssetValueOrder(sd) && !(sd?.deferred === true && sd?.kind === 'worldview')
+          )
+        : srcDecl.shared_declarations;
+      if (keptSd.length > 0) outDecl.shared_declarations = deepCopy(keptSd);
+    }
+    for (const [k, v] of Object.entries(srcDecl)) {
+      if (['highest_question', 'boundaries', 'misuse', 'exceptions', 'conditions', 'shared_declarations'].includes(k)) continue;
+      if (v !== undefined) outDecl[k] = deepCopy(v);
+    }
+    if (Object.keys(outDecl).length > 0) declarations = outDecl;
+  }
+
+  const assetId = compactObj.asset?.asset_id ?? compactObj.asset_id;
+  const assetVersion = compactObj.asset?.asset_version ?? compactObj.asset_version;
+  const resolvedDigest = artifactDigest ?? compactObj.artifact_digest ?? compactObj.attested?.A;
+  const trustBadge = compactTrustBadge(compactObj.trust, rawEnv);
+
+  const semanticBody = {
+    ...(hoistedActors ? { subject_actors: hoistedActors } : {}),
+    ...(judgments?.length ? { judgments } : {}),
+    ...(relatedJudgments?.length ? { related_judgments: relatedJudgments } : {}),
+    ...(compactObj.folded_transitive_judgments?.length ? { folded_transitive_judgments: deepCopy(compactObj.folded_transitive_judgments) } : {}),
+    ...(compactObj.loaded_judgment_ids?.length ? { loaded_judgment_ids: deepCopy(compactObj.loaded_judgment_ids) } : {}),
+    ...(declarations ? { declarations } : {}),
+    ...(relationships?.length ? { relationships } : {}),
+    ...(reasons?.length ? { reasons } : {}),
+    ...(compactObj.materials?.length ? { materials: deepCopy(compactObj.materials) } : {}),
+    ...(compactObj.examples?.length ? { examples: deepCopy(compactObj.examples) } : {}),
+    ...(compactObj.revisions?.length ? { revisions: deepCopy(compactObj.revisions) } : {}),
+    ...(compactObj.sources?.length ? { sources: deepCopy(compactObj.sources) } : {}),
+    ...(compactObj.source_uses?.length ? { source_uses: deepCopy(compactObj.source_uses) } : {}),
+    ...(compactObj.local_restrictions?.length ? { local_restrictions: deepCopy(compactObj.local_restrictions) } : {}),
+    ...(compactObj.dependencies?.length ? { dependencies: deepCopy(compactObj.dependencies) } : {}),
+    ...(compactObj.deferred_summary ? { deferred_summary: deepCopy(compactObj.deferred_summary) } : {}),
+    ...(compactObj.missing?.length ? { missing: deepCopy(compactObj.missing) } : {}),
+  };
+
+  if (singleAssetRoot) {
+    const out = {
+      ...(isNonEmptyText(compactObj.precedence_notice) ? { precedence_notice: compactObj.precedence_notice } : {}),
+      wire: WIRE_DEDUP_CONTRACT,
+      ...(isNonEmptyText(catalogDigest) ? { catalog_digest: catalogDigest } : {}),
+      status: compactObj.status ?? 'ready',
+      ...(isNonEmptyText(assetId) ? { asset_id: assetId } : {}),
+      ...(isNonEmptyText(assetVersion) ? { asset_version: assetVersion } : {}),
+      ...(isNonEmptyText(resolvedDigest) ? { artifact_digest: resolvedDigest } : {}),
+      trust_badge: trustBadge,
+      ...(!dedupCatalogMeta && compactObj.sections?.length ? { sections: deepCopy(compactObj.sections) } : {}),
+      ...semanticBody,
+      truncated: Boolean(compactObj.truncated),
+      omitted_fields: Array.isArray(compactObj.omitted_fields) ? [...compactObj.omitted_fields] : [],
+      ...(compactObj.truncated ? { full_read_hint: 'Use --expand-target <kind>:<id> or --view full.' } : {}),
+    };
+    return out;
+  }
+
+  return {
+    ...(isNonEmptyText(file) ? { file } : {}),
+    ...(isNonEmptyText(assetId) ? { asset_id: assetId } : {}),
+    ...(isNonEmptyText(assetVersion) ? { asset_version: assetVersion } : {}),
+    ...(isNonEmptyText(resolvedDigest) ? { artifact_digest: resolvedDigest } : {}),
+    trust_badge: trustBadge,
+    ...(compactObj.status && compactObj.status !== 'ready' ? { status: compactObj.status } : {}),
+    ...semanticBody,
+  };
+}
+
+function normalizeCacheStableSelectionEntry(item) {
+  if (!isObject(item)) return item;
+  if (Array.isArray(item.related_judgments)) {
+    item.related_judgments = item.related_judgments.map(rj => {
+      if (!isObject(rj)) return rj;
+      const next = { ...rj };
+      delete next.handle_id;
+      if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.id)) {
+        next.expand_target = `judgment:${next.id}`;
+      }
+      return next;
+    });
+  }
+  if (Array.isArray(item.folded_transitive_judgments)) {
+    item.folded_transitive_judgments = item.folded_transitive_judgments.map(fj => {
+      if (!isObject(fj)) return fj;
+      const next = { ...fj };
+      delete next.handle_id;
+      if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.id)) {
+        next.expand_target = `judgment:${next.id}`;
+      }
+      return next;
+    });
+  }
+  if (Array.isArray(item.deferred_summary?.items)) {
+    item.deferred_summary.items = item.deferred_summary.items.map(it => {
+      if (!isObject(it)) return it;
+      const next = { ...it };
+      delete next.handle_id;
+      if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.kind) && isNonEmptyText(next.id)) {
+        next.expand_target = `${next.kind}:${next.id}`;
+      }
+      return next;
+    });
+  }
+  for (const [field, kind] of [['materials', 'material'], ['sources', 'source']]) {
+    if (Array.isArray(item[field])) {
+      item[field] = item[field].map(st => {
+        if (!isObject(st) || st.deferred !== true) return st;
+        const next = { ...st };
+        delete next.handle_id;
+        if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.id)) {
+          next.expand_target = `${kind}:${next.id}`;
+        }
+        return next;
+      });
+    }
+  }
+  if (Array.isArray(item.declarations?.shared_declarations)) {
+    item.declarations.shared_declarations = item.declarations.shared_declarations.map(sd => {
+      if (!isObject(sd) || sd.deferred !== true) return sd;
+      const next = { ...sd };
+      delete next.handle_id;
+      if (!isNonEmptyText(next.expand_target) && isNonEmptyText(next.id)) {
+        next.expand_target = `shared_declaration:${next.id}`;
+      }
+      return next;
+    });
+  }
+  return item;
+}
+
+function applyMultiSelectionBudget(batchObj, maxBytes, budgetStrategy) {
+  if (maxBytes === undefined) return pinVolatileKeysToTail(batchObj);
+  pinVolatileKeysToTail(batchObj);
+  const initialBytes = byteLen(batchObj);
+  if (initialBytes <= maxBytes) return batchObj;
+  if (budgetStrategy === 'reject') {
+    throw Object.assign(new RangeError('Multi-asset selection exceeds maxBytes'), {
+      code: 'READ_BUDGET_INSUFFICIENT',
+      requiredBytes: initialBytes,
+    });
+  }
+  let degraded = deepCopy(batchObj);
+  const tiersApplied = [];
+  const omitted = [];
+  let bestDiagBytes = Infinity;
+  const makeDiag = () => ({
+    code: 'READ_COMPACT_DEGRADED',
+    policy: 'rfc-0005-safety-first',
+    budget_bytes: maxBytes,
+    untruncated_bytes: initialBytes,
+    tiers_applied: [...tiersApplied],
+    omitted: deepCopy(omitted),
+    safety_floor_preserved: true,
+  });
+  const tryTier = (tierNum, name, mutate) => {
+    const snapDegraded = deepCopy(degraded);
+    const snapTiersLen = tiersApplied.length;
+    const snapOmittedLen = omitted.length;
+    const removed = mutate(degraded);
+    if (!removed || !removed.length) return false;
+    tiersApplied.push(name);
+    omitted.push({ tier: tierNum, fields: removed });
+    markDegradedOmissions(degraded, removed, initialBytes);
+    const curBytes = measureWithDiagnostic(degraded, makeDiag());
+    if (curBytes <= maxBytes) return true;
+    if (snapTiersLen > 0 && curBytes >= bestDiagBytes) {
+      degraded = snapDegraded;
+      tiersApplied.length = snapTiersLen;
+      omitted.length = snapOmittedLen;
+      return false;
+    }
+    bestDiagBytes = Math.min(bestDiagBytes, curBytes);
+    return false;
+  };
+  if (tryTier(5, 'tier5_auxiliary', target => {
+    const removed = new Set();
+    for (const a of target.assets ?? []) {
+      for (const k of ['deferred_summary', 'sections', 'sources', 'source_uses']) {
+        if (a[k] !== undefined) { delete a[k]; removed.add(k); }
+      }
+    }
+    return [...removed];
+  })) return degraded;
+  if (tryTier(4, 'tier4_examples_and_background_materials', target => {
+    const removed = new Set();
+    for (const a of target.assets ?? []) {
+      if (a.examples !== undefined) { delete a.examples; removed.add('examples'); }
+      if (Array.isArray(a.materials)) {
+        const qualMatIds = collectQualifierMaterialIds([
+          ...(a.judgments ?? []),
+          ...(a.related_judgments ?? []),
+        ]);
+        const kept = a.materials.filter(m => qualMatIds.has(m?.id));
+        if (kept.length < a.materials.length) {
+          if (kept.length) a.materials = kept;
+          else delete a.materials;
+          removed.add('materials');
+        }
+      }
+    }
+    return [...removed];
+  })) return degraded;
+  if (tryTier(3, 'tier3_reasons_and_method_components', target => {
+    const removed = new Set();
+    for (const a of target.assets ?? []) {
+      if (Array.isArray(a.reasons)) {
+        const keptCal = a.reasons.filter(isCalibrationReason);
+        if (keptCal.length < a.reasons.length) {
+          if (keptCal.length > 0) { a.reasons = keptCal; removed.add('reasons:non_calibration'); }
+          else { delete a.reasons; removed.add('reasons'); }
+        }
+      }
+      for (const j of a.judgments ?? []) {
+        if (Array.isArray(j.body?.reasons)) {
+          const keptCal = j.body.reasons.filter(isCalibrationReason);
+          if (keptCal.length < j.body.reasons.length) {
+            if (keptCal.length > 0) { j.body.reasons = keptCal; removed.add('reasons:non_calibration'); }
+            else { delete j.body.reasons; removed.add('reasons'); }
+          }
+        }
+        if (isObject(j.body?.method) && (j.body.method.components || j.body.method.bindings || j.body.method.units || j.body.method.plan)) {
+          const existing = Array.isArray(j.body.method.components) ? j.body.method.components : [];
+          const keptRules = existing.filter(isDecisionRuleComponent);
+          if (keptRules.length < existing.length || j.body.method.bindings || j.body.method.units || j.body.method.plan) {
+            const nextMethod = {};
+            if (j.body.method.method !== undefined) nextMethod.method = j.body.method.method;
+            if (j.body.method.term !== undefined) nextMethod.term = j.body.method.term;
+            if (keptRules.length > 0) nextMethod.components = keptRules;
+            if (Object.keys(nextMethod).length > 0) j.body.method = nextMethod;
+            else delete j.body.method;
+            removed.add('judgments[].body.method.components');
+          }
+        }
+      }
+    }
+    return [...removed];
+  })) return degraded;
+  if (tryTier(2, 'tier2_support_and_complement_peers', target => {
+    const removed = new Set();
+    for (const a of target.assets ?? []) {
+      const brakeIds = new Set();
+      for (const rel of a.relationships ?? []) {
+        const term = relKindTerm(rel);
+        if (term === 'conflict' || term === 'qualify') {
+          for (const p of rel.participants ?? []) {
+            if (isNonEmptyText(p?.judgment_ref)) brakeIds.add(p.judgment_ref);
+            else if (typeof p === 'string') {
+              const sep = p.indexOf(':');
+              if (sep > 0 && sep + 1 < p.length) brakeIds.add(p.slice(sep + 1));
+            }
+          }
+        }
+      }
+      if (Array.isArray(a.related_judgments)) {
+        const kept = a.related_judgments.filter(rj => brakeIds.has(rj.id));
+        if (kept.length < a.related_judgments.length) {
+          if (kept.length) a.related_judgments = kept;
+          else delete a.related_judgments;
+          if (Array.isArray(a.loaded_judgment_ids)) {
+            a.loaded_judgment_ids = computeLoadedJudgmentIds(a.judgments, a.related_judgments);
+          }
+          removed.add('related_judgments:non_brake');
+        }
+      }
+      if (Array.isArray(a.relationships)) {
+        const kept = a.relationships.filter(rel => ['conflict', 'qualify'].includes(relKindTerm(rel)));
+        if (kept.length < a.relationships.length) {
+          if (kept.length) a.relationships = kept;
+          else delete a.relationships;
+          removed.add('relationships:non_brake');
+        }
+      }
+    }
+    return [...removed];
+  })) return degraded;
+  let floorBytes = measureWithDiagnostic(degraded, makeDiag());
+  const floorProbe = deepCopy(degraded);
+  for (let i = 0; i < 4; i++) {
+    const next = measureWithDiagnostic(floorProbe, { ...makeDiag(), budget_bytes: floorBytes });
+    if (next === floorBytes) break;
+    floorBytes = next;
+  }
+  throw Object.assign(new RangeError('Multi-asset selection safety floor exceeds maxBytes'), {
+    code: 'READ_BUDGET_INSUFFICIENT',
+    requiredBytes: initialBytes,
+    floorBytes,
+    truncation_diagnostic: degraded.truncation_diagnostic,
+  });
+}
+
+function composeMultiAssetSelection(entries, options = {}) {
+  if (!Array.isArray(entries)) {
+    throw new TypeError('entries must be an array');
+  }
+  const {
+    requestId,
+    order: rawOrder,
+    includePrecedenceNotice = true,
+    wireDedup = false,
+    cacheStable = false,
+    catalogDigest,
+    includeHandles: rawIncludeHandles,
+    includeExamples = false,
+    maxInlineBrakeHops,
+    maxBytes,
+    budgetStrategy = 'reject',
+  } = options ?? {};
+
+  if (typeof cacheStable !== 'boolean') throw new TypeError('cacheStable must be a boolean');
+  if (typeof wireDedup !== 'boolean') throw new TypeError('wireDedup must be a boolean');
+  if (typeof includePrecedenceNotice !== 'boolean') throw new TypeError('includePrecedenceNotice must be a boolean');
+  if (typeof includeExamples !== 'boolean') throw new TypeError('includeExamples must be a boolean');
+  if (rawIncludeHandles !== undefined && typeof rawIncludeHandles !== 'boolean') {
+    throw new TypeError('includeHandles must be a boolean');
+  }
+  if (catalogDigest !== undefined && !isNonEmptyText(catalogDigest)) {
+    throw new TypeError('catalogDigest must be a non-empty string');
+  }
+  if (maxBytes !== undefined && !uint(maxBytes)) {
+    throw new TypeError('maxBytes must be a non-negative safe integer');
+  }
+  if (!BUDGET_STRATEGIES.includes(budgetStrategy)) {
+    throw new TypeError("budgetStrategy must be 'reject' or 'degrade'");
+  }
+  if (maxInlineBrakeHops !== undefined && (!Number.isSafeInteger(maxInlineBrakeHops) || maxInlineBrakeHops < 1)) {
+    throw new TypeError('maxInlineBrakeHops must be a positive safe integer');
+  }
+
+  const order = rawOrder === undefined ? (cacheStable ? 'deterministic' : 'preserve') : rawOrder;
+  if (!MULTI_CATALOG_ORDERS.includes(order)) {
+    throw new TypeError("order must be 'preserve' or 'deterministic'");
+  }
+  const effectiveIncludeHandles = cacheStable ? false : (rawIncludeHandles ?? true);
+
+  const rawFileLabels = entries.map(rawEntry => (isObject(rawEntry) && isNonEmptyText(rawEntry.file) ? rawEntry.file : null));
+  const safeFileLabels = sanitizeMultiAssetFileLabels(rawFileLabels);
+
+  let firstInnerRequestId = null;
+  const prepared = entries.map((rawEntry, origIndex) => {
+    if (!isObject(rawEntry)) {
+      throw new TypeError(`entries[${origIndex}] must be an object`);
+    }
+    const safeFile = safeFileLabels[origIndex];
+    const rawEnv = isObject(rawEntry.envelope?.envelope)
+      ? rawEntry.envelope.envelope
+      : (isObject(rawEntry.envelope) ? rawEntry.envelope : null);
+    let extractedReqId = isNonEmptyText(rawEntry.request_id) ? rawEntry.request_id : null;
+    let extractedSnapId = isNonEmptyText(rawEntry.snapshot_id) ? rawEntry.snapshot_id : null;
+    let baseCompact;
+
+    if (rawEntry.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view === 'body') {
+      baseCompact = compactReadResult(rawEntry, {
+        includeHandles: effectiveIncludeHandles,
+        includeExamples,
+        maxInlineBrakeHops,
+        cacheStable,
+      });
+    } else if (isObject(rawEntry.view) && rawEntry.view.view_contract === MODEL_VIEW_CONTRACT && rawEntry.view.view === 'body') {
+      baseCompact = compactReadResult(rawEntry.view, {
+        includeHandles: effectiveIncludeHandles,
+        includeExamples: rawEntry.includeExamples ?? includeExamples,
+        maxInlineBrakeHops: rawEntry.maxInlineBrakeHops ?? maxInlineBrakeHops,
+        envelope: rawEntry.envelope,
+        orientation: rawEntry.orientation,
+        cacheStable,
+      });
+    } else if (isObject(rawEntry.compact)) {
+      baseCompact = deepCopy(rawEntry.compact);
+    } else {
+      baseCompact = deepCopy(rawEntry);
+    }
+
+    const stripped = stripVolatileKeysFromAssetEntry(baseCompact, { stripHandles: !effectiveIncludeHandles });
+    if (!extractedReqId && stripped.requestId) extractedReqId = stripped.requestId;
+    if (!extractedSnapId && stripped.snapshotId) extractedSnapId = stripped.snapshotId;
+    if (!extractedSnapId) {
+      const envSnap = rawEnv?.snapshot_id ?? rawEntry.view?.fingerprint?.snapshot_id ?? rawEntry.fingerprint?.snapshot_id ?? null;
+      if (isNonEmptyText(envSnap)) extractedSnapId = envSnap;
+    }
+    if (!firstInnerRequestId && extractedReqId) firstInnerRequestId = extractedReqId;
+
+    let clean = stripped.cleaned;
+    if (cacheStable) {
+      clean = normalizeCacheStableSelectionEntry(clean);
+    }
+
+    const status = clean?.status ?? rawEntry.status ?? 'ready';
+    const isErrorEntry = status === 'rejected' || status === 'unavailable' || status === 'error';
+    const assetObj = clean?.asset ?? clean?.fingerprint?.asset ?? null;
+    const artifactDigest =
+      (isNonEmptyText(rawEntry.artifact_digest) ? rawEntry.artifact_digest : null) ??
+      (isNonEmptyText(clean?.artifact_digest) ? clean.artifact_digest : null) ??
+      (isNonEmptyText(clean?.attested?.A) ? clean.attested.A : null);
+    const sortKey = [
+      String(assetObj?.asset_id ?? clean?.asset_id ?? rawEntry.asset_id ?? ''),
+      String(assetObj?.asset_version ?? clean?.asset_version ?? rawEntry.asset_version ?? ''),
+      String(artifactDigest ?? ''),
+      String(safeFile ?? rawEntry.file_name ?? ''),
+    ];
+
+    const entryTruncated = clean?.truncated === true;
+    const entryOmitted = Array.isArray(clean?.omitted_fields) ? clean.omitted_fields : [];
+    const entryHint = isNonEmptyText(clean?.full_read_hint) ? clean.full_read_hint : null;
+
+    let item;
+    if (isErrorEntry) {
+      item = {
+        ...(isNonEmptyText(safeFile) ? { file: safeFile } : {}),
+        ...clean,
+      };
+    } else if (wireDedup) {
+      item = flattenCompactForWire2(clean, {
+        catalogDigest,
+        dedupEnvelope: isNonEmptyText(catalogDigest),
+        singleAssetRoot: false,
+        rawEnv,
+        file: safeFile,
+        artifactDigest,
+      });
+    } else {
+      const rest = { ...clean };
+      delete rest.truncated;
+      delete rest.omitted_fields;
+      delete rest.full_read_hint;
+      item = {
+        ...(isNonEmptyText(safeFile) ? { file: safeFile } : {}),
+        ...(isNonEmptyText(artifactDigest) && !isNonEmptyText(rest.artifact_digest) ? { artifact_digest: artifactDigest } : {}),
+        ...rest,
+      };
+    }
+
+    return {
+      origIndex,
+      sortKey,
+      item,
+      snapshotId: extractedSnapId,
+      isErrorEntry,
+      entryTruncated,
+      entryOmitted,
+      entryHint,
+    };
+  });
+
+  if (order === 'deterministic') {
+    prepared.sort((a, b) => {
+      for (let i = 0; i < a.sortKey.length; i++) {
+        if (a.sortKey[i] < b.sortKey[i]) return -1;
+        if (a.sortKey[i] > b.sortKey[i]) return 1;
+      }
+      return a.origIndex - b.origIndex;
+    });
+  }
+
+  const assets = [];
+  const snapshotIds = [];
+  const omittedSet = new Set();
+  let anyFailed = false;
+  let anyTruncated = false;
+  let firstHint = null;
+
+  for (const slot of prepared) {
+    assets.push(slot.item);
+    snapshotIds.push(slot.snapshotId ?? null);
+    if (slot.isErrorEntry) anyFailed = true;
+    if (slot.entryTruncated) anyTruncated = true;
+    for (const f of slot.entryOmitted) {
+      if (isNonEmptyText(f)) omittedSet.add(f);
+    }
+    if (!firstHint && slot.entryHint) firstHint = slot.entryHint;
+  }
+
+  const omittedFields = [...omittedSet].sort();
+  if (omittedFields.length > 0) anyTruncated = true;
+
+  const resolvedRequestId = isNonEmptyText(requestId) ? requestId : firstInnerRequestId;
+  const fullReadHint = wireDedup
+    ? 'Use --expand-target <kind>:<id> or --view full.'
+    : (firstHint ?? 'Expand deferred targets via --expand-target <kind>:<id> or use --view full for the complete uncompacted read.');
+
+  const out = {
+    ...(includePrecedenceNotice ? { precedence_notice: REALITY_FIRST_PREAMBLE } : {}),
+    multi_asset: MULTI_SELECTION_CONTRACT,
+    ...(wireDedup ? { wire: WIRE_DEDUP_CONTRACT } : { compact: COMPACT_READ_CONTRACT }),
+    ...(isNonEmptyText(catalogDigest) ? { catalog_digest: catalogDigest } : {}),
+    status: anyFailed ? 'partial' : 'ready',
+    asset_count: assets.length,
+    assets,
+    truncated: anyTruncated,
+    omitted_fields: omittedFields,
+    ...(anyTruncated ? { full_read_hint: fullReadHint } : {}),
+  };
+  if (!cacheStable) {
+    if (isNonEmptyText(resolvedRequestId)) out.request_id = resolvedRequestId;
+    out.snapshot_ids = snapshotIds;
+  }
+
+  return applyMultiSelectionBudget(out, maxBytes, budgetStrategy);
 }
 
 module.exports = {
@@ -2455,6 +3596,11 @@ module.exports = {
   COMPACT_READ_CONTRACT,
   composeMultiAssetCatalog,
   MULTI_CATALOG_CONTRACT,
+  composeMultiAssetSelection,
+  MULTI_SELECTION_CONTRACT,
+  WIRE_DEDUP_CONTRACT,
+  compactTrustBadge,
+  sha256JcsDigest,
   MULTI_ASSET_SAFETY_GATE,
   sanitizeMultiAssetFileLabels,
   stripVolatileKeysFromAssetEntry,

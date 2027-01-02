@@ -4,6 +4,29 @@ These notes describe the reviewed stable distribution candidates. Publication
 requires the exact source, retained artifacts and independently approved release
 record. Registry acquisition and downstream adoption are separate observations.
 
+## Core 0.39.3
+
+- Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.16.0`
+  while preserving identical Container `0.6.0` binary framing, A/C/E/`ir_digest`,
+  RFC-0018 encryption, and RFC-0024 Tier-1 semantics.
+
+## Read 0.16.0
+
+- Adds deterministic `cacheStable: true` projection across `compactReadResult`,
+  `projectAssetOverview`, `composeMultiAssetCatalog`, and
+  `composeMultiAssetSelection` using a browser-safe pure-JS FIPS 180-4 SHA-256
+  RFC 8785 JCS `catalog_digest` (recomputed after budget degradation) and
+  deterministic `expand_target` pointers with zero per-call UUID drift.
+- Adds lossless `kdna.read.wire/2` flattening (`wireDedup: true`),
+  `composeMultiAssetSelection` (`kdna.read.multi-selection/1`), and
+  `compactTrustBadge`, preserving Tier-0 boundaries, misuse, exceptions,
+  conditions, `highest_question`, `value_order`, judgment prose, `reasons`,
+  and mandatory brake closures.
+- Protects `calibration` reasons, `decision_rule` method components, and
+  `qualification_refs`-referenced materials across RFC-0005 budget degradation
+  with monotonic rollback and fixed-point `floorBytes` convergence, and surfaces
+  sparse `has_calibration` catalog cues. Pairs with exact Core `0.39.3`.
+
 ## Core 0.39.2
 
 - Synchronizes exact-peer stable coordinate binding with `@aikdna/kdna-read@0.15.2`
