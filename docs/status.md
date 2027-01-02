@@ -8,21 +8,21 @@ The current production line uses **Container `0.6.0`**, **Judgment Payload `0.5.
 
 | Component | Current Version | Role |
 | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.39.2` | Container `0.6.0` & `0.5.0` validation, Canonical IR, digests, packing, and RFC-0018 local password encryption |
-| `@aikdna/kdna-read` | `0.15.2` | Selective Read protocol (`catalog`, `exact_selection` with mandatory closure, `expand`, and password unlock) |
+| `@aikdna/kdna-core` | `0.39.3` | Container `0.6.0` & `0.5.0` validation, Canonical IR, digests, packing, and RFC-0018 local password encryption |
+| `@aikdna/kdna-read` | `0.16.0` | Selective Read protocol (`catalog`, `exact_selection` with mandatory closure, `expand`, and password unlock) |
 | `aikdna` (Python SDK) | `1.0.2` (PyPI) | Pure-Python Container `0.6.0` admission, selective read, and RFC-0024 compression SDK |
-| `@aikdna/kdna-cli` | `0.49.2` | Official CLI (`pull`, `init`, `validate-input`, `create`, `review`, `protect`, `unprotect`, `inspect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
-| `aikdna/kdna-skills` | `main` (`@aikdna/kdna-mcp-server@0.11.0`) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter |
+| `@aikdna/kdna-cli` | `0.51.0` | Official CLI (`pull`, `init`, `validate-input`, `create`, `review`, `protect`, `unprotect`, `inspect`, `validate`, `read`, `diff`, `source-open`, `source-pack`, `convert`) |
+| `aikdna/kdna-skills` | `main` (`@aikdna/kdna-mcp-server@0.12.0`) | Agent Skills (`kdna-creator`, `kdna-loader`) and optional local stdio MCP adapter |
 | `aikdna/kdna-assets` | *AIKDNA Whitepaper* `2.2.2` (`zh-CN` & `en`) | Official public `.kdna` works (`CC BY 4.0`, Container `0.6.0`, `44` judgments · `7` conflict brakes) |
-| **KDNA Work** | `v0.3.0` (`Public preview` · `Apache-2.0` · [`kdnawork.com`](https://kdnawork.com) / [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
-| **KDNA Reader** | `v0.4.1` · macOS Desktop App (Apple Silicon · [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads) / [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)) | Free, Apple-notarized macOS desktop app (opens built-in bilingual *AIKDNA Whitepaper* `v2.2.2` and local public/password-protected `.kdna` files offline with multi-tab reading without signing in; additional bilingual exemplars are distributed account-free on `/explore` & [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases); no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages) |
+| **KDNA Work** | `v0.3.2` (`Public preview` · `Apache-2.0` · [`kdnawork.com`](https://kdnawork.com) / [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work)) | Local-first desktop workstation & `.kdna` studio (user-connected model providers or local Ollama) |
+| **KDNA Reader** | `v0.4.2` · macOS Desktop App (Apple Silicon · [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads) / [`aikdna/kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases/releases)) | Free, Apple-notarized macOS desktop app (opens built-in bilingual *AIKDNA Whitepaper* `v2.2.2` and local public/password-protected `.kdna` files offline with multi-tab reading without signing in; additional bilingual exemplars are distributed account-free on `/explore` & [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases); no hosted Web Reader — non-Mac users use CLI, MCP, or `/explore` web pages) |
 
 Everything in the core loop—creating, validating, encrypting with a local passphrase (`kdna protect`), selectively reading, diffing, and reading locally in KDNA Reader—is **permanently account-free** and works offline.
 
 ## Archived Legacy Lines
 
-- **Container `0.5.0` (Studio session line)**: `@aikdna/kdna-studio-cli@0.14.0` and `@aikdna/kdna-studio-core@4.1.0` remain preserved for existing `0.5.0` projects. For new works, use `@aikdna/kdna-cli@0.49.2` (see [`migration-checklist.md`](./migration-checklist.md)).
-- **Container `0.1.0` (`CLI 0.36.1`)**: Historical `plan-load` / `load` / `Runtime Capsule` commands are retired. The current CLI `0.49.2` uses `inspect` → `validate` → `read`.
+- **Container `0.5.0` (Studio session line)**: `@aikdna/kdna-studio-cli@0.14.0` and `@aikdna/kdna-studio-core@4.1.0` remain preserved for existing `0.5.0` projects. For new works, use `@aikdna/kdna-cli@0.51.0` (see [`migration-checklist.md`](./migration-checklist.md)).
+- **Container `0.1.0` (`CLI 0.36.1`)**: Historical `plan-load` / `load` / `Runtime Capsule` commands are retired. The current CLI `0.51.0` uses `inspect` → `validate` → `read`.
 
 ## Further Reading
 
