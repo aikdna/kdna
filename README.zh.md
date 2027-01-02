@@ -8,13 +8,13 @@
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0F38C4.svg" alt="License: Apache-2.0" /></a>
     <a href="./SPEC.md"><img src="https://img.shields.io/badge/Container-0.6.0-111318.svg" alt="Container 0.6.0" /></a>
-    <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.49.2-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.49.2" /></a>
-    <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.11.0-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.11.0" /></a>
+    <a href="https://www.npmjs.com/package/@aikdna/kdna-cli"><img src="https://img.shields.io/badge/npm%20CLI-0.51.0-0F38C4.svg" alt="npm @aikdna/kdna-cli 0.51.0" /></a>
+    <a href="https://www.npmjs.com/package/@aikdna/kdna-mcp-server"><img src="https://img.shields.io/badge/MCP-0.12.0-0F38C4.svg" alt="npm @aikdna/kdna-mcp-server 0.12.0" /></a>
     <a href="https://pypi.org/project/aikdna/"><img src="https://img.shields.io/badge/PyPI-aikdna_1.0.2-E85D26.svg" alt="PyPI aikdna 1.0.2" /></a>
   </p>
 
   <p>
-    <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.3.1</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/zh/explore/systems">对比案例与实测</a> · <a href="https://aikdna.com/zh/downloads">KDNA Reader <code>v0.4.1</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.zh.md">中文文档</a> · <a href="https://aikdna.cn">中文官网</a>
+    <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://kdnawork.com"><strong>KDNA Work <code>v0.3.2</code></strong></a> · <a href="https://kdnahub.com"><strong>KDNA Hub</strong></a> · <a href="https://aikdna.com/zh/explore/systems">对比案例与实测</a> · <a href="https://aikdna.com/zh/downloads">KDNA Reader <code>v0.4.2</code></a> · <a href="https://glama.ai/mcp/servers/aikdna/kdna-skills">Glama MCP</a> · <a href="./docs/start-here.zh.md">中文文档</a> · <a href="https://aikdna.cn">中文官网</a>
   </p>
 </div>
 
@@ -44,9 +44,9 @@
 
 ```sh
 # 一行拉取官方校验通过的 .kdna 作品，先看目录，再按需加载单条判断与闭包
-npx -y @aikdna/kdna-cli@0.49.2 pull aikdna/code-review-system --lang zh-CN --out code-review-system.zh-CN.kdna
-npx -y @aikdna/kdna-cli@0.49.2 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.49.2 read code-review-system.zh-CN.kdna \
+npx -y @aikdna/kdna-cli@0.51.0 pull aikdna/code-review-system --lang zh-CN --out code-review-system.zh-CN.kdna
+npx -y @aikdna/kdna-cli@0.51.0 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.51.0 read code-review-system.zh-CN.kdna \
   --mode exact_selection \
   --judgment-id judgment:hard-triage-blocking-defects-vs-nit-polish \
   --allow-read --format human
@@ -57,8 +57,8 @@ npx -y @aikdna/kdna-cli@0.49.2 read code-review-system.zh-CN.kdna \
 pip install aikdna==1.0.2
 
 # macOS 桌面应用（Homebrew Cask）
-brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.4.1（3D 判断螺旋阅读器）
-brew install --cask kdna-work                             # KDNA Work v0.3.1（Apache-2.0 本地工作台）
+brew tap aikdna/tap && brew install --cask kdna-reader   # KDNA Reader v0.4.2（3D 判断螺旋阅读器）
+brew install --cask kdna-work                             # KDNA Work v0.3.2（Apache-2.0 本地工作台）
 ```
 
 ---
@@ -85,11 +85,11 @@ brew install --cask kdna-work                             # KDNA Work v0.3.1（A
 
 | 组件 | 仓库 / 入口 | 当前版本坐标 | 定位 |
 | :--- | :--- | :--- | :--- |
-| **协议规范、核心包与 Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *（本仓库）* | Core `0.39.2` · Read `0.15.2` · PyPI `aikdna==1.0.2` | Container `0.6.0` 规范、一致性向量、JS 与 Python SDK |
-| **官方命令行工具** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.49.2` | 离线 `pull`、`init`、`create`、`validate`、`read`、`diff`、`protect` |
-| **Agent Skills 与本地 MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.11.0` | `kdna-creator` / `kdna-loader` 技能包与本地 stdio MCP 服务 |
-| **开源桌面工作台** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.3.1`（`公开预览版` · `Apache-2.0`） | 本地优先桌面工作台与 `.kdna` 创作工作室（支持接入自选模型服务商或本地 Ollama） |
-| **开源桌面阅读器** | [`aikdna/kdna-reader`](https://github.com/aikdna/kdna-reader) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [下载页](https://aikdna.com/zh/downloads) | `v0.4.1`（`Apache-2.0` · macOS Apple Silicon 公证版） | 开源本地 `.kdna` 阅读器与 3D 判断螺旋视图 |
+| **协议规范、核心包与 Python SDK** | [`aikdna/kdna`](https://github.com/aikdna/kdna) *（本仓库）* | Core `0.39.3` · Read `0.16.0` · PyPI `aikdna==1.0.2` | Container `0.6.0` 规范、一致性向量、JS 与 Python SDK |
+| **官方命令行工具** | [`aikdna/kdna-cli`](https://github.com/aikdna/kdna-cli) | `@aikdna/kdna-cli@0.51.0` | 离线 `pull`、`init`、`create`、`validate`、`read`、`diff`、`protect` |
+| **Agent Skills 与本地 MCP** | [`aikdna/kdna-skills`](https://github.com/aikdna/kdna-skills) | `@aikdna/kdna-mcp-server@0.12.0` | `kdna-creator` / `kdna-loader` 技能包与本地 stdio MCP 服务 |
+| **开源桌面工作台** | [`aikdna/kdna-work`](https://github.com/aikdna/kdna-work) · [kdnawork.com](https://kdnawork.com) | `v0.3.2`（`公开预览版` · `Apache-2.0`） | 本地优先桌面工作台与 `.kdna` 创作工作室（支持接入自选模型服务商或本地 Ollama） |
+| **开源桌面阅读器** | [`aikdna/kdna-reader`](https://github.com/aikdna/kdna-reader) · [`kdna-reader-releases`](https://github.com/aikdna/kdna-reader-releases) · [下载页](https://aikdna.com/zh/downloads) | `v0.4.2`（`Apache-2.0` · macOS Apple Silicon 公证版） | 开源本地 `.kdna` 阅读器与 3D 判断螺旋视图 |
 | **开放索引与官方作品** | [KDNA Hub](https://kdnahub.com)（[`kdna-hub`](https://github.com/aikdna/kdna-hub)）· [`kdna-assets`](https://github.com/aikdna/kdna-assets) | 白皮书 `2.2.2` + 5 套公开示范 | 免登录 `.kdna` 检索、结构核验与官方双语作品 |
 | **Homebrew 软件源** | [`aikdna/homebrew-tap`](https://github.com/aikdna/homebrew-tap) | `kdna-work` · `kdna-reader` | macOS 官方 Homebrew Cask 一键安装源 |
 
@@ -125,29 +125,29 @@ brew install --cask kdna-work                             # KDNA Work v0.3.1（A
 
 ```sh
 # 1. 创建：生成示例草稿，校验、打包并导出单页作者审阅单
-npx -y @aikdna/kdna-cli@0.49.2 init --example --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.49.2 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.49.2 create --draft draft.json --output my-judgments.kdna --allow-create
-npx -y @aikdna/kdna-cli@0.49.2 review my-judgments.kdna --allow-read --output my-judgments-review.md
+npx -y @aikdna/kdna-cli@0.51.0 init --example --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.51.0 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.51.0 create --draft draft.json --output my-judgments.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.51.0 review my-judgments.kdna --allow-read --output my-judgments-review.md
 
 # 2. 校验与按需读取：先看目录，再按需读取目标判断及关联前提
-npx -y @aikdna/kdna-cli@0.49.2 validate my-judgments.kdna
-npx -y @aikdna/kdna-cli@0.49.2 read my-judgments.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.49.2 read my-judgments.kdna \
+npx -y @aikdna/kdna-cli@0.51.0 validate my-judgments.kdna
+npx -y @aikdna/kdna-cli@0.51.0 read my-judgments.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.51.0 read my-judgments.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --compact
 
 # 3. 本地口令加密（离线 AEAD 加密，支持交互式 --password-prompt 或环境变量 --password-env）
-npx -y @aikdna/kdna-cli@0.49.2 protect my-judgments.kdna --output locked.kdna --password-prompt
-KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.49.2 read locked.kdna \
+npx -y @aikdna/kdna-cli@0.51.0 protect my-judgments.kdna --output locked.kdna --password-prompt
+KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.51.0 read locked.kdna \
   --mode exact_selection \
   --judgment-id decision:first-dilemma \
   --allow-read --password-env KDNA_PASS --format human
 ```
 
 > **一键复制给你的 Agent（Claude Code / Cursor / Codex / Antigravity 等，需 Node.js `>=22`）：**
-> `请先下载官方 .kdna 作品《AIKDNA 白皮书》2.2.2（https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna），用 npx -y @aikdna/kdna-cli@0.49.2 read kdna-whitepaper-2.2.2.zh-CN.kdna --mode catalog --format human --allow-read 查看全部 44 个议题目录；再根据我想讨论的问题，用 --mode exact_selection --judgment-id <id1,id2> --format human --allow-read 按需精读对应判断（请始终带 --format human 或 --compact，不要使用 whole_asset）。`
+> `请先下载官方 .kdna 作品《AIKDNA 白皮书》2.2.2（https://dl.aikdna.com/whitepaper/2.2.2/kdna-whitepaper-2.2.2.zh-CN.kdna），用 npx -y @aikdna/kdna-cli@0.51.0 read kdna-whitepaper-2.2.2.zh-CN.kdna --mode catalog --format human --allow-read 查看全部 44 个议题目录；再根据我想讨论的问题，用 --mode exact_selection --judgment-id <id1,id2> --format human --allow-read 按需精读对应判断（请始终带 --format human 或 --compact，不要使用 whole_asset）。`
 
 - **中文文档导航：** [从这里开始](./docs/start-here.zh.md) · [为什么是 KDNA](./docs/why-kdna.zh.md) · [创作指南](./docs/authoring-guide.zh.md) · [什么是判断系统](./docs/judgment-systems.zh.md) · [为什么叫 KDNA](./docs/why-the-name.zh.md) · [当前状态](./docs/status.zh.md)
 
@@ -160,13 +160,13 @@ KDNA_PASS='a long passphrase' npx -y @aikdna/kdna-cli@0.49.2 read locked.kdna \
 
 | 包 / 作品 | 版本 | 发布渠道 | SHA-256 校验值 |
 | --- | --- | --- | --- |
-| `@aikdna/kdna-core` | `0.39.2` | npm `latest` | `08c8ea519867a5775c91cb9d93802276cda61fba6d3b281a2aa59267e2594b0c` |
-| `@aikdna/kdna-read` | `0.15.2` | npm `latest` | `f91bf4d77ea5d5fd7c0749b9df0bd7dc3cefb8b865a5b54e95bf6683c4270609` |
-| `@aikdna/kdna-cli` | `0.49.2` | npm `latest` | `e459a3c88a5e3d4e88f0383f1397007cc94f4ec0a65a76ff42b2968d61ac69d8` |
-| `@aikdna/kdna-mcp-server` | `0.11.0` | npm `latest` | `627e7527b0a90959de4c9b076269c492be31b4325db54297daebaaac89c1b1f9` |
+| `@aikdna/kdna-core` | `0.39.3` | npm `latest` | `fd347b1e5c85c3759452e14155a1e38ccb9f63e800f90d45838f371c98aa397f` |
+| `@aikdna/kdna-read` | `0.16.0` | npm `latest` | `a2a9812f4b09a0f8cc8331e7930b8f8bedbfb65f84958afc8b13d685eec7f8a4` |
+| `@aikdna/kdna-cli` | `0.51.0` | npm `latest` | `e01a7de610f80f34df4c2df056dc269bc461da0db0d3c043e10d2db01a046d6d` |
+| `@aikdna/kdna-mcp-server` | `0.12.0` | npm `latest` | `03b2c797632b55ed8971c1d34b860613f5f32c5b3429afd40fa6394d441e0e96` |
 | `aikdna` (Python SDK) | `1.0.2` | PyPI | whl: `7bc89180c5ac042a663c1bbed3a057c7ce42c00091d55e4687fafd9cc1427cc8`<br>sdist: `7a306dbaf8f986d390385f205b4144d4a8078c6989fd61c5080f26ef17927748` |
-| `KDNA Reader` (macOS arm64) | `v0.4.1` (Build 41) | R2 / GitHub / Homebrew | DMG: `8745708705b70f15484d59553dca7a7bec67662536af34852f008733ed68d94c`<br>ZIP: `0071997482f6b0bb5b7e88b4a32b22d164b7db87be2f9e09320cc13b2583d10a` |
-| `KDNA Work` (macOS arm64) | `v0.3.1`（公开预览版） | R2 / GitHub / Homebrew | DMG: `b3e63bcb3c23d70b8a4569c47afbf991939148bd4d1eaa0af74c0bf303039db9` |
+| `KDNA Reader` (macOS arm64) | `v0.4.2` (Build 42) | R2 / GitHub / Homebrew | DMG: `157934441d35bd6886ae4f10aad41f7f2aa14f485c432575ab9c414c1e17d0ae`<br>ZIP: `93f6e54e3a352c18cfc38045d2190405b2a9c3fcaf7913f092232609fb73614e` |
+| `KDNA Work` (macOS arm64) | `v0.3.2`（公开预览版） | R2 / GitHub / Homebrew | DMG: `70aa85adaddd8e9fc950bc5b975219007fa7a370c214d0f31a7e34a679a29194` |
 | `kdna-whitepaper-2.2.2.zh-CN.kdna` | `2.2.2`（Container `0.6.0`） | R2 / GitHub | `983dc6dde119cd71c23f4155b574f2ae766147090c4c2729de58ecdb18ce12f4`（`5,385,169` B） |
 | `kdna-whitepaper-2.2.2.en.kdna` | `2.2.2`（Container `0.6.0`） | R2 / GitHub | `1f9caa0702b67da0ba107886b41e8086cb26b95edfe443b003684e621d2f0dc4`（`5,600,956` B） |
 
